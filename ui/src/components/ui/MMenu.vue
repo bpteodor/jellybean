@@ -4,6 +4,7 @@
     <div
       v-if="open"
       ref="menu"
+      v-bind="$attrs"
       class="m-menu"
       role="menu"
       :aria-label="ariaLabel"
@@ -54,6 +55,8 @@ export interface MenuItem {
  */
 export default defineComponent({
   name: 'MMenu',
+  // The root is a Teleport: attributes (data-test, class) go on the menu element instead.
+  inheritAttrs: false,
   props: {
     open: { type: Boolean, required: true },
     items: { type: Array as PropType<MenuItem[]>, required: true },

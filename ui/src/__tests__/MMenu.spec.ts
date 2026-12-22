@@ -50,6 +50,16 @@ describe('MMenu', () => {
     w.unmount()
   })
 
+  it('puts passed attributes on the teleported menu', () => {
+    const w = mount(MMenu, {
+      props: { open: true, items },
+      attrs: { 'data-test': 'my-menu' },
+      attachTo: document.body,
+    })
+    expect(document.querySelector('.m-menu')?.getAttribute('data-test')).toBe('my-menu')
+    w.unmount()
+  })
+
   it('marks radio items', async () => {
     const w = mount(MMenu, {
       props: {
