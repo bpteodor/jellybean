@@ -1,0 +1,702 @@
+# Matryoshka — Work Plan & Progress Tracker
+
+A desktop virtual machine manager on top of QEMU, for x86_64 and AArch64 guests.
+Its design takes ideas from UTM but has a look and workflow of its own (see §Design direction).
+
+> **This file is the single source of truth for progress.**
+> Agents check off subtasks here as they finish them and follow the rules in `CLAUDE.md`.
+> Only the **user** checks a milestone's `REVIEW` gate.
+
+---
+
+## Status
+
+| Field | Value |
+|---|---|
+| Current milestone | **M0** |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | — |
+| Last updated | 2026-12-22 |
+
+### Milestone overview
+
+| # | Milestone | What you can test at the end | Approved |
+|---|---|---|---|
+| M0 | Foundation & host detection | App opens and shows your QEMU, accelerators and firmware | ☐ |
+| M1 | VM model, storage & disk images | Create, rename and delete VMs from a debug page; see their bundles in Finder | ☐ |
+| M2 | QEMU engine (headless VMs) | Start an ARM and an x86 VM and watch them boot in a live serial-output view | ☐ |
+| M3 | App shell & design system | Real main window: VM list, detail page, start/stop/pause from the UI | ☐ |
+| M4 | Create wizard & settings editor | Create and edit VMs entirely through the wizard and settings window | ☐ |
+| M5 | Console: display & input | Install and use a Linux guest on its screen, with mouse, keyboard, clipboard | ☐ |
+| M6 | Runtime devices, networking, snapshots | Swap ISOs, SSH via port forward, shared folder, snapshots, live graphs | ☐ |
+| M7 | Guest OS support (x86 & ARM matrix) | Install Windows 11 ARM and an x86 Linux from the built-in presets | ☐ |
+| M8 | Polish & app-level features | Preferences, export/import, ⌘K palette, first-run onboarding | ☐ |
+| M9 | Packaging & release | Install the DMG on a clean account and run a VM | ☐ |
+
+### Legend
+
+- `- [ ]` open · `- [x]` done · `- [~]` blocked (one-line reason below it, prefixed `BLOCKED:`)
+- IDs: `M<milestone>.<task>.<subtask>`, e.g. `M2.3.4`.
+- Every task ends when all its subtasks are `[x]`; every milestone ends with a `REVIEW` gate the user checks.
+- Every milestone has a **🧪 Testable result** and its last task updates `README.md` so you can try it.
+
+---
+
+## Technical decisions
+
+| Area | Choice | Why |
+|---|---|---|
+| App framework | **Tauri 2** (Rust backend + webview UI) | Small native app; Rust for process/QMP work; runs on macOS, Linux, Windows |
+| UI | **Vue 3 with the Options API**, TypeScript, Vite; vue-router; plain CSS with design tokens | Options API as requested; no heavy UI kit, so the look stays our own |
+| UI state | **Pinia** with options-style stores (`state` / `getters` / `actions`) | Same mental model as the Options API |
+| Options API enforcement | Components use `defineComponent({ data, computed, methods, watch, … })`; no `<script setup>` or `setup()`. ESLint rule `vue/component-api-style: ["error", ["options"]]` | Keeps the codebase consistent |
+| UI tests | Vitest + `@vue/test-utils` | Standard for Vue |
+| Rust layout | Cargo workspace: `crates/matryoshka-core` (model, arg builder, pure logic), `crates/matryoshka-qmp` (QMP client), `src-tauri` (app, commands) | Logic is testable without the GUI |
+| TS types | Generated from Rust with `specta`/`tauri-specta` | One source of truth for IPC types |
+| Guest display | QEMU VNC with WebSocket, rendered with **noVNC** in the webview | Works in a webview without native code |
+| QEMU source (v1) | System QEMU (Homebrew on macOS), detected at runtime; bundling decided in M9 | Fastest start |
+| Primary host | macOS on Apple Silicon (HVF for ARM guests, TCG for x86 guests) | The dev machine; Linux (KVM) and Windows (WHPX) kept possible |
+| VM storage | One bundle folder per VM: `<library>/<name>.matryoshka/` holding `vm.toml`, `disks/`, `efi/`, `logs/`, `run/` | Easy to move, back up and inspect |
+
+**Off-limits paths:** do not create a top-level `config/` folder in the repo (agent tooling cannot read it). `target/` is Cargo's build output only.
+
+---
+
+## Design direction
+
+Inspired by UTM (sidebar list + detail pane + separate console windows), with these differences:
+
+- **Card-style detail page**: a large live thumbnail of the screen, a big circular Start button, and a spec grid with a **"Native / Emulated" speed badge** so users see at once whether the VM runs on the hypervisor or in TCG.
+- **Architecture colour coding**: ARM guests use one accent colour and x86 guests another, on badges, sidebar dots and console title bars.
+- **Live resource sparklines** (CPU and RAM of the QEMU process) on the detail page and in the sidebar on hover.
+- **Command palette** (⌘K) for every action, and a "Show QEMU command line" view for power users.
+- **Wizard asks "Virtualize or Emulate?" first**, explaining the speed trade-off, then the OS.
+- Nested-doll motif (the name) used lightly: app icon and empty-state illustration, not everywhere.
+- Visual language: soft neutral surfaces, one accent per architecture, rounded 12 px cards, system font, light and dark modes that follow the OS.
+
+---
+
+## M0 — Foundation & host detection
+
+Goal: an empty Tauri + Vue app that builds, has checks and tests running, and reports which QEMU, accelerators and firmware the host has.
+🧪 **Testable result:** `npm run tauri dev` opens Matryoshka; a "Host" page shows QEMU version, available accelerators, which guest arch is native, and found firmware — or install steps if QEMU is missing.
+
+### M0.1 Repository & tooling
+- [ ] **M0.1.1** Initialise git
+  `git init`, `.gitignore` for Rust, Node, macOS (`target/`, `node_modules/`, `dist/`, `.DS_Store`).
+  First commit holds PLAN.md, CLAUDE.md and README.md.
+- [ ] **M0.1.2** Cargo workspace
+  Root `Cargo.toml` workspace with members `crates/matryoshka-core`, `crates/matryoshka-qmp`, `src-tauri`.
+  Both crates compile as empty libs with one placeholder test each.
+- [ ] **M0.1.3** Tauri 2 + Vue scaffold
+  Tauri 2 app in `src-tauri/`, Vue 3 + TS + Vite frontend in `ui/`; `App.vue` written with the Options API.
+  Window titled "Matryoshka" opens with `npm run tauri dev`.
+- [ ] **M0.1.4** Router & Pinia
+  Add vue-router (routes `/` and `/host`) and Pinia; one example options-style store `useAppStore`.
+- [ ] **M0.1.5** Lint & format
+  rustfmt + clippy (deny warnings); ESLint with `eslint-plugin-vue` incl. `vue/component-api-style: options`,
+  Prettier, `vue-tsc --noEmit`. npm scripts `lint`, `format`, `typecheck`.
+- [ ] **M0.1.6** One check script
+  `scripts/check.sh` runs fmt-check, clippy, `cargo test`, ESLint, `vue-tsc`, `vitest run`.
+  Exits non-zero on any failure; agents run it before checking off any subtask.
+
+### M0.2 Typed IPC
+- [ ] **M0.2.1** specta setup
+  Add `specta` + `tauri-specta`; export TS bindings to `ui/src/bindings.ts` on debug build.
+- [ ] **M0.2.2** Error type
+  `matryoshka_core::Error` (thiserror) with kinds NotFound, InvalidConfig, Qemu, Io, Busy; serializes
+  to `{ kind, message }`. Typed `invoke` wrapper in `ui/src/api.ts`.
+- [ ] **M0.2.3** Ping command
+  `app_version` command shown in the window footer — proves the binding pipeline end to end.
+
+### M0.3 Host & QEMU detection
+- [ ] **M0.3.1** Find QEMU binaries
+  Search user override → bundled dir → `PATH` → `/opt/homebrew/bin` → `/usr/local/bin`
+  for `qemu-system-x86_64`, `qemu-system-aarch64`, `qemu-img`. Unit-test with a fake dir.
+- [ ] **M0.3.2** Parse QEMU version
+  Run `--version`, parse to semver; error if below minimum 8.2. Unit-test the parser with samples.
+- [ ] **M0.3.3** Detect accelerators
+  Run `-accel help` per binary; record `hvf`/`kvm`/`whpx`/`tcg` available.
+  Combine with host arch to mark which guest arch is "native".
+- [ ] **M0.3.4** Locate firmware
+  Find `edk2-aarch64-code.fd`, `edk2-x86_64-code.fd`, `edk2-i386-vars.fd`/`edk2-arm-vars.fd`
+  under `<qemu prefix>/share/qemu`. Missing firmware is a warning, not an error.
+- [ ] **M0.3.5** Host resources
+  Host CPU count, total RAM and free disk of the library volume (`sysinfo` crate).
+- [ ] **M0.3.6** `host_info` command + Host page
+  Expose all of M0.3 as one `HostInfo` struct; `HostView.vue` at `/host` shows it with a Refresh button.
+  If QEMU is missing, show `brew install qemu` with a Copy button.
+
+### M0.4 Docs
+- [ ] **M0.4.1** README update
+  Fill in README "Build from source" (verified commands) and "Using Matryoshka → Check your host".
+
+### M0 REVIEW (user)
+Test: `scripts/check.sh` passes; `npm run tauri dev` opens the app; the Host page shows the right QEMU
+version, `hvf` available, ARM = native and x86 = emulated on your Mac. Then `brew uninstall qemu`
+(or rename it) and see the install hint.
+- [ ] **M0 REVIEW — approved by user**
+
+---
+
+## M1 — VM model, storage & disk images
+
+Goal: VMs exist as bundles on disk and can be created, listed, edited and deleted through IPC.
+🧪 **Testable result:** a "Library" debug page lists VMs; you can create a test VM (ARM or x86, with a new disk), rename it, edit its RAM/cores in a simple form, import a disk image and delete it to the Trash — and inspect each `.matryoshka` bundle in Finder.
+
+### M1.1 Configuration model
+- [ ] **M1.1.1** Core types
+  `VmConfig { schema_version, id: Uuid, name, arch: Arch{X86_64,Aarch64}, os: OsKind, notes, icon }`.
+  Derive serde + specta.
+- [ ] **M1.1.2** System section
+  `SystemConfig { machine, cpu_model, cores, memory_mib, firmware: Firmware{Uefi,Bios}, accel_pref: Auto|Native|Tcg }`.
+- [ ] **M1.1.3** Drives section
+  `Vec<Drive { id, kind: Disk|Cdrom, interface: Virtio|Nvme|Sata|Usb, path, read_only, removable }>`.
+  Paths inside the bundle are stored relative.
+- [ ] **M1.1.4** Display, network, sharing sections
+  `DisplayConfig { device, vnc: bool }`, `NetworkConfig { mode: User|None, nic_model, mac, port_forwards }`,
+  `SharedDir { host_path, tag, read_only }`. Sensible `Default`s.
+- [ ] **M1.1.5** Validation
+  `VmConfig::validate(&HostInfo) -> Vec<Issue>`: cores ≤ host, memory ≤ 80 % host, BIOS only on x86,
+  unique drive ids, at least one boot device. Unit-test every rule.
+- [ ] **M1.1.6** Presets
+  `preset(arch, os) -> VmConfig` for Linux, Windows, Other on both arches (machine, cpu, disk iface, display).
+  Snapshot-test the presets with `insta`.
+
+### M1.2 Library & bundle storage
+- [ ] **M1.2.1** Library root
+  Default `~/Library/Application Support/Matryoshka/VMs` (via `directories`); created if missing.
+  Path is a parameter everywhere so tests use a temp dir.
+- [ ] **M1.2.2** Bundle layout
+  `Bundle::create(root, &VmConfig)` makes `<name>.matryoshka/{vm.toml,disks/,efi/,logs/,run/}`.
+  Names are sanitised; a clash appends " 2", " 3", …
+- [ ] **M1.2.3** Load & list
+  `Library::list()` scans for `*.matryoshka`, parses `vm.toml`; a broken bundle becomes an entry with an error.
+- [ ] **M1.2.4** Atomic save
+  Write to `vm.toml.tmp` then rename. Refuse to save if `schema_version` is newer than the app knows.
+- [ ] **M1.2.5** Rename & delete
+  Rename moves the folder and updates `name`. Delete moves the bundle to the OS trash (`trash` crate).
+- [ ] **M1.2.6** Schema migration hook
+  `migrate(toml::Value) -> VmConfig` chain keyed on `schema_version`; v1 is identity. Test with a fixture.
+
+### M1.3 Disk images (`qemu-img`)
+- [ ] **M1.3.1** Create
+  `create_qcow2(path, size_gib)` runs `qemu-img create -f qcow2`. Integration test (skipped if no QEMU).
+- [ ] **M1.3.2** Info
+  `info(path)` runs `qemu-img info --output=json` → `{ format, virtual_size, actual_size, backing_file }`.
+- [ ] **M1.3.3** Resize
+  `resize(path, new_size)`; growing only, refuse to shrink. VM must be stopped (checked by caller).
+- [ ] **M1.3.4** Import / convert
+  Import a raw/vmdk/vdi/qcow2 file into `disks/` as qcow2 via `qemu-img convert -p -O qcow2`;
+  parse `-p` progress into a callback.
+- [ ] **M1.3.5** UEFI vars file
+  On create for UEFI VMs: build `efi/vars.qcow2` from the arch's vars template
+  (qcow2, so internal snapshots work later in M6).
+
+### M1.4 IPC commands
+- [ ] **M1.4.1** CRUD commands
+  `list_vms`, `get_vm`, `create_vm(VmConfig, NewDiskSpec?)`, `update_vm`, `delete_vm`, `rename_vm`.
+- [ ] **M1.4.2** Library state in app
+  App state holds `Library` behind a mutex; commands are async and never block the UI thread.
+- [ ] **M1.4.3** Long ops report progress
+  Disk import emits `op-progress { op_id, percent }` events; a Pinia `ops` store tracks them.
+
+### M1.5 Library debug page & docs
+- [ ] **M1.5.1** Library page
+  `LibraryDebugView.vue` at `/library`: VM table (name, arch, cores, RAM, disk size), "Show in Finder".
+- [ ] **M1.5.2** Create & edit forms
+  Small form: name, arch, OS, cores, RAM, disk size → create. Inline edit of cores/RAM; rename; delete.
+- [ ] **M1.5.3** Import disk
+  "Import disk…" button with file dialog and a progress bar from the `ops` store.
+- [ ] **M1.5.4** README update
+  README "Using Matryoshka → Managing VMs (preview)" and "Where VMs are stored".
+
+### M1 REVIEW (user)
+Test: on `/library` create an ARM and an x86 VM, edit RAM, rename one, import a `.qcow2`/`.vmdk`,
+delete one (it goes to the Trash); open a bundle in Finder and read `vm.toml`.
+- [ ] **M1 REVIEW — approved by user**
+
+---
+
+## M2 — QEMU engine (headless VMs)
+
+Goal: start, monitor and stop real QEMU processes for both architectures, without a graphical display yet.
+🧪 **Testable result:** on the Library page, attach an ISO to a VM, press Start and watch the guest boot in a live serial-output panel; pause, resume, shut down, force stop; kill QEMU and see the crash report.
+
+### M2.1 Command-line builder (pure, in `matryoshka-core`)
+- [ ] **M2.1.1** Common args
+  `-name`, `-uuid`, `-smp`, `-m`, `-nodefaults`, `-no-user-config`, QMP unix socket in `run/qmp.sock`,
+  `-pidfile run/qemu.pid`, `-display none` for now. Returns `Vec<String>`, never a shell string.
+- [ ] **M2.1.2** Accelerator selection
+  `pick_accel(guest_arch, host, pref)`: native arch + hvf/kvm/whpx → that; otherwise `tcg,thread=multi`.
+  Return the choice + reason so the UI can show "Native" or "Emulated". Table-driven tests.
+- [ ] **M2.1.3** x86_64 machine
+  `-machine q35`, CPU `host` under a hypervisor else `max`; UEFI via two `-drive if=pflash`
+  (code read-only + VM vars) or SeaBIOS default for BIOS.
+- [ ] **M2.1.4** AArch64 machine
+  `-machine virt` (+`highmem=on` when hvf allows), CPU `host` under hvf else `max`,
+  edk2 pflash, `qemu-xhci` + `usb-kbd` + `usb-tablet`.
+- [ ] **M2.1.5** Drives
+  Map each `Drive` to `-blockdev` + `-device` (virtio-blk-pci / nvme / ide-hd on ahci / usb-storage);
+  CD-ROMs as `ide-cd` (x86) or `usb-storage`/`scsi-cd` (ARM). Boot order via `bootindex`.
+- [ ] **M2.1.6** Network
+  `-netdev user,id=net0[,hostfwd=…]` + `-device <nic_model>,netdev=net0,mac=…`; `None` adds nothing.
+- [ ] **M2.1.7** Serial to file
+  Always add `-serial file:run/serial.log` (truncated per boot) so headless boots are observable.
+- [ ] **M2.1.8** Extra args & golden tests
+  Append user "advanced" args (parsed with `shlex`). Golden `insta` snapshots for every preset.
+
+### M2.2 Process supervisor
+- [ ] **M2.2.1** Spawn
+  `Supervisor::start(vm)` builds args, spawns the right `qemu-system-*`, pipes stdout/stderr
+  to `logs/qemu-<timestamp>.log` (keep last 5).
+- [ ] **M2.2.2** State machine
+  `VmState { Stopped, Starting, Running, Paused, Stopping, Crashed(code, last_log_lines) }`
+  with allowed transitions enforced; unit tests for illegal transitions.
+- [ ] **M2.2.3** Exit watcher
+  A tokio task waits on the child; exit code 0 → Stopped, else Crashed with the last 30 log lines.
+- [ ] **M2.2.4** Single-instance lock
+  Refuse to start a VM whose `run/qemu.pid` points to a live QEMU process; clean stale pid/socket files.
+- [ ] **M2.2.5** Orphan recovery
+  On app start, VMs with a live pid are re-attached via QMP and shown as Running.
+- [ ] **M2.2.6** App quit behaviour
+  On quit: if VMs run, ask "Shut down / Keep running / Cancel" (default: shut down gracefully).
+
+### M2.3 QMP client (`matryoshka-qmp`)
+- [ ] **M2.3.1** Connect & handshake
+  Async unix-socket client: read greeting, send `qmp_capabilities`; retry connect for 5 s while QEMU starts.
+- [ ] **M2.3.2** Request/response
+  `execute(cmd, args) -> Result<Value>` with `id` matching so concurrent calls work; QMP errors become typed errors.
+- [ ] **M2.3.3** Event stream
+  Broadcast channel of QMP events (`STOP`, `RESUME`, `SHUTDOWN`, `RESET`, `DEVICE_TRAY_MOVED`, …).
+- [ ] **M2.3.4** Typed helpers
+  `query_status`, `stop`, `cont`, `system_powerdown`, `system_reset`, `quit`.
+- [ ] **M2.3.5** Tests
+  Unit tests against a mock socket; integration test with real `qemu-system-aarch64 -machine none` (skipped without QEMU).
+
+### M2.4 Lifecycle commands
+- [ ] **M2.4.1** Start / force stop
+  Commands `start_vm`, `kill_vm` (QMP `quit`, then SIGKILL after 5 s).
+- [ ] **M2.4.2** Graceful shutdown
+  `shutdown_vm`: `system_powerdown`, wait up to 60 s (configurable), then offer force stop.
+- [ ] **M2.4.3** Pause / resume / reset
+  `pause_vm`, `resume_vm`, `reset_vm` via QMP; state updated from QMP events, not assumptions.
+- [ ] **M2.4.4** State events to UI
+  Emit `vm-state { id, state, accel }` on every change; `get_vm_states` for the initial load.
+- [ ] **M2.4.5** Edit lock
+  `update_vm` rejects hardware changes while the VM is not Stopped (`Error::Busy`).
+- [ ] **M2.4.6** Serial tail stream
+  `serial_tail(id)` streams new lines of `run/serial.log` as `vm-serial { id, chunk }` events.
+
+### M2.5 Headless tests & debug controls
+- [ ] **M2.5.1** Test image fetcher
+  `scripts/fetch-test-images.sh` downloads Alpine "virt" ISOs (x86_64, aarch64) into `~/.cache/matryoshka-test/`,
+  checksum-verified. Never committed.
+- [ ] **M2.5.2** Serial boot test (ARM)
+  Ignored-by-default test: boot Alpine aarch64 ISO, assert "login:" in `serial.log` within 120 s, then quit.
+- [ ] **M2.5.3** Serial boot test (x86 under TCG)
+  Same for x86_64 under TCG with a 300 s timeout. `scripts/e2e.sh` runs both.
+- [ ] **M2.5.4** Debug controls
+  Library page: "Attach ISO…", Start / Pause / Resume / Shut down / Force stop buttons, state badge, accel shown.
+- [ ] **M2.5.5** Live serial panel
+  Monospace panel that shows `vm-serial` output live, auto-scrolls, with a Clear button.
+- [ ] **M2.5.6** Crash view & README
+  Show Crashed state with exit code and log excerpt. README "Starting and stopping VMs (preview)" incl. test ISOs.
+
+### M2 REVIEW (user)
+Test: run `scripts/fetch-test-images.sh`; attach the Alpine ISO to an ARM VM and an x86 VM, start both
+and watch "login:" appear in the serial panel; pause/resume/shut down; kill QEMU from Activity Monitor
+and see the crash view; `scripts/e2e.sh` passes.
+- [ ] **M2 REVIEW — approved by user**
+
+---
+
+## M3 — App shell & design system
+
+Goal: the real main window — sidebar list and detail page — replacing the debug pages.
+🧪 **Testable result:** the polished main window in light and dark mode: browse VMs, search, context menu, keyboard navigation, start/stop/pause from the detail page, crash panel, and a component gallery.
+
+### M3.1 Design tokens & base components
+- [ ] **M3.1.1** Tokens
+  `ui/src/theme/tokens.css`: colours (neutral scale, ARM accent, x86 accent, success/warn/danger),
+  spacing, radius 12 px, shadows, type scale; light + dark via `prefers-color-scheme`.
+- [ ] **M3.1.2** Buttons & inputs
+  Options-API SFCs: `MButton` (primary/secondary/ghost/danger), `MIconButton`, `MTextInput`,
+  `MNumberInput`, `MSelect`, `MToggle`, `MSlider` — all with `v-model` via `modelValue` prop + emit.
+- [ ] **M3.1.3** Surfaces & feedback
+  `MCard`, `MBadge`, `MStatusDot`, `MTooltip`, `MDialog`, `MConfirmDialog`, `MToast` (Pinia `toasts` store), `MTabs`, `MEmptyState`.
+- [ ] **M3.1.4** Component gallery
+  Dev-only route `/gallery` showing every component in both themes.
+- [ ] **M3.1.5** Icons & art
+  `lucide-vue-next` for UI icons; own simple SVG marks for Linux, Windows, BSD, Generic; nested-doll app mark.
+
+### M3.2 Window layout
+- [ ] **M3.2.1** Title bar
+  macOS overlay title bar (traffic lights over the sidebar); toolbar row with New VM, Start, Stop, Settings.
+- [ ] **M3.2.2** Split layout
+  Resizable sidebar (200–360 px, width persisted) + main pane; sidebar collapses under 700 px window width.
+- [ ] **M3.2.3** Empty state
+  No VMs: nested-doll illustration, "Create your first VM" button; "QEMU not found" variant with install steps.
+
+### M3.3 Sidebar VM list
+- [ ] **M3.3.1** List item
+  `VmListItem.vue`: OS icon, name, arch badge (colour-coded), status dot; selected and hover styles.
+- [ ] **M3.3.2** Search & sort
+  Filter field (name/OS/arch); sort by name, last used, or status.
+- [ ] **M3.3.3** Context menu
+  Start, Stop, Pause, Edit, Clone, Show in Finder, Delete — items disabled per state.
+- [ ] **M3.3.4** Keyboard navigation
+  Arrow keys move selection, Enter starts the VM, ⌫ asks to delete.
+
+### M3.4 VM detail page
+- [ ] **M3.4.1** Hero card
+  Thumbnail area (OS art placeholder until M5), big circular Start/Stop button, state label.
+- [ ] **M3.4.2** Spec grid
+  Arch, CPU cores, memory, disks with sizes, network mode, firmware — plus the Native/Emulated badge with tooltip.
+- [ ] **M3.4.3** Notes
+  Editable notes field saved to `vm.toml` with debounce.
+- [ ] **M3.4.4** Crash panel & serial tab
+  Crashed: exit code, log excerpt, "Open full log", "Copy". Move the M2 serial panel into a "Serial" tab here.
+
+### M3.5 Frontend state
+- [ ] **M3.5.1** Store
+  Pinia options store `vms`: state `vms`, `states`, `selectedId`, `hostInfo`; actions `load`, `start`, `stop`, …
+- [ ] **M3.5.2** Event wiring
+  Store action `subscribe()` listens to `vm-state`, `vm-serial`, `op-progress`; App calls it in `created`, cleans up in `unmounted`.
+- [ ] **M3.5.3** Error handling
+  Every command call goes through one helper that shows an `MToast` with the typed `kind`.
+- [ ] **M3.5.4** Component tests
+  Vitest + `@vue/test-utils` for list item, detail page and empty state.
+- [ ] **M3.5.5** Retire debug pages
+  Remove `/library`; Host info moves to an "About this host" dialog; disk import moves to the VM context menu.
+
+### M3.6 Docs
+- [ ] **M3.6.1** README update
+  README "The main window", "Starting, pausing and stopping a VM"; screenshot of the main window in `docs/img/`.
+
+### M3 REVIEW (user)
+Test: light and dark mode; `/gallery`; list search, context menu, keyboard nav; start an Alpine VM from
+the detail page and see the boot in the Serial tab; Native/Emulated badge correct.
+- [ ] **M3 REVIEW — approved by user**
+
+---
+
+## M4 — Create wizard & settings editor
+
+Goal: users create and edit VMs entirely from the UI.
+🧪 **Testable result:** create an ARM and an x86 Linux VM with the wizard only; change settings in the settings window and see the QEMU command-line preview update; clone and delete.
+
+### M4.1 Wizard frame
+- [ ] **M4.1.1** Stepper dialog
+  `NewVmWizard.vue`: step list, Back/Next/Create, per-step validation blocking Next, Esc asks before discarding.
+- [ ] **M4.1.2** Wizard state
+  Pinia `wizard` store holds one draft `VmConfig`, seeded from a preset when the OS is picked.
+
+### M4.2 Wizard steps
+- [ ] **M4.2.1** Virtualize or Emulate
+  Two large cards: "Virtualize (fast, <host arch>)" and "Emulate (slower, other arch)"; sets `arch`.
+- [ ] **M4.2.2** Operating system
+  Linux / Windows / Other cards; applies the matching preset; Windows shows a short drivers note.
+- [ ] **M4.2.3** Boot media
+  Pick an ISO (file dialog) or "Import existing disk image"; firmware choice UEFI/BIOS on x86 only.
+- [ ] **M4.2.4** Hardware
+  Cores slider (1…host cores) and memory slider (512 MiB…80 % host RAM) with recommended marks.
+- [ ] **M4.2.5** Storage
+  New disk size (default 64 GiB) with free-space check, or skip if a disk was imported.
+- [ ] **M4.2.6** Shared folder (optional)
+  Pick a host folder, read-only toggle; can be skipped.
+- [ ] **M4.2.7** Summary
+  Name (auto-suggested), icon, full summary; Create button.
+
+### M4.3 Creation flow
+- [ ] **M4.3.1** Backend create
+  `create_vm` builds bundle, disk or import, UEFI vars, in one op with progress; rolls back on failure.
+- [ ] **M4.3.2** Progress & finish
+  Progress bar in the wizard; on success select the new VM and offer "Start now".
+
+### M4.4 Settings editor
+- [ ] **M4.4.1** Settings window frame
+  Separate window per VM with tabs: General, System, Boot, Drives, Display, Network, Sharing, Advanced.
+- [ ] **M4.4.2** General & System tabs
+  Name, icon, notes; cores, memory, machine, CPU model, accelerator preference.
+- [ ] **M4.4.3** Boot & Drives tabs
+  Firmware, boot order (drag to reorder), add/remove disk or CD, interface select, resize disk (M1.3.3).
+- [ ] **M4.4.4** Display, Network, Sharing tabs
+  Display device; network mode, NIC model, MAC regenerate, port forward table (host port, guest port, TCP/UDP).
+- [ ] **M4.4.5** Advanced tab
+  Extra QEMU args field; read-only "QEMU command line" preview (dry run of the M2.1 builder) with Copy.
+- [ ] **M4.4.6** Save / revert & lock
+  Dirty tracking, Save/Revert, validation issues inline; hardware fields disabled while the VM runs.
+
+### M4.5 Clone & delete
+- [ ] **M4.5.1** Clone
+  Full copy (qemu-img convert) or linked clone (qcow2 backing file); new UUID and MAC.
+- [ ] **M4.5.2** Delete dialog
+  Confirm with VM name, note that files go to the Trash.
+
+### M4.6 Docs
+- [ ] **M4.6.1** README update
+  README "Creating a VM", "Changing VM settings", "Cloning and deleting".
+
+### M4 REVIEW (user)
+Test: create an ARM Linux VM and an x86 Linux VM using only the wizard; edit settings and watch the
+command-line preview; clone one; start them and follow the boot in the Serial tab.
+- [ ] **M4 REVIEW — approved by user**
+
+---
+
+## M5 — Console: display & input
+
+Goal: see and use the guest screen in an app window.
+🧪 **Testable result:** start a VM, a console window opens with the guest screen; install Alpine or Debian with mouse and keyboard; thumbnails on the detail page; clipboard with spice-vdagent; serial terminal.
+
+### M5.1 VNC transport
+- [ ] **M5.1.1** Port allocation
+  Find free loopback ports for VNC and its WebSocket at start; store them in runtime state, not in `vm.toml`.
+- [ ] **M5.1.2** QEMU VNC args
+  `-vnc 127.0.0.1:<n>,websocket=127.0.0.1:<port>,password=on` plus the display device from config.
+- [ ] **M5.1.3** Per-boot password
+  Random password set through QMP `set_password` after start; handed to the console window only.
+
+### M5.2 Console window
+- [ ] **M5.2.1** Window
+  Tauri window per running VM, title "<name> — Matryoshka", title bar tinted with the arch accent.
+- [ ] **M5.2.2** noVNC view
+  `VncConsole.vue` (Options API) wraps noVNC `RFB`: connect in `mounted`, disconnect in `beforeUnmount`,
+  reconnect on drop, "Connecting…" overlay.
+- [ ] **M5.2.3** Scaling
+  Modes: Fit to window, 1:1, Fullscreen; remembered per VM.
+- [ ] **M5.2.4** Toolbar
+  Power menu (shutdown/force/reset), pause/resume, Ctrl+Alt+Del, screenshot to file, settings; auto-hides in fullscreen.
+- [ ] **M5.2.5** Open behaviour
+  Starting a VM opens its console; closing the console asks "Keep running in background / Shut down".
+
+### M5.3 Input
+- [ ] **M5.3.1** Pointer
+  Absolute pointer via `usb-tablet` by default; capture mode with a release shortcut (⌃⌥) shown in the toolbar.
+- [ ] **M5.3.2** Keyboard
+  Map browser key codes to QEMU keys; send-keys menu for combos the host would catch (⌘Tab, Ctrl+Alt+Fn).
+- [ ] **M5.3.3** Keyboard layout
+  Setting for guest keyboard layout; test German and US layouts on Linux.
+
+### M5.4 Screen extras
+- [ ] **M5.4.1** Thumbnails
+  Every 5 s while running, QMP `screendump` (PNG) to `run/thumb.png`; detail page and hover use it; last one kept on stop.
+- [ ] **M5.4.2** Guest resolution research
+  Check whether QEMU's VNC server honours client resize requests on virtio-gpu; write findings in `docs/research/resize.md`.
+- [ ] **M5.4.3** Resolution follow (if feasible)
+  If M5.4.2 says yes, resize the guest to the window; otherwise a resolution hint in the toolbar. Mark `[~]` if neither works.
+- [ ] **M5.4.4** Clipboard
+  `-chardev qemu-vdagent,clipboard=on` + virtio-serial; check text clipboard with spice-vdagent in a Linux guest.
+
+### M5.5 Serial console
+- [ ] **M5.5.1** Serial chardev
+  Optional interactive serial on a unix socket (`run/serial.sock`) instead of the M2 log file, off by default.
+- [ ] **M5.5.2** Terminal tab
+  xterm.js wrapped in `SerialTerminal.vue` as a console-window tab, bridged to the socket through the backend.
+
+### M5.6 Docs
+- [ ] **M5.6.1** README update
+  README "Using the console": scaling, capturing/releasing the mouse, special keys, clipboard (guest agent install), serial.
+
+### M5 REVIEW (user)
+Test: install Alpine or Debian in an ARM VM and an x86 VM through the console; mouse and keyboard
+(incl. German layout) work; thumbnails appear; clipboard works with spice-vdagent; serial tab works.
+- [ ] **M5 REVIEW — approved by user**
+
+---
+
+## M6 — Runtime devices, networking, snapshots
+
+Goal: change media, network and sharing; take snapshots; see live stats.
+🧪 **Testable result:** swap an ISO while the VM runs, SSH into a guest through a port forward, read/write a shared folder, take and restore a snapshot, and watch CPU/RAM sparklines move.
+
+### M6.1 Removable media
+- [ ] **M6.1.1** Eject / insert
+  QMP `eject` and `blockdev-change-medium` for CD-ROMs; file dialog to pick the ISO.
+- [ ] **M6.1.2** Tray events
+  Handle `DEVICE_TRAY_MOVED`; show current media in console toolbar and detail page.
+
+### M6.2 Networking
+- [ ] **M6.2.1** Port forwards
+  `hostfwd` from config; check host port is free before start; show forwards on the detail page.
+- [ ] **M6.2.2** NIC models per preset
+  virtio-net-pci default; e1000e for Windows x86 presets; tests for the mapping.
+- [ ] **M6.2.3** vmnet research (macOS)
+  Document what `vmnet-shared`/`vmnet-bridged` need (root or entitlement) in `docs/research/vmnet.md`.
+- [ ] **M6.2.4** Bridged / shared mode (experimental)
+  Behind a setting flag, implement whichever option M6.2.3 shows is workable; else mark `[~]` with the reason.
+
+### M6.3 Shared folders
+- [ ] **M6.3.1** virtio-9p
+  `-fsdev local,security_model=mapped-xattr` + `virtio-9p-pci` per `SharedDir`; read-only respected.
+- [ ] **M6.3.2** Guest instructions
+  "How to mount" panel with the exact `mount -t 9p` line for this tag, with Copy.
+- [ ] **M6.3.3** Test
+  Verify read/write on ARM and x86 Linux guests; note results in the review file.
+
+### M6.4 Snapshots
+- [ ] **M6.4.1** Eligibility
+  Snapshots allowed only if every writable drive (incl. UEFI vars) is qcow2; else the UI explains why.
+- [ ] **M6.4.2** Take / restore / delete
+  QMP `snapshot-save` / `snapshot-load` / `snapshot-delete` jobs; wait on job events; works running or stopped.
+- [ ] **M6.4.3** List
+  Read snapshots via `qemu-img snapshot -l` (stopped) or `query-named-block-nodes` (running).
+- [ ] **M6.4.4** Snapshot UI
+  Timeline list on the detail page: name, date, size; Take, Restore (confirm), Delete.
+
+### M6.5 Live stats
+- [ ] **M6.5.1** Sampler
+  Every 2 s sample CPU % and RSS of the QEMU pid (`sysinfo`); emit `vm-stats` events.
+- [ ] **M6.5.2** Sparklines
+  `MSparkline.vue` (SVG): 60-point CPU and RAM on the detail page; small CPU bar in the sidebar on hover.
+
+### M6.6 Docs
+- [ ] **M6.6.1** README update
+  README "CDs and ISOs", "Networking and port forwarding", "Shared folders", "Snapshots".
+
+### M6 REVIEW (user)
+Test: swap ISOs while running; `ssh -p 2222 localhost` into a guest via a port forward; mount a shared
+folder; take, restore and delete snapshots; run `stress` in a guest and watch the sparklines.
+- [ ] **M6 REVIEW — approved by user**
+
+---
+
+## M7 — Guest OS support (x86 & ARM matrix)
+
+Goal: the main guests install and run well on both architectures; results are documented.
+🧪 **Testable result:** choose "Windows 11 (ARM)" in the wizard and install it to the desktop; install an x86 Linux under emulation; read the compatibility table and performance numbers.
+
+### M7.1 Windows support
+- [ ] **M7.1.1** swtpm
+  Detect `swtpm`; spawn it per VM with a socket in `run/`; add `-tpmdev emulator` + `tpm-tis`/`tpm-tis-device` (ARM).
+- [ ] **M7.1.2** Secure Boot firmware
+  Use `edk2-*-secure-code.fd` with enrolled-keys vars when present; toggle in Boot tab.
+- [ ] **M7.1.3** Windows 11 ARM preset
+  `ramfb` display for setup, NVMe disk, `usb-storage` CD, virtio-win ISO attachable from the wizard.
+- [ ] **M7.1.4** Windows x86 preset
+  q35, e1000e, ahci disk by default (virtio optional with drivers), TPM + Secure Boot on.
+
+### M7.2 Performance
+- [ ] **M7.2.1** TCG tuning
+  `thread=multi`, `tb-size`, sensible CPU model for x86-on-ARM; measure Alpine boot time before/after.
+- [ ] **M7.2.2** Disk & I/O tuning
+  `cache=writeback` vs `none`, `aio=threads`, iothread per virtio disk; measure with `fio` in a guest.
+- [ ] **M7.2.3** Results doc
+  Numbers in `docs/performance.md`.
+
+### M7.3 Compatibility matrix
+- [ ] **M7.3.1** Linux ARM
+  Debian and Ubuntu Server aarch64 install + boot with HVF; note issues.
+- [ ] **M7.3.2** Linux x86
+  Debian x86_64 and Ubuntu Desktop x86_64 under TCG; note issues.
+- [ ] **M7.3.3** Windows
+  Windows 11 ARM to desktop (HVF); Windows x86 to installer (TCG). Needs user-supplied ISOs — ask if missing.
+- [ ] **M7.3.4** Other
+  FreeBSD aarch64 and a BIOS-only x86 guest (e.g. FreeDOS).
+- [ ] **M7.3.5** `docs/compat.md`
+  Table guest × arch × accel × status (works / issues / broken) + fixes applied to presets.
+
+### M7.4 Docs
+- [ ] **M7.4.1** README update
+  README "Installing Windows" (TPM, drivers ISO), "Choosing native vs emulated", link to `docs/compat.md`.
+
+### M7 REVIEW (user)
+Test: install Windows 11 ARM to the desktop from the preset; install Debian x86_64 under emulation;
+read `docs/compat.md` and `docs/performance.md`.
+- [ ] **M7 REVIEW — approved by user**
+
+---
+
+## M8 — Polish & app-level features
+
+Goal: a comfortable everyday app.
+🧪 **Testable result:** preferences that persist, export/import round-trip of a VM, ⌘K command palette, native menus, log viewer, and first-run onboarding when QEMU is missing.
+
+### M8.1 Preferences
+- [ ] **M8.1.1** Preferences window
+  QEMU path override, library location (with move), default cores/memory, theme override.
+- [ ] **M8.1.2** Behaviour settings
+  On quit (ask/shutdown/keep running), shutdown timeout, log retention count.
+
+### M8.2 Import / export
+- [ ] **M8.2.1** Export
+  Export a stopped VM as one `.matryoshka.tar.zst` archive with progress.
+- [ ] **M8.2.2** Import archive
+  Import that archive; new UUID if the id already exists.
+- [ ] **M8.2.3** Open existing bundle
+  "Add existing VM…" registers a `.matryoshka` folder outside the library (stored as a reference).
+
+### M8.3 Productivity
+- [ ] **M8.3.1** Command palette
+  ⌘K palette listing VMs and actions (start, stop, open console, settings, new VM), fuzzy search.
+- [ ] **M8.3.2** Menus & shortcuts
+  Native menu bar: File (New VM ⌘N, Import), VM (Start ⌘R, Stop, Pause), View; shortcuts list in Help.
+- [ ] **M8.3.3** Logs viewer
+  Per-VM log tab with level highlighting and "Copy diagnostics" (host info + config + last log).
+
+### M8.4 Quality
+- [ ] **M8.4.1** Accessibility
+  Labels and roles on all controls, focus rings, full keyboard use of wizard and settings.
+- [ ] **M8.4.2** First-run onboarding
+  Detect missing QEMU / firmware / swtpm, show install steps with Copy buttons, re-check button.
+- [ ] **M8.4.3** UI end-to-end tests
+  WebDriver (tauri-driver) or Playwright against the dev build: create VM, edit, delete.
+
+### M8.5 Docs
+- [ ] **M8.5.1** README update
+  README "Preferences", "Exporting and importing VMs", "Keyboard shortcuts", "Troubleshooting".
+
+### M8 REVIEW (user)
+Test: preferences persist after restart; export → delete → import round-trip; ⌘K palette; menus;
+first run with QEMU hidden from PATH shows onboarding.
+- [ ] **M8 REVIEW — approved by user**
+
+---
+
+## M9 — Packaging & release
+
+Goal: an installable app.
+🧪 **Testable result:** a `.dmg` you install on a clean macOS user account, then create and run a VM by following only the README.
+
+### M9.1 QEMU distribution
+- [ ] **M9.1.1** Decision doc
+  `docs/decisions/qemu-distribution.md`: require Homebrew vs bundle QEMU (size, licence GPL-2.0, updates, signing). User decides.
+- [ ] **M9.1.2** Implement the decision
+  If bundling: build/copy QEMU + firmware into the app resources and point detection at it first.
+
+### M9.2 macOS app
+- [ ] **M9.2.1** App icon & metadata
+  Own nested-doll icon, bundle id, version from Cargo.
+- [ ] **M9.2.2** DMG build
+  `npm run tauri build` produces a `.dmg`; document the steps.
+- [ ] **M9.2.3** Hypervisor entitlement
+  Make sure the QEMU process can use HVF (`com.apple.security.hypervisor`); test outside the dev environment.
+- [ ] **M9.2.4** Signing & notarisation
+  Script for signing + notarisation; needs the user's Apple Developer account — stop and ask for credentials setup.
+
+### M9.3 Other platforms (stretch)
+- [ ] **M9.3.1** Linux build
+  AppImage/deb; KVM accel path tested on an x86 Linux host.
+- [ ] **M9.3.2** Windows build
+  MSI; WHPX accel path; named-pipe QMP instead of unix socket.
+
+### M9.4 Docs & release
+- [ ] **M9.4.1** README final pass
+  Installation from the DMG first; check every usage section against the real app; refresh screenshots.
+- [ ] **M9.4.2** Architecture doc
+  `docs/architecture.md`: crates, IPC, process model, file layout.
+- [ ] **M9.4.3** Release checklist & v0.1.0
+  CHANGELOG, version bump, tag `v0.1.0` locally (no push without the user).
+
+### M9 REVIEW (user)
+Test: install the DMG on a clean user account; create and run a VM by following only the README.
+- [ ] **M9 REVIEW — approved by user**
+
+---
+
+## Progress log
+
+Agents append one line per completed subtask: `YYYY-MM-DD · <ID> · <one-line summary>`.
+Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting review — see docs/reviews/M<n>.md`.
+
