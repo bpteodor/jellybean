@@ -6,6 +6,10 @@ use uuid::Uuid;
 
 use crate::Arch;
 
+mod system;
+
+pub use system::{AccelPref, Firmware, SystemConfig};
+
 /// The `vm.toml` schema version this build writes and understands.
 pub const SCHEMA_VERSION: u32 = 1;
 
@@ -35,6 +39,7 @@ pub struct VmConfig {
     /// Name of a built-in icon; `None` means the default for `os`.
     #[serde(default)]
     pub icon: Option<String>,
+    pub system: SystemConfig,
 }
 
 impl VmConfig {
@@ -48,6 +53,7 @@ impl VmConfig {
             os,
             notes: String::new(),
             icon: None,
+            system: SystemConfig::default_for(arch),
         }
     }
 }
@@ -77,7 +83,8 @@ mod tests {
     #[test]
     fn notes_and_icon_are_optional() {
         let json = r#"{"schema_version":1,"id":"6f1c1a52-6f0e-4c8e-9a51-1c2d3e4f5a6b",
-            "name":"x","arch":"x86_64","os":"other"}"#;
+            "name":"x","arch":"x86_64","os":"other",
+            "system":{"machine":"q35","cpu_model":"max","cores":1,"memory_mib":512,"firmware":"bios"}}"#;
         let vm: VmConfig = serde_json::from_str(json).unwrap();
         assert_eq!(vm.notes, "");
         assert_eq!(vm.icon, None);
