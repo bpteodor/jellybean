@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.1.8 |
+| Last completed subtask | M2.2.1 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -255,7 +255,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   which the agent's permission rules block (they match any `config/` path). Raise at M2 review.
 
 ### M2.2 Process supervisor
-- [ ] **M2.2.1** Spawn
+- [x] **M2.2.1** Spawn
   `Supervisor::start(vm)` builds args, spawns the right `qemu-system-*`, pipes stdout/stderr
   to `logs/qemu-<timestamp>.log` (keep last 5).
 - [ ] **M2.2.2** State machine
@@ -267,8 +267,10 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   Refuse to start a VM whose `run/qemu.pid` points to a live QEMU process; clean stale pid/socket files.
 - [ ] **M2.2.5** Orphan recovery
   On app start, VMs with a live pid are re-attached via QMP and shown as Running.
+  NOTE: needs the QMP client (M2.3), so it is done right after M2.3.
 - [ ] **M2.2.6** App quit behaviour
   On quit: if VMs run, ask "Shut down / Keep running / Cancel" (default: shut down gracefully).
+  NOTE: needs graceful shutdown over QMP (M2.3, M2.4.2), so it is done right after M2.4.2.
 
 ### M2.3 QMP client (`jellybean-qmp`)
 - [ ] **M2.3.1** Connect & handshake
@@ -761,3 +763,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.1.6 · network: -netdev user,id=net0 with hostfwd per port forward (bound to 127.0.0.1) + -device <nic_model>,netdev=net0,mac=…; mode None adds nothing
 2026-12-22 · M2.1.7 · always -serial file:run/serial.log (QEMU truncates it on each start; verified with real QEMU)
 2026-12-22 · M2.1.8 · extra args split with shlex and appended last (LaunchContext::extra_args); insta golden command lines for all 6 presets × native/TCG; integration test starts real QEMU paused with every preset and quits (dropped -name process=, unsupported on macOS)
+2026-12-22 · M2.2.1 · runner::Supervisor::start(bundle, LaunchSpec) picks accel, builds args, spawns qemu-system-* in the bundle (own process group); stdout/stderr → logs/qemu-<UTC timestamp>.log with a command-line header, newest 5 kept

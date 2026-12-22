@@ -20,6 +20,7 @@ tempfile = "3"
 toml = "1"
 trash = "5"
 shlex = "1"
+tokio = { version = "1", features = ["process", "rt", "rt-multi-thread", "sync", "time", "macros", "io-util", "net", "fs"] }
 insta = { version = "1", features = ["json"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 # specta v2 is pre-release: pin exact versions (see tauri-specta docs).

@@ -16,6 +16,7 @@ thiserror.workspace = true
 sysinfo.workspace = true
 directories.workspace = true
 shlex.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
