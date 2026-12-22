@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M0** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M0.2.1 |
+| Last completed subtask | M0.2.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -103,7 +103,7 @@ Goal: an empty Tauri + Vue app that builds, has checks and tests running, and re
 ### M0.2 Typed IPC
 - [x] **M0.2.1** specta setup
   Add `specta` + `tauri-specta`; export TS bindings to `ui/src/bindings.ts` on debug build.
-- [ ] **M0.2.2** Error type
+- [x] **M0.2.2** Error type
   `matryoshka_core::Error` (thiserror) with kinds NotFound, InvalidConfig, Qemu, Io, Busy; serializes
   to `{ kind, message }`. Typed `invoke` wrapper in `ui/src/api.ts`.
 - [ ] **M0.2.3** Ping command
@@ -707,3 +707,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M0.1.5 · rustfmt, clippy -D warnings, ESLint with vue/component-api-style options, Prettier, vue-tsc; npm lint/format/typecheck scripts
 2026-12-22 · M0.1.6 · scripts/check.sh runs fmt, clippy, cargo test, eslint+prettier, vue-tsc, vitest; first store test
 2026-12-22 · M0.2.1 · specta + tauri-specta (pinned rc); bindings exported to ui/src/bindings.ts on debug run; staleness test
+2026-12-22 · M0.2.2 · matryoshka_core::Error (NotFound/InvalidConfig/Qemu/Io/Busy) serialized as {kind,message}; typed call() wrapper in ui/src/api.ts

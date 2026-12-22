@@ -41,6 +41,16 @@ export const tauriEvents = {
 	dragLeave: makeEvent<null>("tauri://drag-leave"),
 };
 
+/* Types */
+/**  The wire form of an [`Error`]: `{ kind, message }`. */
+export type AppError = {
+	kind: ErrorKind,
+	message: string,
+};
+
+/**  The category of an [`Error`], as seen by the UI. */
+export type ErrorKind = "NotFound" | "InvalidConfig" | "Qemu" | "Io" | "Busy";
+
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
 

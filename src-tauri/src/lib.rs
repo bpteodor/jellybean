@@ -8,7 +8,9 @@ pub const BINDINGS_PATH: &str = "../ui/src/bindings.ts";
 
 /// Builds the tauri-specta builder holding every IPC command and event.
 pub fn specta_builder() -> Builder<tauri::Wry> {
-    Builder::<tauri::Wry>::new().commands(collect_commands![])
+    Builder::<tauri::Wry>::new()
+        .commands(collect_commands![])
+        .typ::<matryoshka_core::error::ErrorPayload>()
 }
 
 /// Header written at the top of the generated bindings file.
