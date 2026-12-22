@@ -38,4 +38,28 @@ describe('App', () => {
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/library')
   })
+
+  it('hides the sidebar in a narrow window and opens it as an overlay', async () => {
+    const original = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 650 })
+    try {
+      const router = createRouter({ history: createMemoryHistory(), routes })
+      const wrapper = mount(App, {
+        global: { plugins: [createPinia(), router] },
+        attachTo: document.body,
+      })
+      await router.isReady()
+      await flushPromises()
+      const sidebar = wrapper.get('[data-test="sidebar"]')
+      expect(sidebar.isVisible()).toBe(false)
+      await wrapper.get('[data-test="sidebar-toggle"]').trigger('click')
+      expect(sidebar.isVisible()).toBe(true)
+      expect(sidebar.classes()).toContain('sidebar--overlay')
+      await wrapper.get('[data-test="scrim"]').trigger('click')
+      expect(sidebar.isVisible()).toBe(false)
+      wrapper.unmount()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: original })
+    }
+  })
 })

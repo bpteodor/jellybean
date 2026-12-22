@@ -1,0 +1,55 @@
+import { defineStore } from 'pinia'
+
+export const SIDEBAR_MIN = 200
+export const SIDEBAR_MAX = 360
+export const SIDEBAR_DEFAULT = 248
+/** Below this window width the sidebar collapses and opens as an overlay on demand. */
+export const NARROW_BELOW = 700
+const STORAGE_KEY = 'jellybean.sidebarWidth'
+
+export function clampSidebar(width: number): number {
+  if (!Number.isFinite(width)) return SIDEBAR_DEFAULT
+  return Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, width)))
+}
+
+function loadWidth(): number {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw === null ? SIDEBAR_DEFAULT : clampSidebar(Number(raw))
+  } catch {
+    return SIDEBAR_DEFAULT
+  }
+}
+
+/** Window layout: sidebar width (persisted) and the narrow-window collapse. */
+export const useLayoutStore = defineStore('layout', {
+  state: () => ({
+    sidebarWidth: loadWidth(),
+    windowWidth: typeof window === 'undefined' ? 1100 : window.innerWidth,
+    /** In a narrow window: whether the sidebar overlay is shown. */
+    overlayOpen: false,
+  }),
+  getters: {
+    narrow: (state): boolean => state.windowWidth < NARROW_BELOW,
+    sidebarVisible(): boolean {
+      return !this.narrow || this.overlayOpen
+    },
+  },
+  actions: {
+    setSidebarWidth(width: number) {
+      this.sidebarWidth = clampSidebar(width)
+      try {
+        localStorage.setItem(STORAGE_KEY, String(this.sidebarWidth))
+      } catch {
+        // Storage unavailable: the width just isn't remembered.
+      }
+    },
+    setWindowWidth(width: number) {
+      this.windowWidth = width
+      if (!this.narrow) this.overlayOpen = false
+    },
+    toggleOverlay(open?: boolean) {
+      this.overlayOpen = open ?? !this.overlayOpen
+    },
+  },
+})

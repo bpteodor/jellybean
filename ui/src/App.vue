@@ -1,6 +1,18 @@
 <template>
-  <div class="shell" :class="{ 'shell--mac': mac }">
-    <aside class="sidebar">
+  <div class="shell" :class="{ 'shell--mac': mac, 'shell--narrow': narrow }">
+    <div
+      v-if="narrow && overlayOpen"
+      class="shell__scrim"
+      data-test="scrim"
+      @click="toggleOverlay(false)"
+    />
+    <aside
+      v-show="sidebarVisible"
+      class="sidebar"
+      :class="{ 'sidebar--overlay': narrow }"
+      :style="{ width: `${sidebarWidth}px` }"
+      data-test="sidebar"
+    >
       <div class="sidebar__titlebar" data-tauri-drag-region>
         <AppMark v-if="!mac" :size="20" />
       </div>
@@ -12,13 +24,34 @@
         <router-link v-if="isDev" to="/gallery">Gallery</router-link>
       </nav>
       <footer class="sidebar__footer">Jellybean {{ versionLabel }}</footer>
+      <SidebarResizer
+        v-if="!narrow"
+        :width="sidebarWidth"
+        :min="sidebarMin"
+        :max="sidebarMax"
+        :default-width="sidebarDefault"
+        @update:width="setSidebarWidth"
+      />
     </aside>
     <div class="pane">
       <AppToolbar
         :title="pageTitle"
         settings-disabled-reason="coming with the settings editor"
         @new-vm="newVm"
-      />
+      >
+        <template #lead>
+          <MIconButton
+            v-if="narrow"
+            label="Show sidebar"
+            toggle
+            :active="overlayOpen"
+            data-test="sidebar-toggle"
+            @click="toggleOverlay()"
+          >
+            <PanelLeft />
+          </MIconButton>
+        </template>
+      </AppToolbar>
       <main class="content">
         <router-view />
       </main>
@@ -35,6 +68,10 @@ import { useOpsStore } from './stores/ops'
 import { useRunnerStore } from './stores/runner'
 import AppMark from './components/art/AppMark.vue'
 import AppToolbar from './components/shell/AppToolbar.vue'
+import SidebarResizer from './components/shell/SidebarResizer.vue'
+import MIconButton from './components/ui/MIconButton.vue'
+import { PanelLeft } from 'lucide-vue-next'
+import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
 import MToastStack from './components/ui/MToastStack.vue'
 import { isMac } from './platform'
 
@@ -47,25 +84,46 @@ const PAGE_TITLES: Record<string, string> = {
 
 export default defineComponent({
   name: 'App',
-  components: { AppMark, AppToolbar, MToastStack },
+  components: { AppMark, AppToolbar, MIconButton, MToastStack, PanelLeft, SidebarResizer },
   data() {
-    return { isDev: import.meta.env.DEV, mac: isMac() }
+    return {
+      isDev: import.meta.env.DEV,
+      mac: isMac(),
+      sidebarMin: SIDEBAR_MIN,
+      sidebarMax: SIDEBAR_MAX,
+      sidebarDefault: SIDEBAR_DEFAULT,
+    }
   },
   computed: {
     ...mapState(useAppStore, ['versionLabel']),
+    ...mapState(useLayoutStore, ['sidebarWidth', 'narrow', 'overlayOpen', 'sidebarVisible']),
     pageTitle(): string {
       return PAGE_TITLES[String(this.$route.name ?? '')] ?? 'Jellybean'
     },
   },
+  watch: {
+    $route() {
+      this.toggleOverlay(false)
+    },
+  },
   created() {
+    window.addEventListener('resize', this.onResize)
+    this.onResize()
     void this.loadAppVersion()
     void this.listen()
     void this.listenRunner()
+  },
+  unmounted() {
+    window.removeEventListener('resize', this.onResize)
   },
   methods: {
     ...mapActions(useAppStore, ['loadAppVersion']),
     ...mapActions(useOpsStore, ['listen']),
     ...mapActions(useRunnerStore, { listenRunner: 'listen' }),
+    ...mapActions(useLayoutStore, ['setSidebarWidth', 'setWindowWidth', 'toggleOverlay']),
+    onResize() {
+      this.setWindowWidth(window.innerWidth)
+    },
     newVm() {
       // The create wizard arrives in M4; until then the Library page holds the create form.
       void this.$router.push('/library')
@@ -81,14 +139,28 @@ export default defineComponent({
   height: 100%;
 }
 .sidebar {
+  position: relative;
   display: flex;
   flex-direction: column;
-  width: 240px;
   flex: none;
   border-right: 1px solid var(--border);
   background: var(--surface-sunken);
   user-select: none;
   -webkit-user-select: none;
+}
+.sidebar--overlay {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-dropdown);
+  box-shadow: var(--shadow-lg);
+}
+.shell__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dropdown);
+  background: var(--overlay);
 }
 .sidebar__titlebar {
   display: flex;
