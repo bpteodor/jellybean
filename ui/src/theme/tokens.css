@@ -67,6 +67,20 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 6%);
   --shadow-md: 0 2px 6px rgb(0 0 0 / 7%), 0 1px 2px rgb(0 0 0 / 5%);
   --shadow-lg: 0 12px 32px rgb(0 0 0 / 14%), 0 2px 6px rgb(0 0 0 / 6%);
+
+  /* OS mark tiles (OsIcon). */
+  --os-linux-fg: #2b2b30;
+  --os-linux-bg: #fdf3d8;
+  --os-linux-detail: #fdf3d8;
+  --os-windows-fg: #1e6fd9;
+  --os-windows-bg: #e3eefc;
+  --os-windows-detail: #e3eefc;
+  --os-bsd-fg: #c8382d;
+  --os-bsd-bg: #fbe5e2;
+  --os-bsd-detail: #fbe5e2;
+  --os-generic-fg: var(--n-600);
+  --os-generic-bg: var(--n-100);
+  --os-generic-detail: var(--n-100);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -118,6 +132,20 @@
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
     --shadow-md: 0 2px 8px rgb(0 0 0 / 45%);
     --shadow-lg: 0 16px 40px rgb(0 0 0 / 55%), 0 2px 6px rgb(0 0 0 / 40%);
+
+    /* OS mark tiles (OsIcon). */
+    --os-linux-fg: #f1ead6;
+    --os-linux-bg: #3a3428;
+    --os-linux-detail: #3a3428;
+    --os-windows-fg: #7cb4fb;
+    --os-windows-bg: #223349;
+    --os-windows-detail: #223349;
+    --os-bsd-fg: #f58a80;
+    --os-bsd-bg: #452726;
+    --os-bsd-detail: #452726;
+    --os-generic-fg: var(--n-600);
+    --os-generic-bg: var(--n-100);
+    --os-generic-detail: var(--n-100);
   }
 }
 
@@ -178,6 +206,20 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-md: 0 2px 8px rgb(0 0 0 / 45%);
   --shadow-lg: 0 16px 40px rgb(0 0 0 / 55%), 0 2px 6px rgb(0 0 0 / 40%);
+
+  /* OS mark tiles (OsIcon). */
+  --os-linux-fg: #f1ead6;
+  --os-linux-bg: #3a3428;
+  --os-linux-detail: #3a3428;
+  --os-windows-fg: #7cb4fb;
+  --os-windows-bg: #223349;
+  --os-windows-detail: #223349;
+  --os-bsd-fg: #f58a80;
+  --os-bsd-bg: #452726;
+  --os-bsd-detail: #452726;
+  --os-generic-fg: var(--n-600);
+  --os-generic-bg: var(--n-100);
+  --os-generic-detail: var(--n-100);
 }
 
 /* Theme-independent tokens. */

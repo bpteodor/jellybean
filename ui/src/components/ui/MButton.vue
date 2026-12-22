@@ -116,6 +116,11 @@ export default defineComponent({
 .m-button--danger:not(:disabled):hover {
   background: var(--danger-hover);
 }
+.m-button :deep(svg) {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
 .m-button__spinner {
   width: 12px;
   height: 12px;

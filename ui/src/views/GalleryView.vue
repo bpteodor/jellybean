@@ -29,19 +29,18 @@
             <MButton disabled>Disabled</MButton>
           </div>
           <div class="gallery__row">
-            <MIconButton label="Add">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
-                <path d="M8 3v10M3 8h10" />
-              </svg>
-            </MIconButton>
-            <MIconButton label="Pinned" toggle active>
-              <svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="4" /></svg>
-            </MIconButton>
-            <MIconButton label="Disabled" disabled>
-              <svg viewBox="0 0 16 16" fill="currentColor">
-                <rect x="4" y="4" width="8" height="8" />
-              </svg>
-            </MIconButton>
+            <MIconButton label="New VM"><Plus /></MIconButton>
+            <MIconButton label="Sidebar" toggle active><PanelLeft /></MIconButton>
+            <MIconButton label="Settings" disabled><Settings /></MIconButton>
+            <MButton variant="primary"
+              ><template #icon><Play /></template>Start</MButton
+            >
+            <MButton
+              ><template #icon><Pause /></template>Pause</MButton
+            >
+            <MButton variant="ghost"
+              ><template #icon><Square /></template>Stop</MButton
+            >
           </div>
         </div>
 
@@ -114,6 +113,16 @@
         </div>
 
         <div class="gallery__group">
+          <h3>Icons &amp; art</h3>
+          <div class="gallery__row">
+            <OsIcon v-for="os in osIcons" :key="os" :icon="os" :size="40" />
+            <AppMark :size="40" />
+            <AppMark :size="40" tile />
+          </div>
+          <DollsIllustration :width="200" />
+        </div>
+
+        <div class="gallery__group">
           <h3>Feedback</h3>
           <div class="gallery__row">
             <MButton @click="dialogOpen = true">Open dialog</MButton>
@@ -152,7 +161,12 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions } from 'pinia'
+import { Pause, PanelLeft, Play, Plus, Settings, Square } from 'lucide-vue-next'
 import { useToastsStore, type ToastKind } from '../stores/toasts'
+import AppMark from '../components/art/AppMark.vue'
+import DollsIllustration from '../components/art/DollsIllustration.vue'
+import OsIcon from '../components/art/OsIcon.vue'
+import { OS_ICONS } from '../components/art/osIcons'
 import MBadge from '../components/ui/MBadge.vue'
 import MButton from '../components/ui/MButton.vue'
 import MCard from '../components/ui/MCard.vue'
@@ -174,6 +188,15 @@ import MTooltip from '../components/ui/MTooltip.vue'
 export default defineComponent({
   name: 'GalleryView',
   components: {
+    AppMark,
+    DollsIllustration,
+    OsIcon,
+    PanelLeft,
+    Pause,
+    Play,
+    Plus,
+    Settings,
+    Square,
     MBadge,
     MButton,
     MCard,
@@ -194,6 +217,7 @@ export default defineComponent({
   data() {
     return {
       themes: ['light', 'dark'] as const,
+      osIcons: OS_ICONS,
       states: ['stopped', 'starting', 'running', 'paused', 'stopping', 'crashed'] as DotState[],
       text: 'Alpine',
       empty: '',
