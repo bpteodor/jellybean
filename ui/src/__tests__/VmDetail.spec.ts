@@ -11,10 +11,15 @@ const commands = vi.hoisted(() => ({
   resumeVm: vi.fn().mockResolvedValue(null),
   resetVm: vi.fn().mockResolvedValue(null),
   killVm: vi.fn().mockResolvedValue(null),
+  hostInfo: vi.fn().mockResolvedValue({
+    host_arch: 'aarch64',
+    guests: [{ arch: 'x86_64', binary: '/q', accelerators: ['tcg'], native: false }],
+  }),
 }))
 vi.mock('../bindings', () => ({ commands }))
 
 import VmHero from '../components/detail/VmHero.vue'
+import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
 import VmDetailView from '../views/VmDetailView.vue'
 import { useLibraryStore } from '../stores/library'
 import { useRunnerStore } from '../stores/runner'
@@ -69,7 +74,10 @@ function cfg(id: string, name: string) {
       os: 'linux',
       icon: null,
       notes: '',
-      drives: [],
+      drives: [
+        { id: 'disk0', kind: 'disk', interface: 'virtio', path: 'disks/disk0.qcow2' },
+        { id: 'cd0', kind: 'cdrom', interface: 'sata', path: '/Users/me/alpine.iso' },
+      ],
       system: {
         machine: 'q35',
         cpu_model: 'max',
@@ -141,6 +149,37 @@ describe('VmDetailView', () => {
     confirm.click()
     await flushPromises()
     expect(commands.killVm).toHaveBeenCalledWith('a')
+    w.unmount()
+  })
+
+  it('shows the spec grid with a predicted Emulated badge for x86 on ARM', async () => {
+    commands.vmDrives.mockResolvedValueOnce([
+      {
+        drive_id: 'disk0',
+        kind: 'disk',
+        path: '/l/a/disks/disk0.qcow2',
+        error: null,
+        info: {
+          format: 'qcow2',
+          virtual_size: 21474836480,
+          actual_size: 1073741824,
+          backing_file: null,
+        },
+      },
+    ])
+    const w = await mountDetail()
+    const grid = w.getComponent(VmSpecGrid)
+    expect(grid.get('[data-test="speed-badge"]').text()).toBe('Emulated')
+    expect(grid.get('[data-test="speed-badge"]').classes()).toContain('m-badge--warning')
+    expect(grid.get('[data-test="spec-cpu"]').text()).toContain('2 cores')
+    expect(grid.get('[data-test="spec-memory"]').text()).toBe('2 GB')
+    expect(grid.get('[data-test="spec-network"]').text()).toBe('Shared (NAT)')
+    expect(grid.get('[data-test="spec-firmware"]').text()).toBe('UEFI')
+    const drives = grid.get('[data-test="spec-drives"]').text()
+    expect(drives).toContain('disk0.qcow2')
+    expect(drives).toContain('20 GB · VirtIO · 1 GB used')
+    expect(drives).toContain('alpine.iso')
+    expect(drives).toContain('CD · SATA')
     w.unmount()
   })
 

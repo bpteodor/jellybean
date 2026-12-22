@@ -23,6 +23,7 @@
         @reset="confirming = 'reset'"
         @force-stop="confirming = 'force-stop'"
       />
+      <VmSpecGrid :config="config" :drives="drives[id] ?? null" :speed="speed" />
     </template>
     <MConfirmDialog
       :open="confirming !== null"
@@ -41,12 +42,16 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { toApiError } from '../api'
 import VmHero from '../components/detail/VmHero.vue'
+import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
+import { vmSpeed, type Speed } from '../components/detail/speed'
+import { useHostStore } from '../stores/host'
 import MConfirmDialog from '../components/ui/MConfirmDialog.vue'
 import MEmptyState from '../components/ui/MEmptyState.vue'
 import type { DotState } from '../components/ui/MStatusDot.vue'
 import { useLibraryStore, type VmConfig, type VmEntry } from '../stores/library'
 import { useRunnerStore } from '../stores/runner'
 import { useToastsStore } from '../stores/toasts'
+import { isStoppedState } from '../vmState'
 
 type Action = 'start' | 'stop' | 'pause' | 'resume' | 'reset' | 'force-stop'
 
@@ -62,7 +67,7 @@ const VERB: Record<Action, string> = {
 /** The selected VM's page (route `/vm/:id`). */
 export default defineComponent({
   name: 'VmDetailView',
-  components: { MConfirmDialog, MEmptyState, VmHero },
+  components: { MConfirmDialog, MEmptyState, VmHero, VmSpecGrid },
   props: {
     id: { type: String, required: true },
   },
@@ -74,7 +79,8 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useLibraryStore, ['vms', 'loaded']),
+    ...mapState(useLibraryStore, ['vms', 'loaded', 'drives']),
+    ...mapState(useHostStore, { hostInfo: 'info' }),
     ...mapState(useRunnerStore, ['runOf']),
     entry(): VmEntry | undefined {
       return this.vms.find((v) => v.config?.id === this.id)
@@ -84,6 +90,12 @@ export default defineComponent({
     },
     state(): DotState {
       return this.runOf(this.id).state.state
+    },
+    speed(): Speed {
+      const c = this.config
+      if (!c) return { native: null, label: '', reason: '' }
+      const live = isStoppedState(this.state) ? null : this.runOf(this.id).accel
+      return vmSpeed(c.arch, c.system.accel_pref, this.hostInfo, live)
     },
     speedDetail(): string {
       const accel = this.runOf(this.id).accel
@@ -111,9 +123,11 @@ export default defineComponent({
   },
   mounted() {
     void this.ensureLoaded()
+    void this.ensureHost()
   },
   methods: {
     ...mapActions(useLibraryStore, ['ensureLoaded']),
+    ...mapActions(useHostStore, { ensureHost: 'ensureLoaded' }),
     ...mapActions(useRunnerStore, ['start', 'shutDown', 'pause', 'resume', 'reset', 'forceStop']),
     ...mapActions(useToastsStore, { toast: 'push' }),
     onConfirm() {

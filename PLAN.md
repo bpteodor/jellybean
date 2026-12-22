@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.4.1 |
+| Last completed subtask | M3.4.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -376,7 +376,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
 ### M3.4 VM detail page
 - [x] **M3.4.1** Hero card
   Thumbnail area (OS art placeholder until M5), big circular Start/Stop button, state label.
-- [ ] **M3.4.2** Spec grid
+- [x] **M3.4.2** Spec grid
   Arch, CPU cores, memory, disks with sizes, network mode, firmware — plus the Native/Emulated badge with tooltip.
 - [ ] **M3.4.3** Notes
   Editable notes field saved to `vm.toml` with debounce.
@@ -815,3 +815,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.3.3 · right-click context menu on sidebar VMs: Start, Shut Down, Pause/Resume, Edit Settings…, Clone…, Show in Finder, Move to Trash… — enabled per run state (Edit/Clone disabled until M4); delete asks in an MConfirmDialog and leaves the VM page; failures and shutdown timeouts become toasts; tests
 2026-12-22 · M3.3.4 · keyboard navigation in the sidebar list (focusable listbox with aria-activedescendant): ↑/↓/Home/End move the selection over readable VMs, ↓ in the search field enters the list, Enter starts a stopped VM, ⌫/Delete asks to move it to the Trash; test
 2026-12-22 · M3.4.1 · VM page hero card: screen area with the OS mark on an arch-tinted backdrop (placeholder until M5), name, state dot + label with Native/Emulated · accel when running, big circular Start / Shut down button (spinner while starting/stopping), Pause/Resume, Reset and Force stop (confirmed; highlighted after a shutdown timeout); toolbar Start/Stop and title follow the selected VM; tests
+2026-12-22 · M3.4.2 · spec grid card: architecture badge + machine, CPU cores + model, memory, network (Shared NAT / None, port-forward count), firmware, drives with image name, size, interface and space used (CDs with ISO name); Native/Emulated speed badge with tooltip — live accelerator when running, else predicted from host detection and accel_pref (also Needs hypervisor / Unavailable); host store ensureLoaded; tests

@@ -4,6 +4,8 @@ import { commands, type HostInfo_Serialize } from '../bindings'
 
 export type HostInfo = HostInfo_Serialize
 
+let firstLoad: Promise<void> | null = null
+
 export const useHostStore = defineStore('host', {
   state: () => ({
     info: null as HostInfo | null,
@@ -17,6 +19,12 @@ export const useHostStore = defineStore('host', {
     },
   },
   actions: {
+    /** Detects the host once; later calls share it (use `refresh` to run detection again). */
+    ensureLoaded(): Promise<void> {
+      if (this.info) return Promise.resolve()
+      firstLoad ??= this.refresh().finally(() => (firstLoad = null))
+      return firstLoad
+    },
     /** Runs host detection again (spawns QEMU a few times, so it takes a moment). */
     async refresh() {
       this.loading = true
