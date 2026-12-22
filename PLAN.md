@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.2.5 |
+| Last completed subtask | M1.2.6 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -176,7 +176,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
   Write to `vm.toml.tmp` then rename. Refuse to save if `schema_version` is newer than the app knows.
 - [x] **M1.2.5** Rename & delete
   Rename moves the folder and updates `name`. Delete moves the bundle to the OS trash (`trash` crate).
-- [ ] **M1.2.6** Schema migration hook
+- [x] **M1.2.6** Schema migration hook
   `migrate(toml::Value) -> VmConfig` chain keyed on `schema_version`; v1 is identity. Test with a fixture.
 
 ### M1.3 Disk images (`qemu-img`)
@@ -729,3 +729,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.2.3 · Library::list scans *.matryoshka and parses vm.toml; unreadable bundles become entries with an error
 2026-12-22 · M1.2.4 · Bundle::save writes vm.toml.tmp, fsyncs and renames; refuses a newer schema_version
 2026-12-22 · M1.2.5 · Bundle::rename moves the folder and saves the new name (case-only renames OK); delete_to_trash via trash crate (NSFileManager on macOS)
+2026-12-22 · M1.2.6 · migrate(toml::Value) -> VmConfig: step chain keyed on schema_version (v1 identity); rejects newer schemas; v1 fixture test

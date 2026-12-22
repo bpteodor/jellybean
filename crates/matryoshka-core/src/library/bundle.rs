@@ -153,9 +153,11 @@ pub fn to_toml(config: &VmConfig) -> Result<String> {
         .map_err(|e| Error::InvalidConfig(format!("Cannot write the VM configuration: {e}")))
 }
 
-/// Parses `vm.toml` text.
+/// Parses `vm.toml` text, migrating older schema versions.
 pub fn from_toml(text: &str) -> Result<VmConfig> {
-    toml::from_str(text).map_err(|e| Error::InvalidConfig(format!("vm.toml is not valid: {e}")))
+    let value: toml::Value = toml::from_str(text)
+        .map_err(|e| Error::InvalidConfig(format!("vm.toml is not valid: {e}")))?;
+    super::migrate(value)
 }
 
 /// Turns a VM name into a safe folder name: no path separators, colons or control
