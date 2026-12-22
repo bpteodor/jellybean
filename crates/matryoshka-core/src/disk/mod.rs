@@ -90,6 +90,50 @@ impl QemuImg {
         )?;
         parse_info(&out)
     }
+
+    /// Grows an image to `new_size` bytes. Shrinking is refused (it would cut off
+    /// guest data); the same size is a no-op. The caller makes sure the VM is stopped.
+    pub fn resize(&self, path: &Path, new_size: u64) -> Result<()> {
+        let info = self.info(path)?;
+        if new_size < info.virtual_size {
+            return Err(Error::InvalidConfig(format!(
+                "Disks can only grow: {} is smaller than the current {}.",
+                format_size(new_size),
+                format_size(info.virtual_size)
+            )));
+        }
+        if new_size == info.virtual_size {
+            return Ok(());
+        }
+        let size = new_size.to_string();
+        run_capture(
+            &self.bin,
+            &[
+                "resize".as_ref(),
+                "-q".as_ref(),
+                "-f".as_ref(),
+                info.format.as_ref(),
+                path.as_os_str(),
+                size.as_ref(),
+            ],
+        )?;
+        Ok(())
+    }
+}
+
+/// `3 GiB`, `1.5 GiB`, `512 MiB`.
+pub fn format_size(bytes: u64) -> String {
+    const MIB: u64 = 1024 * 1024;
+    if bytes >= GIB {
+        let g = bytes as f64 / GIB as f64;
+        if bytes.is_multiple_of(GIB) {
+            format!("{g:.0} GiB")
+        } else {
+            format!("{g:.1} GiB")
+        }
+    } else {
+        format!("{} MiB", bytes.div_ceil(MIB))
+    }
 }
 
 #[cfg(test)]
@@ -159,6 +203,27 @@ pub(crate) mod tests {
         assert!(i.actual_size.is_some());
         assert_eq!(i.backing_file, None);
         assert!(img.info(&tmp.path().join("missing.qcow2")).is_err());
+    }
+
+    #[test]
+    fn formats_sizes() {
+        assert_eq!(format_size(3 * GIB), "3 GiB");
+        assert_eq!(format_size(3 * GIB / 2), "1.5 GiB");
+        assert_eq!(format_size(512 * 1024 * 1024), "512 MiB");
+    }
+
+    #[test]
+    fn resize_grows_and_refuses_to_shrink() {
+        let Some(img) = real_qemu_img() else { return };
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("r.qcow2");
+        img.create_qcow2(&path, 2).unwrap();
+        img.resize(&path, 5 * GIB).unwrap();
+        assert_eq!(img.info(&path).unwrap().virtual_size, 5 * GIB);
+        img.resize(&path, 5 * GIB).unwrap();
+        let e = img.resize(&path, GIB).unwrap_err();
+        assert!(e.to_string().contains("only grow"), "{e}");
+        assert_eq!(img.info(&path).unwrap().virtual_size, 5 * GIB);
     }
 
     #[test]

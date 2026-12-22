@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.3.2 |
+| Last completed subtask | M1.3.3 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -184,7 +184,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
   `create_qcow2(path, size_gib)` runs `qemu-img create -f qcow2`. Integration test (skipped if no QEMU).
 - [x] **M1.3.2** Info
   `info(path)` runs `qemu-img info --output=json` → `{ format, virtual_size, actual_size, backing_file }`.
-- [ ] **M1.3.3** Resize
+- [x] **M1.3.3** Resize
   `resize(path, new_size)`; growing only, refuse to shrink. VM must be stopped (checked by caller).
 - [ ] **M1.3.4** Import / convert
   Import a raw/vmdk/vdi/qcow2 file into `disks/` as qcow2 via `qemu-img convert -p -O qcow2`;
@@ -732,3 +732,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.2.6 · migrate(toml::Value) -> VmConfig: step chain keyed on schema_version (v1 identity); rejects newer schemas; v1 fixture test
 2026-12-22 · M1.3.1 · QemuImg::create_qcow2 runs qemu-img create -f qcow2 (no overwrite); integration test with real qemu-img, skipped without QEMU
 2026-12-22 · M1.3.2 · QemuImg::info runs qemu-img info -U --output=json -> DiskInfo { format, virtual_size, actual_size, backing_file }
+2026-12-22 · M1.3.3 · QemuImg::resize grows images via qemu-img resize; refuses to shrink, same size is a no-op
