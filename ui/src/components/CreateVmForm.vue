@@ -1,5 +1,7 @@
 <template>
-  <form class="create" data-test="create-form" @submit.prevent="submit">
+  <!-- novalidate: the backend validates (with clear messages); the browser's step check would
+       reject values like 2048 for min=64 step=256. -->
+  <form class="create" data-test="create-form" novalidate @submit.prevent="submit">
     <h2>New VM</h2>
     <div class="row">
       <label class="field grow">

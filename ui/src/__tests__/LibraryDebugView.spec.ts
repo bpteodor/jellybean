@@ -282,4 +282,21 @@ describe('LibraryDebugView', () => {
     expect(wrapper.get('[data-test="action-error"]').text()).toContain('convert failed')
     expect(wrapper.find('[data-test="import-A"]').exists()).toBe(false)
   })
+
+  it('submits through the browser like a click, with memory values off the 256 step', async () => {
+    commands.listVms.mockResolvedValue([])
+    const wrapper = mount(LibraryDebugView, {
+      global: { plugins: [pinia] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    await wrapper.get('[data-test="memory"]').setValue('2048')
+    commands.createVm.mockResolvedValue(vm('Linux ARM', 'aarch64', 'n1'))
+    // requestSubmit() runs constraint validation, as the Create button does.
+    ;(wrapper.get('[data-test="create-form"]').element as HTMLFormElement).requestSubmit()
+    await flushPromises()
+    expect(commands.createVm).toHaveBeenCalledTimes(1)
+    expect(commands.createVm.mock.calls[0][0].system.memory_mib).toBe(2048)
+    wrapper.unmount()
+  })
 })

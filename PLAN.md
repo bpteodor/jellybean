@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.5.4 |
+| Last completed subtask | M1.fix.1 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -210,6 +210,11 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
   "Import disk…" button with file dialog and a progress bar from the `ops` store.
 - [x] **M1.5.4** README update
   README "Using Matryoshka → Managing VMs (preview)" and "Where VMs are stored".
+
+### M1 review fixes
+- [x] **M1.fix.1** Create form rejects valid memory
+  User report: "Enter a valid value" for 2048 MB. The browser's step check (min 64, step 256) blocked
+  the submit; the form now uses `novalidate` (the backend validates).
 
 ### M1 REVIEW (user)
 Test: on `/library` create an ARM and an x86 VM, edit RAM, rename one, import a `.qcow2`/`.vmdk`,
@@ -743,3 +748,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.5.3 · Import disk… button: native file dialog (tauri-plugin-dialog), import_disk with a progress bar fed by op-progress via the ops store
 2026-12-22 · M1.5.4 · README: Managing VMs (preview) on the Library page and Where VMs are stored (bundle layout, naming, atomic vm.toml)
 2026-12-22 · M1 COMPLETE · awaiting review — see docs/reviews/M1.md
+2026-12-22 · M1.fix.1 · create form: novalidate so the browser step check no longer rejects valid memory sizes (e.g. 2048 MB); regression test via requestSubmit
