@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "pinia": "^3.0.4",
     "vue": "^3.5.48",
     "vue-router": "^4.6.5"

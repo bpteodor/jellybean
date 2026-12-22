@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
 
 const commands = vi.hoisted(() => ({
   listVms: vi.fn(),
@@ -11,10 +11,17 @@ const commands = vi.hoisted(() => ({
   updateVm: vi.fn(),
   renameVm: vi.fn(),
   deleteVm: vi.fn(),
+  importDisk: vi.fn(),
 }))
-vi.mock('../bindings', () => ({ commands }))
+vi.mock('../bindings', () => ({
+  commands,
+  events: { opProgress: { listen: vi.fn().mockResolvedValue(() => {}) } },
+}))
+const dialogOpen = vi.hoisted(() => vi.fn())
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 
 import LibraryDebugView from '../views/LibraryDebugView.vue'
+import { useOpsStore } from '../stores/ops'
 
 function vm(name: string, arch: 'aarch64' | 'x86_64', id: string) {
   return {
@@ -55,9 +62,13 @@ function preset(arch: 'aarch64' | 'x86_64', os: string, cores: number, disk: num
   return { config: { ...config, os, system: { ...config.system, cores } }, disk_gib: disk }
 }
 
+let pinia: Pinia
+const mountView = () => mount(LibraryDebugView, { global: { plugins: [pinia] } })
+
 describe('LibraryDebugView', () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    pinia = createPinia()
+    setActivePinia(pinia)
     Object.values(commands).forEach((c) => c.mockReset())
     commands.vmPreset.mockImplementation(async (arch: 'aarch64' | 'x86_64', os: string) =>
       os === 'windows' ? preset(arch, os, 4, 64) : preset(arch, os, 2, 32),
@@ -84,7 +95,7 @@ describe('LibraryDebugView', () => {
         info: { format: 'qcow2', virtual_size: 32 * 1024 ** 3, actual_size: 1, backing_file: null },
       },
     ])
-    const wrapper = mount(LibraryDebugView)
+    const wrapper = mountView()
     await flushPromises()
     const row = wrapper.get('[data-test="vm-Debian"]')
     expect(row.text()).toContain('ARM (AArch64)')
@@ -96,7 +107,7 @@ describe('LibraryDebugView', () => {
 
   it('shows an empty state and reveals bundles in Finder', async () => {
     commands.listVms.mockResolvedValue([])
-    const wrapper = mount(LibraryDebugView)
+    const wrapper = mountView()
     await flushPromises()
     expect(wrapper.find('[data-test="empty"]').exists()).toBe(true)
 
@@ -114,7 +125,7 @@ describe('LibraryDebugView', () => {
 
   it('creates a VM from the preset with the form values', async () => {
     commands.listVms.mockResolvedValue([])
-    const wrapper = mount(LibraryDebugView)
+    const wrapper = mountView()
     await flushPromises()
     expect(commands.vmPreset).toHaveBeenCalledWith('aarch64', 'linux')
 
@@ -142,7 +153,7 @@ describe('LibraryDebugView', () => {
 
   it('creates without a disk when the size is 0 and shows errors', async () => {
     commands.listVms.mockResolvedValue([])
-    const wrapper = mount(LibraryDebugView)
+    const wrapper = mountView()
     await flushPromises()
     await wrapper.get('[data-test="disk"]').setValue('0')
     commands.createVm.mockRejectedValue({ kind: 'InvalidConfig', message: 'Too many cores.' })
@@ -155,7 +166,7 @@ describe('LibraryDebugView', () => {
   it('edits cores and memory inline and renames', async () => {
     const debian = vm('Debian', 'aarch64', 'id-1')
     commands.listVms.mockResolvedValue([debian])
-    const wrapper = mount(LibraryDebugView)
+    const wrapper = mountView()
     await flushPromises()
     await wrapper.get('[data-test="edit"]').trigger('click')
     await wrapper.get('[data-test="edit-cores"]').setValue('4')
@@ -180,7 +191,7 @@ describe('LibraryDebugView', () => {
 
   it('keeps the edit open when saving fails', async () => {
     commands.listVms.mockResolvedValue([vm('A', 'aarch64', 'id-a')])
-    const wrapper = mount(LibraryDebugView)
+    const wrapper = mountView()
     await flushPromises()
     await wrapper.get('[data-test="edit"]').trigger('click')
     await wrapper.get('[data-test="edit-cores"]').setValue('99')
@@ -195,7 +206,7 @@ describe('LibraryDebugView', () => {
 
   it('deletes only after confirming', async () => {
     commands.listVms.mockResolvedValue([vm('Old', 'x86_64', 'id-old')])
-    const wrapper = mount(LibraryDebugView)
+    const wrapper = mountView()
     await flushPromises()
     await wrapper.get('[data-test="delete"]').trigger('click')
     expect(commands.deleteVm).not.toHaveBeenCalled()
@@ -204,5 +215,71 @@ describe('LibraryDebugView', () => {
     await flushPromises()
     expect(commands.deleteVm).toHaveBeenCalledWith('id-old')
     expect(wrapper.find('[data-test="vm-Old"]').exists()).toBe(false)
+  })
+
+  it('imports a disk with a progress bar fed by op-progress events', async () => {
+    const debian = vm('Debian', 'aarch64', 'id-1')
+    debian.config.drives = [
+      {
+        id: 'disk0',
+        kind: 'disk',
+        interface: 'nvme',
+        path: 'disks/disk0.qcow2',
+        read_only: false,
+        removable: false,
+      },
+    ] as never
+    commands.listVms.mockResolvedValue([debian])
+    const wrapper = mountView()
+    await flushPromises()
+
+    dialogOpen.mockResolvedValue('/Users/me/Downloads/old.vmdk')
+    let finish: (v: unknown) => void = () => {}
+    commands.importDisk.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    await wrapper.get('[data-test="import"]').trigger('click')
+    await flushPromises()
+
+    const [opId, vmId, source, iface] = commands.importDisk.mock.calls[0]
+    expect([vmId, source, iface]).toEqual(['id-1', '/Users/me/Downloads/old.vmdk', 'nvme'])
+    const row = wrapper.get('[data-test="import-Debian"]')
+    expect(row.text()).toContain('Importing old.vmdk')
+    expect(wrapper.get('[data-test="import"]').attributes('disabled')).toBeDefined()
+
+    useOpsStore().progress({ op_id: opId, percent: 37.5 })
+    await flushPromises()
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('38')
+    expect(wrapper.get('[data-test="import-Debian"]').text()).toContain('37 %')
+
+    commands.vmDrives.mockResolvedValue([
+      {
+        drive_id: 'disk1',
+        kind: 'disk',
+        path: '/x',
+        error: null,
+        info: { format: 'qcow2', virtual_size: 8 * 1024 ** 3, actual_size: 1, backing_file: null },
+      },
+    ])
+    finish(debian)
+    await flushPromises()
+    expect(wrapper.find('[data-test="import-Debian"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="vm-Debian"]').text()).toContain('8 GB')
+  })
+
+  it('does nothing when the file dialog is cancelled and reports import errors', async () => {
+    commands.listVms.mockResolvedValue([vm('A', 'x86_64', 'id-a')])
+    const wrapper = mountView()
+    await flushPromises()
+    dialogOpen.mockResolvedValue(null)
+    await wrapper.get('[data-test="import"]').trigger('click')
+    await flushPromises()
+    expect(commands.importDisk).not.toHaveBeenCalled()
+
+    dialogOpen.mockResolvedValue('/tmp/bad.img')
+    commands.importDisk.mockRejectedValue({ kind: 'Qemu', message: 'qemu-img convert failed' })
+    await wrapper.get('[data-test="import"]').trigger('click')
+    await flushPromises()
+    expect(commands.importDisk.mock.calls[0][3]).toBe('virtio')
+    expect(wrapper.get('[data-test="action-error"]').text()).toContain('convert failed')
+    expect(wrapper.find('[data-test="import-A"]').exists()).toBe(false)
   })
 })

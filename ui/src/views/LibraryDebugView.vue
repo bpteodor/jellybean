@@ -94,6 +94,14 @@
                 <button class="btn small" data-test="edit" @click="startEdit(vm.config)">
                   Edit
                 </button>
+                <button
+                  class="btn small"
+                  :disabled="isImporting(vm.config.id)"
+                  data-test="import"
+                  @click="chooseAndImport(vm.config)"
+                >
+                  Import disk…
+                </button>
                 <button class="btn small" data-test="reveal" @click="reveal(vm.config.id)">
                   Show in Finder
                 </button>
@@ -116,7 +124,23 @@
                 </button>
               </td>
             </tr>
-            <tr v-else class="broken" data-test="broken">
+            <tr
+              v-if="vm.config && importOp(vm.config.id)"
+              class="op-row"
+              :data-test="`import-${vm.config.name}`"
+            >
+              <td colspan="7">
+                <div class="op">
+                  <span class="op-label">{{ importOp(vm.config.id)?.label }}</span>
+                  <ProgressBar
+                    :percent="importOp(vm.config.id)?.percent ?? 0"
+                    :label="importOp(vm.config.id)?.label"
+                  />
+                  <span class="num">{{ Math.floor(importOp(vm.config.id)?.percent ?? 0) }} %</span>
+                </div>
+              </td>
+            </tr>
+            <tr v-else-if="!vm.config" class="broken" data-test="broken">
               <td class="name">{{ vm.folder_name }}</td>
               <td colspan="6" class="warn-text">Can't be read: {{ vm.error }}</td>
             </tr>
@@ -131,14 +155,24 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
+import { open } from '@tauri-apps/plugin-dialog'
 import { useLibraryStore, type VmConfig } from '../stores/library'
+import { newOpId, useOpsStore, type Op } from '../stores/ops'
+import type { DriveInterface } from '../bindings'
 import CreateVmForm from '../components/CreateVmForm.vue'
+import ProgressBar from '../components/ProgressBar.vue'
+
+/** File types offered by "Import disk…". */
+const DISK_FILTERS = [
+  { name: 'Disk images', extensions: ['qcow2', 'img', 'raw', 'vmdk', 'vdi', 'vhd', 'vhdx'] },
+  { name: 'All files', extensions: ['*'] },
+]
 import { toApiError } from '../api'
 import { archLabel, formatBytes, formatMib, osLabel } from '../format'
 
 export default defineComponent({
   name: 'LibraryDebugView',
-  components: { CreateVmForm },
+  components: { CreateVmForm, ProgressBar },
   data() {
     return {
       actionError: null as string | null,
@@ -147,16 +181,48 @@ export default defineComponent({
       editing: null as { id: string; name: string; cores: number; memoryMib: number } | null,
       /** Id of the VM whose Delete button was pressed once. */
       confirmDelete: null as string | null,
+      /** Running import operation id per VM id. */
+      imports: {} as Record<string, string>,
     }
   },
   computed: {
     ...mapState(useLibraryStore, ['vms', 'loading', 'error', 'diskBytes']),
+    ...mapState(useOpsStore, ['ops']),
   },
   mounted() {
     void this.refresh()
   },
   methods: {
-    ...mapActions(useLibraryStore, ['refresh', 'showInFinder', 'update', 'rename', 'remove']),
+    ...mapActions(useLibraryStore, [
+      'refresh',
+      'showInFinder',
+      'update',
+      'rename',
+      'remove',
+      'importDisk',
+    ]),
+    ...mapActions(useOpsStore, { removeOp: 'remove' }),
+    importOp(id: string): Op | undefined {
+      const opId = this.imports[id]
+      return opId ? this.ops[opId] : undefined
+    },
+    isImporting(id: string): boolean {
+      return this.importOp(id)?.state === 'running'
+    },
+    /** Asks for an image file and imports it as a new disk of `config`. */
+    async chooseAndImport(config: VmConfig) {
+      const source = await open({ multiple: false, directory: false, filters: DISK_FILTERS })
+      if (typeof source !== 'string') return
+      // Same interface as the VM's first disk, else virtio.
+      const iface: DriveInterface =
+        config.drives.find((d) => d.kind === 'disk')?.interface ?? 'virtio'
+      const opId = newOpId()
+      this.imports[config.id] = opId
+      // A failure is reported above the table by run().
+      await this.run(() => this.importDisk(config.id, source, iface, opId))
+      delete this.imports[config.id]
+      this.removeOp(opId)
+    },
     archLabel,
     formatMib,
     osLabel,
@@ -325,6 +391,21 @@ th {
 .btn.danger {
   border-color: var(--danger);
   color: var(--danger);
+}
+.op-row td {
+  background: var(--bg);
+}
+.op {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.op-label {
+  color: var(--muted);
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .editing td {
   background: var(--bg);

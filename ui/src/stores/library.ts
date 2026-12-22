@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia'
 import { call, toApiError, type ApiError } from '../api'
+import { useOpsStore } from './ops'
 import {
   commands,
+  type DriveInterface,
   type DriveStatus_Serialize,
   type NewDiskSpec,
   type VmConfig_Serialize,
@@ -81,6 +83,24 @@ export const useLibraryStore = defineStore('library', {
       await call(commands.deleteVm, id)
       this.vms = this.vms.filter((v) => v.config?.id !== id)
       delete this.drives[id]
+    },
+    /**
+     * Imports a disk image into the VM, tracked as operation `opId` in the ops store
+     * (which receives the backend's `op-progress` events).
+     */
+    async importDisk(id: string, source: string, iface: DriveInterface, opId: string) {
+      const ops = useOpsStore()
+      ops.start(`Importing ${source.split(/[\\/]/).pop()}`, opId)
+      try {
+        const entry = await call(commands.importDisk, opId, id, source, iface)
+        ops.finish(opId)
+        this.upsert(entry)
+        this.drives[id] = await call(commands.vmDrives, id)
+      } catch (error) {
+        const apiError = toApiError(error)
+        ops.fail(opId, apiError.message)
+        throw apiError
+      }
     },
     async showInFinder(id: string) {
       await call(commands.showVmInFinder, id)

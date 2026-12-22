@@ -17,6 +17,7 @@ matryoshka-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2"
 specta.workspace = true
 specta-typescript.workspace = true
 tauri-specta.workspace = true
