@@ -3,6 +3,7 @@
     <nav class="nav">
       <span class="brand">Matryoshka</span>
       <router-link to="/">VMs</router-link>
+      <router-link to="/library">Library</router-link>
       <router-link to="/host">Host</router-link>
     </nav>
     <main class="content">

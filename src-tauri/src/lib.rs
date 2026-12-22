@@ -24,6 +24,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::rename_vm,
             vms::delete_vm,
             vms::import_disk,
+            vms::vm_drives,
+            vms::show_vm_in_finder,
         ])
         .events(collect_events![vms::OpProgress])
         .typ::<matryoshka_core::error::ErrorPayload>()

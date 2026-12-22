@@ -34,6 +34,10 @@ export const commands = {
 	 * other commands keep working during a long conversion.
 	 */
 	importDisk: (opId: string, vmId: string, source: string, _interface: DriveInterface, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("import_disk", { opId, vmId, source, interface: _interface }, options),
+	/** Format and size of each of the VM's drive images. */
+	vmDrives: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DriveStatus_Serialize[]>("vm_drives", { id }, options),
+	/** Shows the VM's bundle in Finder (Explorer / the file manager elsewhere). */
+	showVmInFinder: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("show_vm_in_finder", { id }, options),
 };
 
 /** Events */
@@ -107,6 +111,57 @@ export type AppError = {
 /**  A guest (or host) CPU architecture. */
 export type Arch = "x86_64" | "aarch64";
 
+/**
+ *  What `qemu-img info` says about an image. Sizes are in bytes.
+ * 
+ *  Byte counts are `u64` in Rust and `number` in TypeScript: exact up to 8 PiB.
+ */
+export type DiskInfo = DiskInfo_Serialize | DiskInfo_Deserialize;
+
+/**
+ *  What `qemu-img info` says about an image. Sizes are in bytes.
+ * 
+ *  Byte counts are `u64` in Rust and `number` in TypeScript: exact up to 8 PiB.
+ */
+export type DiskInfo_Deserialize = {
+	/**  `qcow2`, `raw`, `vmdk`, `vdi`, … */
+	format: string,
+} & ((({
+	/**  Size the guest sees. */
+	virtual_size: number | null,
+} & {
+	/**  Size the guest sees. */
+	"virtual-size": number | null,
+}) extends infer T extends object ? { [K in keyof T]: { [P in keyof T as P extends K ? P : never]: T[P] } & { [P in keyof T as P extends K ? never : P]?: never } }[keyof T] & object : never)) & ({
+	/**  Space used on the host (absent for some formats and file systems). */
+	actual_size?: number | null,
+} & {
+	/**  Space used on the host (absent for some formats and file systems). */
+	"actual-size"?: number | null,
+}) & ({
+	/**  The backing file as written in the image, if it has one. */
+	backing_file?: string | null,
+} & {
+	/**  The backing file as written in the image, if it has one. */
+	"backing-filename"?: string | null,
+});
+
+/**
+ *  What `qemu-img info` says about an image. Sizes are in bytes.
+ * 
+ *  Byte counts are `u64` in Rust and `number` in TypeScript: exact up to 8 PiB.
+ */
+export type DiskInfo_Serialize = {
+	/**  `qcow2`, `raw`, `vmdk`, `vdi`, … */
+	format: string,
+	/**  Size the guest sees. */
+	virtual_size: number | null,
+	/**  Space used on the host (absent for some formats and file systems). */
+	actual_size: number | null,
+	/**  The backing file as written in the image, if it has one. */
+	backing_file: string | null,
+};
+
 /**  The `[display]` section. */
 export type DisplayConfig = {
 	/**  QEMU display device, e.g. `virtio-gpu-pci`, `virtio-vga` or `ramfb`. */
@@ -123,6 +178,31 @@ export type DriveInterface = "virtio" | "nvme" | "sata" | "usb";
 
 /**  What a drive is. */
 export type DriveKind = "disk" | "cdrom";
+
+/**  A drive's image as found on disk. */
+export type DriveStatus = DriveStatus_Serialize | DriveStatus_Deserialize;
+
+/**  A drive's image as found on disk. */
+export type DriveStatus_Deserialize = {
+	drive_id: string,
+	kind: DriveKind,
+	/**  Absolute path of the image; `None` for an empty CD-ROM. */
+	path?: string | null,
+	/**  From `qemu-img info`, when the file exists and `qemu-img` is available. */
+	info?: DiskInfo_Deserialize | null,
+	error?: string | null,
+};
+
+/**  A drive's image as found on disk. */
+export type DriveStatus_Serialize = {
+	drive_id: string,
+	kind: DriveKind,
+	/**  Absolute path of the image; `None` for an empty CD-ROM. */
+	path: string | null,
+	/**  From `qemu-img info`, when the file exists and `qemu-img` is available. */
+	info: DiskInfo_Serialize | null,
+	error: string | null,
+};
 
 /**  One `[[drives]]` entry of `vm.toml`. */
 export type Drive_Deserialize = {

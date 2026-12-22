@@ -22,15 +22,15 @@ pub struct DiskInfo {
     /// `qcow2`, `raw`, `vmdk`, `vdi`, …
     pub format: String,
     /// Size the guest sees.
-    #[serde(rename = "virtual-size")]
+    #[serde(alias = "virtual-size")]
     #[specta(type = f64)]
     pub virtual_size: u64,
     /// Space used on the host (absent for some formats and file systems).
-    #[serde(rename = "actual-size", default)]
+    #[serde(alias = "actual-size", default)]
     #[specta(type = Option<f64>)]
     pub actual_size: Option<u64>,
     /// The backing file as written in the image, if it has one.
-    #[serde(rename = "backing-filename", default)]
+    #[serde(alias = "backing-filename", default)]
     pub backing_file: Option<String>,
 }
 

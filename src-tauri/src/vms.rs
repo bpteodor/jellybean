@@ -6,7 +6,7 @@ use matryoshka_core::config::{default_disk_gib, preset, DriveInterface, OsKind, 
 use matryoshka_core::host::firmware::{locate_firmware, share_dirs_for};
 use matryoshka_core::host::resources::host_resources;
 use matryoshka_core::host::QemuBinaries;
-use matryoshka_core::library::{HostLimits, NewDiskSpec, Tools, VmEntry};
+use matryoshka_core::library::{DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry};
 use matryoshka_core::{Arch, Error, Library, QemuImg, Result};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -148,6 +148,48 @@ pub async fn import_disk(
             lib.get(vm_id)
         })
         .await
+}
+
+/// Format and size of each of the VM's drive images.
+#[tauri::command]
+pub async fn vm_drives(state: State<'_, AppState>, id: Uuid) -> Result<Vec<DriveStatus>> {
+    state
+        .run(move |lib| lib.drive_status(id, tools().qemu_img.as_ref()))
+        .await
+}
+
+/// Shows the VM's bundle in Finder (Explorer / the file manager elsewhere).
+#[tauri::command]
+pub async fn show_vm_in_finder(state: State<'_, AppState>, id: Uuid) -> Result<()> {
+    let path = state.run(move |lib| Ok(lib.get(id)?.path)).await?;
+    reveal(&path)
+}
+
+/// Opens the system file manager with `path` selected (argument vector, no shell).
+fn reveal(path: &std::path::Path) -> Result<()> {
+    use std::process::Command;
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = Command::new("open");
+        c.arg("-R").arg(path);
+        c
+    };
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut arg = std::ffi::OsString::from("/select,");
+        arg.push(path);
+        let mut c = Command::new("explorer");
+        c.arg(arg);
+        c
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut cmd = {
+        let mut c = Command::new("xdg-open");
+        c.arg(path.parent().unwrap_or(path));
+        c
+    };
+    cmd.spawn()?;
+    Ok(())
 }
 
 pub(crate) fn tools() -> Tools {

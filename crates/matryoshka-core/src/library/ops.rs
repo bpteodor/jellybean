@@ -16,6 +16,18 @@ pub struct NewDiskSpec {
     pub size_gib: u32,
 }
 
+/// A drive's image as found on disk.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct DriveStatus {
+    pub drive_id: String,
+    pub kind: DriveKind,
+    /// Absolute path of the image; `None` for an empty CD-ROM.
+    pub path: Option<std::path::PathBuf>,
+    /// From `qemu-img info`, when the file exists and `qemu-img` is available.
+    pub info: Option<crate::disk::DiskInfo>,
+    pub error: Option<String>,
+}
+
 /// The QEMU pieces creating a VM may need.
 #[derive(Debug, Clone)]
 pub struct Tools {
@@ -101,6 +113,37 @@ impl Library {
         let mut bundle = self.find(id)?;
         bundle.rename(name)?;
         Ok(entry(bundle))
+    }
+
+    /// Format and size of each drive's image.
+    pub fn drive_status(&self, id: Uuid, img: Option<&QemuImg>) -> Result<Vec<DriveStatus>> {
+        let bundle = self.find(id)?;
+        Ok(bundle
+            .config
+            .drives
+            .iter()
+            .map(|d| {
+                let path = d.resolve(&bundle.dir);
+                let (info, error) = match (&path, img) {
+                    (None, _) => (None, None),
+                    (Some(p), _) if !p.exists() => {
+                        (None, Some("The image file is missing.".into()))
+                    }
+                    (Some(_), None) => (None, Some("qemu-img was not found.".into())),
+                    (Some(p), Some(img)) => match img.info(p) {
+                        Ok(i) => (Some(i), None),
+                        Err(e) => (None, Some(e.to_string())),
+                    },
+                };
+                DriveStatus {
+                    drive_id: d.id.clone(),
+                    kind: d.kind,
+                    path,
+                    info,
+                    error,
+                }
+            })
+            .collect())
     }
 
     /// Moves the VM's bundle to the Trash.
@@ -264,6 +307,35 @@ mod tests {
         assert!(e.path.join("disks/disk0.qcow2").is_file());
         assert!(e.path.join("efi/vars.qcow2").is_file());
         assert_eq!(e.config.unwrap().drives.len(), 2);
+    }
+
+    #[test]
+    fn drive_status_reports_sizes_and_missing_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let Some(tools) = real_tools(tmp.path()) else {
+            return;
+        };
+        let lib = lib(tmp.path());
+        let mut vm = preset(Arch::Aarch64, OsKind::Linux);
+        vm.drives.push(crate::config::Drive::new_disk(
+            "disk9",
+            crate::config::DriveInterface::Virtio,
+        ));
+        let id = lib
+            .create_vm(&vm, Some(NewDiskSpec { size_gib: 2 }), &tools, LIMITS)
+            .unwrap()
+            .config
+            .unwrap()
+            .id;
+        std::fs::remove_file(lib.get(id).unwrap().path.join("disks/disk9.qcow2")).unwrap();
+        let st = lib.drive_status(id, tools.qemu_img.as_ref()).unwrap();
+        let ids: Vec<_> = st.iter().map(|s| s.drive_id.as_str()).collect();
+        assert_eq!(ids, ["disk0", "cd0", "disk9"]);
+        assert_eq!(st[0].info.as_ref().unwrap().virtual_size, 2 << 30);
+        assert_eq!((st[1].path.as_ref(), st[1].error.as_ref()), (None, None));
+        assert!(st[2].error.as_ref().unwrap().contains("missing"));
+        let no_img = lib.drive_status(id, None).unwrap();
+        assert!(no_img[0].error.as_ref().unwrap().contains("qemu-img"));
     }
 
     #[test]
