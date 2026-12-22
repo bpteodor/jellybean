@@ -3,8 +3,9 @@
 use std::io::{ErrorKind as IoKind, Write};
 use std::path::{Path, PathBuf};
 
-use crate::config::{Drive, DriveInterface, VmConfig, SCHEMA_VERSION};
+use crate::config::{Drive, DriveInterface, Firmware, VmConfig, SCHEMA_VERSION};
 use crate::disk::QemuImg;
+use crate::host::{FirmwareInfo, FirmwareRole};
 use crate::{Error, Result};
 
 /// Extension of a bundle folder.
@@ -13,6 +14,8 @@ pub const BUNDLE_EXT: &str = "matryoshka";
 pub const CONFIG_FILE: &str = "vm.toml";
 /// Sub-folders every bundle has.
 pub const SUBDIRS: [&str; 4] = ["disks", "efi", "logs", "run"];
+/// The UEFI variable store inside a bundle (qcow2, so it can take part in snapshots).
+pub const EFI_VARS_FILE: &str = "efi/vars.qcow2";
 /// Longest folder name we create (without the extension).
 const MAX_NAME_CHARS: usize = 100;
 
@@ -139,6 +142,36 @@ impl Bundle {
             return Err(e);
         }
         Ok(drive)
+    }
+
+    /// For UEFI VMs, creates `efi/vars.qcow2` from the architecture's edk2 vars
+    /// template. Returns `None` for BIOS VMs, and keeps an existing vars file
+    /// (it holds the guest's boot entries).
+    pub fn create_efi_vars(
+        &self,
+        img: &QemuImg,
+        firmware: &FirmwareInfo,
+    ) -> Result<Option<PathBuf>> {
+        if self.config.system.firmware != Firmware::Uefi {
+            return Ok(None);
+        }
+        let dst = self.dir.join(EFI_VARS_FILE);
+        if dst.exists() {
+            return Ok(Some(dst));
+        }
+        let template = firmware
+            .get(self.config.arch, FirmwareRole::Vars)
+            .ok_or_else(|| {
+                Error::NotFound(format!(
+                "The UEFI variables template for {} guests was not found in QEMU's share folder.",
+                self.config.arch.qemu_system_binary()
+            ))
+            })?;
+        if let Some(parent) = dst.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        img.convert_to_qcow2(template, &dst, |_| {})?;
+        Ok(Some(dst))
     }
 
     /// Path of `vm.toml`.
@@ -380,6 +413,74 @@ mod tests {
         assert!(b.dir.join("disks/disk0.qcow2").is_file());
         assert_eq!(Bundle::load(&b.dir).unwrap().config.drives, vec![d]);
         assert!(src.exists(), "the source is left in place");
+    }
+
+    fn fake_firmware(dir: &Path) -> FirmwareInfo {
+        let share = dir.join("share");
+        std::fs::create_dir_all(&share).unwrap();
+        for name in ["edk2-arm-vars.fd", "edk2-i386-vars.fd"] {
+            std::fs::write(share.join(name), vec![0u8; 256 * 1024]).unwrap();
+        }
+        crate::host::firmware::locate_firmware(&[share])
+    }
+
+    #[test]
+    fn efi_vars_from_template() {
+        let Some(img) = crate::disk::tests::real_qemu_img() else {
+            return;
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let fw = fake_firmware(tmp.path());
+        let b = Bundle::create(tmp.path(), &vm("A")).unwrap();
+        let path = b.create_efi_vars(&img, &fw).unwrap().unwrap();
+        assert_eq!(path, b.dir.join("efi/vars.qcow2"));
+        let info = img.info(&path).unwrap();
+        assert_eq!(
+            (info.format.as_str(), info.virtual_size),
+            ("qcow2", 256 * 1024)
+        );
+        // A second call keeps the existing store.
+        assert_eq!(b.create_efi_vars(&img, &fw).unwrap(), Some(path));
+    }
+
+    #[test]
+    fn efi_vars_skipped_for_bios_and_missing_template_is_an_error() {
+        let img = QemuImg::new("/nonexistent/qemu-img");
+        let tmp = tempfile::tempdir().unwrap();
+        let mut x86 = VmConfig::new("x", Arch::X86_64, OsKind::Linux);
+        x86.system.firmware = Firmware::Bios;
+        let b = Bundle::create(tmp.path(), &x86).unwrap();
+        let none = crate::host::firmware::locate_firmware(&[]);
+        assert_eq!(b.create_efi_vars(&img, &none).unwrap(), None);
+        let arm = Bundle::create(tmp.path(), &vm("arm")).unwrap();
+        let e = arm.create_efi_vars(&img, &none).unwrap_err();
+        assert!(matches!(e, Error::NotFound(_)), "{e:?}");
+    }
+
+    /// Uses the edk2 templates of the installed QEMU (64 MiB on ARM).
+    #[test]
+    fn efi_vars_from_real_qemu_templates() {
+        let Some(img) = crate::disk::tests::real_qemu_img() else {
+            return;
+        };
+        let bins = crate::host::QemuBinaries::find(&crate::host::SearchPaths::from_env(None, None));
+        let dirs = bins
+            .img
+            .as_deref()
+            .map(crate::host::firmware::share_dirs_for)
+            .unwrap_or_default();
+        let fw = crate::host::firmware::locate_firmware(&dirs);
+        let tmp = tempfile::tempdir().unwrap();
+        for arch in Arch::ALL {
+            let Some(template) = fw.get(arch, FirmwareRole::Vars) else {
+                eprintln!("no vars template for {arch:?}: skipping");
+                continue;
+            };
+            let b = Bundle::create(tmp.path(), &VmConfig::new("v", arch, OsKind::Linux)).unwrap();
+            let path = b.create_efi_vars(&img, &fw).unwrap().unwrap();
+            let size = std::fs::metadata(template).unwrap().len();
+            assert_eq!(img.info(&path).unwrap().virtual_size, size, "{arch:?}");
+        }
     }
 
     #[test]

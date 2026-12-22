@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.3.4 |
+| Last completed subtask | M1.3.5 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -189,7 +189,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
 - [x] **M1.3.4** Import / convert
   Import a raw/vmdk/vdi/qcow2 file into `disks/` as qcow2 via `qemu-img convert -p -O qcow2`;
   parse `-p` progress into a callback.
-- [ ] **M1.3.5** UEFI vars file
+- [x] **M1.3.5** UEFI vars file
   On create for UEFI VMs: build `efi/vars.qcow2` from the arch's vars template
   (qcow2, so internal snapshots work later in M6).
 
@@ -734,3 +734,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.3.2 · QemuImg::info runs qemu-img info -U --output=json -> DiskInfo { format, virtual_size, actual_size, backing_file }
 2026-12-22 · M1.3.3 · QemuImg::resize grows images via qemu-img resize; refuses to shrink, same size is a no-op
 2026-12-22 · M1.3.4 · QemuImg::convert_to_qcow2 (qemu-img convert -p -O qcow2 via .part file) with parsed progress callback; Bundle::import_disk into disks/
+2026-12-22 · M1.3.5 · Bundle::create_efi_vars builds efi/vars.qcow2 from the arch's edk2 vars template for UEFI VMs (kept if present; none for BIOS)
