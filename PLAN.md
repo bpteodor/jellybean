@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M0** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M0.3.6 |
+| Last completed subtask | M0.4.1 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -128,7 +128,7 @@ Goal: an empty Tauri + Vue app that builds, has checks and tests running, and re
   If QEMU is missing, show `brew install qemu` with a Copy button.
 
 ### M0.4 Docs
-- [ ] **M0.4.1** README update
+- [x] **M0.4.1** README update
   Fill in README "Build from source" (verified commands) and "Using Matryoshka → Check your host".
 
 ### M0 REVIEW (user)
@@ -715,3 +715,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M0.3.4 · locate edk2 code/vars firmware under <qemu prefix>/share/qemu (incl. symlink target); missing = warning
 2026-12-22 · M0.3.5 · host CPU count, RAM and free space of the library volume (sysinfo); default library path helper
 2026-12-22 · M0.3.6 · HostInfo + async host_info command; HostView at /host with Refresh, native/emulated per arch, firmware, resources, install hint with Copy
+2026-12-22 · M0.4.1 · README: verified Build from source commands and Check your host section

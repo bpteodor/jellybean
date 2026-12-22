@@ -51,15 +51,34 @@ near-native speed with Apple's Hypervisor framework, and x86 guests run under em
 
 ## Build from source
 
-> 🚧 Planned for M0 — exact commands will be verified here.
+Prerequisites:
 
-Prerequisites: Rust (stable, via `rustup`), Node.js 20+, QEMU.
+- Rust 1.95 or later (stable, via [`rustup`](https://rustup.rs)) with `rustfmt` and `clippy`
+- Node.js 22.12 or later (or 24+) and npm
+- Xcode Command Line Tools (`xcode-select --install`)
+- QEMU (see [Requirements](#requirements)) — the app starts without it, but can only show install steps
+
+From the repository root:
 
 ```sh
-npm install          # install UI dependencies
-npm run tauri dev    # run the app in development mode
-scripts/check.sh     # run all linters and tests
+npm install          # install UI and build-tool dependencies
+npm run tauri dev    # build and open Matryoshka in development mode
+scripts/check.sh     # run all formatters, linters and tests (Rust and UI)
 ```
+
+Other useful commands:
+
+| Command | What it does |
+|---|---|
+| `npm run lint` | ESLint + Prettier check for the UI |
+| `npm run format` / `npm run format:rust` | Format UI / Rust code |
+| `npm run typecheck` | Type-check the UI with `vue-tsc` |
+| `npm test` | UI tests (Vitest) |
+| `cargo test --workspace` | Rust tests |
+| `UPDATE_BINDINGS=1 cargo test -p matryoshka bindings` | Regenerate `ui/src/bindings.ts` after changing IPC commands or types (a debug run of the app also does this) |
+
+Project layout: `crates/matryoshka-core` (VM model and host detection), `crates/matryoshka-qmp`
+(QMP client), `src-tauri` (the app and its IPC commands), `ui` (the Vue 3 front end).
 
 ---
 
@@ -67,11 +86,22 @@ scripts/check.sh     # run all linters and tests
 
 ### Check your host
 
-> 🚧 Planned for M0
+Click **Host** in the bar at the top of the window. The page shows:
 
-Open **About this host** to see which QEMU version Matryoshka found, which accelerators your Mac
-offers (e.g. `hvf`), and which guest architecture runs **natively**. If QEMU is missing, the app
-shows the command to install it.
+- **QEMU** — the version found and where `qemu-system-aarch64`, `qemu-system-x86_64` and `qemu-img` live.
+  Matryoshka looks in your `PATH`, then `/opt/homebrew/bin`, then `/usr/local/bin`.
+- **ARM (AArch64) guests / x86_64 guests** — the accelerators each QEMU binary offers (e.g. `hvf`, `tcg`)
+  and whether that architecture runs **Native** (on the hypervisor, fast) or **Emulated** (QEMU's TCG
+  emulator, slower). On an Apple Silicon Mac, ARM is Native and x86 is Emulated.
+- **UEFI firmware** — the `edk2-*.fd` files QEMU ships with; a missing file is shown as a warning.
+- **Resources** — CPU count, memory, and free disk space where VMs will be stored.
+
+If QEMU is not installed (or is older than 8.2), the page shows the command to fix it —
+`brew install qemu` on macOS — with a **Copy** button. Run it in Terminal, then click **Refresh**.
+
+To use a QEMU from another folder, start the app with `MATRYOSHKA_QEMU_DIR` set to the folder holding
+the `qemu-system-*` binaries, e.g. `MATRYOSHKA_QEMU_DIR=/path/to/qemu/bin npm run tauri dev`
+(a Preferences setting replaces this in M8).
 
 ### The main window
 
