@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use super::AccelChoice;
-use crate::config::{Drive, DriveInterface, DriveKind, Firmware};
+use crate::config::{Drive, DriveInterface, DriveKind, Firmware, NetworkMode, Protocol};
 use crate::host::{FirmwareInfo, FirmwareRole};
 use crate::library::EFI_VARS_FILE;
 use crate::{Arch, Error, Result, VmConfig};
@@ -41,6 +41,7 @@ pub fn build_args(vm: &VmConfig, ctx: &LaunchContext) -> Result<Vec<String>> {
         Arch::Aarch64 => aarch64_machine(&mut a, vm, ctx)?,
     }
     drives(&mut a, vm)?;
+    network(&mut a, vm);
     Ok(a.0)
 }
 
@@ -265,6 +266,35 @@ fn drives(a: &mut Args, vm: &VmConfig) -> Result<()> {
     Ok(())
 }
 
+/// User-mode NAT with the configured port forwards, and the NIC with its fixed MAC.
+/// Forwards listen on 127.0.0.1 only, so a guest port is never exposed to the LAN.
+fn network(a: &mut Args, vm: &VmConfig) {
+    let net = &vm.network;
+    if net.mode == NetworkMode::None {
+        return;
+    }
+    let mut netdev = "user,id=net0".to_owned();
+    for f in &net.port_forwards {
+        let proto = match f.protocol {
+            Protocol::Tcp => "tcp",
+            Protocol::Udp => "udp",
+        };
+        netdev.push_str(&format!(
+            ",hostfwd={proto}:127.0.0.1:{}-:{}",
+            f.host_port, f.guest_port
+        ));
+    }
+    a.opt("-netdev", netdev);
+    a.opt(
+        "-device",
+        format!(
+            "{},netdev=net0,mac={}",
+            escape_opt(&net.nic_model),
+            escape_opt(&net.mac)
+        ),
+    );
+}
+
 /// edk2 as two pflash drives: the shared code image (read-only) and the VM's own
 /// variable store (`efi/vars.qcow2`, created with the VM).
 fn uefi_pflash(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
@@ -307,6 +337,7 @@ pub(crate) mod tests {
         let mut vm = preset(arch, os);
         vm.id = uuid::Uuid::parse_str("6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f").unwrap();
         vm.name = "Test, VM".into();
+        vm.network.mac = "52:54:00:00:00:01".into();
         vm
     }
 
@@ -501,6 +532,7 @@ pub(crate) mod tests {
         use DriveInterface::*;
         use DriveKind::*;
         let mut v = vm(Arch::X86_64, OsKind::Linux);
+        v.network.mode = NetworkMode::None;
         v.drives = vec![
             drive("cd0", Cdrom, Sata, Some("/Users/me/Down,loads/alpine.iso")),
             drive("disk0", Disk, Virtio, Some("disks/disk0.qcow2")),
@@ -528,6 +560,7 @@ pub(crate) mod tests {
         use DriveInterface::*;
         use DriveKind::*;
         let mut v = vm(Arch::X86_64, OsKind::Other);
+        v.network.mode = NetworkMode::None;
         v.drives = vec![
             drive("disk0", Disk, Nvme, Some("disks/disk0.qcow2")),
             drive("disk1", Disk, Sata, Some("disks/disk1.img")),
@@ -561,6 +594,7 @@ pub(crate) mod tests {
         use DriveInterface::*;
         use DriveKind::*;
         let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.network.mode = NetworkMode::None;
         v.drives = vec![
             drive("disk0", Disk, Sata, Some("disks/disk0.qcow2")),
             drive("cd0", Cdrom, Usb, None),
@@ -596,5 +630,43 @@ pub(crate) mod tests {
             build_args(&v, &ctx(Accel::Tcg)),
             Err(Error::InvalidConfig(_))
         ));
+    }
+
+    #[test]
+    fn user_network_with_port_forwards() {
+        use crate::config::PortForward;
+        let mut v = vm(Arch::X86_64, OsKind::Windows);
+        v.drives.clear();
+        v.network.mac = "52:54:00:12:34:56".into();
+        v.network.port_forwards = vec![
+            PortForward {
+                protocol: Protocol::Tcp,
+                host_port: 2222,
+                guest_port: 22,
+            },
+            PortForward {
+                protocol: Protocol::Udp,
+                host_port: 5353,
+                guest_port: 53,
+            },
+        ];
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert_eq!(
+            value(&args, "-netdev"),
+            "user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=udp:127.0.0.1:5353-:53"
+        );
+        assert_eq!(
+            all(&args, "-device"),
+            ["e1000e,netdev=net0,mac=52:54:00:12:34:56"]
+        );
+    }
+
+    #[test]
+    fn no_network_adds_nothing() {
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.network.mode = NetworkMode::None;
+        let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        assert!(!args.contains(&"-netdev".to_string()));
+        assert!(!all(&args, "-device").iter().any(|d| d.contains("net")));
     }
 }
