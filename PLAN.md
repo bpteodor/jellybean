@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.1.1 |
+| Last completed subtask | M3.1.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -342,7 +342,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
 - [x] **M3.1.1** Tokens
   `ui/src/theme/tokens.css`: colours (neutral scale, ARM accent, x86 accent, success/warn/danger),
   spacing, radius 12 px, shadows, type scale; light + dark via `prefers-color-scheme`.
-- [ ] **M3.1.2** Buttons & inputs
+- [x] **M3.1.2** Buttons & inputs
   Options-API SFCs: `MButton` (primary/secondary/ghost/danger), `MIconButton`, `MTextInput`,
   `MNumberInput`, `MSelect`, `MToggle`, `MSlider` — all with `v-model` via `modelValue` prop + emit.
 - [ ] **M3.1.3** Surfaces & feedback
@@ -800,3 +800,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.5.6 · crash view under the VM row (exit code or "killed", last log lines; cleared by Start); README "Starting and stopping VMs (preview)" with quit behaviour, test ISOs and scripts/e2e.sh; bundle tree updated
 2026-12-22 · M2 COMPLETE · ready for review: docs/reviews/M2.md
 2026-12-22 · M3.1.1 · design tokens in ui/src/theme/tokens.css: neutral scale, ARM/x86 accents, app accent, status colours, spacing, radii (12 px cards), shadows, type scale, motion, z-layers; light + dark via prefers-color-scheme, data-theme forces one; style.css imports them
+2026-12-22 · M3.1.2 · Options-API inputs in ui/src/components/ui: MButton (primary/secondary/ghost/danger, sizes, loading), MIconButton, MTextInput, MNumberInput (clamps on blur), MSelect (typed values), MToggle (switch), MSlider, shared MField label/hint/error; v-model via modelValue + update:modelValue; 13 tests

@@ -1,0 +1,27 @@
+/* Shared look of text-like controls (text, number, select). Imported by the input components. */
+.m-input {
+  font: inherit;
+  font-size: var(--text-base);
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  min-width: 0;
+  transition: border-color var(--duration-fast) var(--ease);
+}
+.m-input::placeholder {
+  color: var(--text-faint);
+}
+.m-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+.m-input:disabled {
+  opacity: 0.55;
+}
+.m-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
