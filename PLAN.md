@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.1.3 |
+| Last completed subtask | M1.1.4 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -153,7 +153,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
 - [x] **M1.1.3** Drives section
   `Vec<Drive { id, kind: Disk|Cdrom, interface: Virtio|Nvme|Sata|Usb, path, read_only, removable }>`.
   Paths inside the bundle are stored relative.
-- [ ] **M1.1.4** Display, network, sharing sections
+- [x] **M1.1.4** Display, network, sharing sections
   `DisplayConfig { device, vnc: bool }`, `NetworkConfig { mode: User|None, nic_model, mac, port_forwards }`,
   `SharedDir { host_path, tag, read_only }`. Sensible `Default`s.
 - [ ] **M1.1.5** Validation
@@ -721,3 +721,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.1.1 · VmConfig { schema_version, id, name, arch, os, notes, icon } and OsKind with serde + specta
 2026-12-22 · M1.1.2 · SystemConfig { machine, cpu_model, cores, memory_mib, firmware, accel_pref } with per-arch defaults
 2026-12-22 · M1.1.3 · Drive { id, kind, interface, path, read_only, removable }; bundle-relative paths with resolve/to_stored_path
+2026-12-22 · M1.1.4 · DisplayConfig, NetworkConfig (user NAT, stable 52:54:00 MAC, port forwards) and SharedDir with defaults

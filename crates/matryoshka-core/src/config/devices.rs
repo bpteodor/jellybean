@@ -1,0 +1,143 @@
+//! Display, network and shared-folder sections.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+use crate::Arch;
+
+/// The `[display]` section.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct DisplayConfig {
+    /// QEMU display device, e.g. `virtio-gpu-pci`, `virtio-vga` or `ramfb`.
+    pub device: String,
+    /// Expose the screen over VNC (needed for the console in M5). Off = headless.
+    pub vnc: bool,
+}
+
+impl DisplayConfig {
+    pub fn default_for(arch: Arch) -> DisplayConfig {
+        let device = match arch {
+            Arch::Aarch64 => "virtio-gpu-pci",
+            Arch::X86_64 => "virtio-vga",
+        };
+        DisplayConfig {
+            device: device.to_string(),
+            vnc: true,
+        }
+    }
+}
+
+impl Default for DisplayConfig {
+    fn default() -> Self {
+        DisplayConfig::default_for(Arch::Aarch64)
+    }
+}
+
+/// How the guest reaches the network.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum NetworkMode {
+    /// QEMU user-mode NAT (slirp): no host setup needed.
+    #[default]
+    User,
+    /// No network card.
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum Protocol {
+    #[default]
+    Tcp,
+    Udp,
+}
+
+/// Forward `host_port` on the host to `guest_port` in the guest (user mode only).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct PortForward {
+    #[serde(default)]
+    pub protocol: Protocol,
+    pub host_port: u16,
+    pub guest_port: u16,
+}
+
+/// The `[network]` section.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct NetworkConfig {
+    #[serde(default)]
+    pub mode: NetworkMode,
+    /// QEMU NIC device, e.g. `virtio-net-pci` or `e1000e`.
+    pub nic_model: String,
+    /// `52:54:00:xx:xx:xx`. Kept stable so the guest keeps its DHCP lease.
+    pub mac: String,
+    #[serde(default)]
+    pub port_forwards: Vec<PortForward>,
+}
+
+impl Default for NetworkConfig {
+    fn default() -> Self {
+        NetworkConfig {
+            mode: NetworkMode::User,
+            nic_model: "virtio-net-pci".to_string(),
+            mac: random_mac(),
+            port_forwards: Vec::new(),
+        }
+    }
+}
+
+/// A random MAC address in QEMU's `52:54:00` range.
+pub fn random_mac() -> String {
+    let b = uuid::Uuid::new_v4().into_bytes();
+    format!("52:54:00:{:02x}:{:02x}:{:02x}", b[0], b[1], b[2])
+}
+
+/// A host folder shared with the guest (virtio-9p / virtiofs, M6).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct SharedDir {
+    pub host_path: PathBuf,
+    /// Mount tag the guest uses.
+    pub tag: String,
+    #[serde(default)]
+    pub read_only: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_device_per_arch() {
+        assert_eq!(
+            DisplayConfig::default_for(Arch::Aarch64).device,
+            "virtio-gpu-pci"
+        );
+        assert_eq!(
+            DisplayConfig::default_for(Arch::X86_64).device,
+            "virtio-vga"
+        );
+        assert!(DisplayConfig::default().vnc);
+    }
+
+    #[test]
+    fn network_default_is_user_nat_with_qemu_mac() {
+        let n = NetworkConfig::default();
+        assert_eq!(n.mode, NetworkMode::User);
+        assert_eq!(n.nic_model, "virtio-net-pci");
+        assert!(n.port_forwards.is_empty());
+        assert!(n.mac.starts_with("52:54:00:"), "{}", n.mac);
+        assert_eq!(n.mac.len(), 17);
+    }
+
+    #[test]
+    fn macs_differ() {
+        assert_ne!(random_mac(), random_mac());
+    }
+
+    #[test]
+    fn port_forward_protocol_defaults_to_tcp() {
+        let p: PortForward = serde_json::from_str(r#"{"host_port":2222,"guest_port":22}"#).unwrap();
+        assert_eq!(p.protocol, Protocol::Tcp);
+    }
+}

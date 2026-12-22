@@ -6,9 +6,13 @@ use uuid::Uuid;
 
 use crate::Arch;
 
+mod devices;
 mod drives;
 mod system;
 
+pub use devices::{
+    random_mac, DisplayConfig, NetworkConfig, NetworkMode, PortForward, Protocol, SharedDir,
+};
 pub use drives::{to_stored_path, Drive, DriveInterface, DriveKind};
 pub use system::{AccelPref, Firmware, SystemConfig};
 
@@ -44,6 +48,12 @@ pub struct VmConfig {
     pub system: SystemConfig,
     #[serde(default)]
     pub drives: Vec<Drive>,
+    #[serde(default)]
+    pub display: DisplayConfig,
+    #[serde(default)]
+    pub network: NetworkConfig,
+    #[serde(default)]
+    pub shared_dirs: Vec<SharedDir>,
 }
 
 impl VmConfig {
@@ -59,6 +69,9 @@ impl VmConfig {
             icon: None,
             system: SystemConfig::default_for(arch),
             drives: Vec::new(),
+            display: DisplayConfig::default_for(arch),
+            network: NetworkConfig::default(),
+            shared_dirs: Vec::new(),
         }
     }
 }
