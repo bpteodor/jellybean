@@ -1,0 +1,28 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Node
+node_modules/
+dist/
+ui/dist/
+*.log
+npm-debug.log*
+
+# Tauri
+src-tauri/gen/schemas/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# VM test data & images — never commit
+*.iso
+*.qcow2
+*.img
+*.vmdk
+*.vdi
+*.fd
+.env
