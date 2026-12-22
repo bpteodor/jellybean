@@ -9,6 +9,8 @@ license.workspace = true
 serde.workspace = true
 specta.workspace = true
 thiserror.workspace = true
+sysinfo.workspace = true
+directories.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

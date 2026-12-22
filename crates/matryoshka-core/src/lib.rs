@@ -4,6 +4,7 @@
 pub mod arch;
 pub mod error;
 pub mod host;
+pub mod paths;
 
 pub use arch::Arch;
 pub use error::{Error, ErrorKind, Result};
