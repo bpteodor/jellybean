@@ -5,7 +5,7 @@ pub mod binaries;
 pub mod firmware;
 pub mod info;
 pub mod resources;
-mod run;
+pub(crate) mod run;
 pub mod version;
 
 pub use accel::Accel;

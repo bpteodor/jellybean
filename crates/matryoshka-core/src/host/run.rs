@@ -1,5 +1,6 @@
 //! Running short-lived helper commands (argument vectors only, never a shell).
 
+use std::ffi::OsStr;
 use std::path::Path;
 use std::process::Command;
 
@@ -7,13 +8,14 @@ use crate::{Error, Result};
 
 /// Runs `program args…`, returning stdout. A non-zero exit becomes [`Error::Qemu`]
 /// including stderr; a failure to spawn becomes [`Error::Io`].
-pub fn run_capture(program: &Path, args: &[&str]) -> Result<String> {
+pub fn run_capture<S: AsRef<OsStr>>(program: &Path, args: &[S]) -> Result<String> {
     let out = Command::new(program).args(args).output()?;
     if !out.status.success() {
+        let shown: Vec<_> = args.iter().map(|a| a.as_ref().to_string_lossy()).collect();
         return Err(Error::Qemu(format!(
             "`{} {}` failed ({}): {}",
             program.display(),
-            args.join(" "),
+            shown.join(" "),
             out.status,
             String::from_utf8_lossy(&out.stderr).trim()
         )));
@@ -39,7 +41,7 @@ mod tests {
 
     #[test]
     fn missing_program_is_io_error() {
-        let err = run_capture(Path::new("/nonexistent/qemu"), &[]).unwrap_err();
+        let err = run_capture::<&str>(Path::new("/nonexistent/qemu"), &[]).unwrap_err();
         assert!(matches!(err, Error::Io(_)));
     }
 }
