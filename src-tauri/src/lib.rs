@@ -32,6 +32,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::import_disk,
             vms::vm_drives,
             vms::show_vm_in_finder,
+            vms::open_vm_log,
             runner::start_vm,
             runner::kill_vm,
             runner::shutdown_vm,

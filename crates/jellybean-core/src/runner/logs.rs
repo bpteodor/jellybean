@@ -89,6 +89,20 @@ fn sort_key(name: &str) -> String {
     format!("{stamp}-{n:06}")
 }
 
+/// The newest `qemu-*.log` in `logs_dir` (by the timestamp in its name).
+pub fn newest_log(logs_dir: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(logs_dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            (name.starts_with("qemu-") && name.ends_with(".log"))
+                .then(|| (sort_key(&name), e.path()))
+        })
+        .max()
+        .map(|(_, p)| p)
+}
+
 /// When the VM was last started, as `YYYY-MM-DDTHH:MM:SSZ`: the timestamp in the name of the
 /// newest `qemu-*.log` in `logs_dir`. `None` when it was never started (or the logs are gone).
 pub fn last_started(logs_dir: &Path) -> Option<String> {
@@ -167,6 +181,24 @@ mod tests {
         assert_eq!(
             last_started(tmp.path()).as_deref(),
             Some("2026-12-22T10:15:00Z")
+        );
+    }
+
+    #[test]
+    fn newest_log_by_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(newest_log(tmp.path()), None);
+        for name in [
+            "qemu-20261222-101500-2.log",
+            "qemu-20261222-101500-10.log",
+            "qemu-20261221-235959.log",
+            "other.log",
+        ] {
+            std::fs::write(tmp.path().join(name), "").unwrap();
+        }
+        assert_eq!(
+            newest_log(tmp.path()).unwrap(),
+            tmp.path().join("qemu-20261222-101500-10.log")
         );
     }
 

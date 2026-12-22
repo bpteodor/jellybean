@@ -11,12 +11,16 @@ const commands = vi.hoisted(() => ({
   resumeVm: vi.fn().mockResolvedValue(null),
   resetVm: vi.fn().mockResolvedValue(null),
   killVm: vi.fn().mockResolvedValue(null),
+  openVmLog: vi.fn().mockResolvedValue(null),
+  serialTail: vi.fn().mockResolvedValue(null),
+  serialUntail: vi.fn().mockResolvedValue(null),
   hostInfo: vi.fn().mockResolvedValue({
     host_arch: 'aarch64',
     guests: [{ arch: 'x86_64', binary: '/q', accelerators: ['tcg'], native: false }],
   }),
 }))
-vi.mock('../bindings', () => ({ commands }))
+const serialListen = vi.hoisted(() => vi.fn().mockResolvedValue(() => {}))
+vi.mock('../bindings', () => ({ commands, events: { vmSerial: { listen: serialListen } } }))
 
 import VmHero from '../components/detail/VmHero.vue'
 import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
@@ -180,6 +184,49 @@ describe('VmDetailView', () => {
     expect(drives).toContain('20 GB · VirtIO · 1 GB used')
     expect(drives).toContain('alpine.iso')
     expect(drives).toContain('CD · SATA')
+    w.unmount()
+  })
+
+  it('shows the crash panel with exit code and log, and opens the full log', async () => {
+    const w = await mountDetail()
+    expect(w.find('[data-test="crash-panel"]').exists()).toBe(false)
+    useRunnerStore().apply({
+      id: 'a',
+      state: { state: 'crashed', code: 1, last_log_lines: ['qemu: bad drive', 'bye'] },
+      accel: null,
+    })
+    await flushPromises()
+    expect(w.get('[data-test="crash-summary"]').text()).toContain('exit code 1')
+    expect(w.get('[data-test="crash-log"]').text()).toBe('qemu: bad drive\nbye')
+    await w.get('[data-test="crash-open-log"]').trigger('click')
+    expect(commands.openVmLog).toHaveBeenCalledWith('a')
+
+    useRunnerStore().apply({
+      id: 'a',
+      state: { state: 'crashed', code: null, last_log_lines: [] },
+      accel: null,
+    })
+    await flushPromises()
+    expect(w.get('[data-test="crash-summary"]').text()).toContain('killed by a signal')
+
+    useRunnerStore().apply({ id: 'a', state: { state: 'starting' }, accel: null })
+    await flushPromises()
+    expect(w.find('[data-test="crash-panel"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('tails the serial log only while the Serial tab is open', async () => {
+    const w = await mountDetail()
+    expect(commands.serialTail).not.toHaveBeenCalled()
+    const serialTab = w.findAll('[role="tab"]').find((t) => t.text() === 'Serial')!
+    await serialTab.trigger('click')
+    await flushPromises()
+    expect(commands.serialTail).toHaveBeenCalledWith('a')
+    expect(w.find('[data-test="serial-close"]').exists()).toBe(false)
+    const overviewTab = w.findAll('[role="tab"]').find((t) => t.text() === 'Overview')!
+    await overviewTab.trigger('click')
+    await flushPromises()
+    expect(commands.serialUntail).toHaveBeenCalledWith('a')
     w.unmount()
   })
 

@@ -23,8 +23,24 @@
         @reset="confirming = 'reset'"
         @force-stop="confirming = 'force-stop'"
       />
-      <VmSpecGrid :config="config" :drives="drives[id] ?? null" :speed="speed" />
-      <VmNotes :vm-id="id" :notes="config.notes" :save="saveNotes" />
+      <VmCrashPanel
+        v-if="crash"
+        :name="config.name"
+        :code="crash.code"
+        :lines="crash.last_log_lines"
+        @open-log="openLog"
+      />
+      <MTabs v-model="tab" :tabs="tabs" aria-label="VM sections">
+        <template #overview>
+          <div class="vm-detail__overview">
+            <VmSpecGrid :config="config" :drives="drives[id] ?? null" :speed="speed" />
+            <VmNotes :vm-id="id" :notes="config.notes" :save="saveNotes" />
+          </div>
+        </template>
+        <template #serial>
+          <SerialPanel :vm-id="id" :closable="false" height="420px" />
+        </template>
+      </MTabs>
     </template>
     <MConfirmDialog
       :open="confirming !== null"
@@ -42,7 +58,12 @@
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { toApiError } from '../api'
+import SerialPanel from '../components/SerialPanel.vue'
+import VmCrashPanel from '../components/detail/VmCrashPanel.vue'
 import VmHero from '../components/detail/VmHero.vue'
+import MTabs from '../components/ui/MTabs.vue'
+import { call } from '../api'
+import { commands } from '../bindings'
 import VmNotes from '../components/detail/VmNotes.vue'
 import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
 import { vmSpeed, type Speed } from '../components/detail/speed'
@@ -69,7 +90,16 @@ const VERB: Record<Action, string> = {
 /** The selected VM's page (route `/vm/:id`). */
 export default defineComponent({
   name: 'VmDetailView',
-  components: { MConfirmDialog, MEmptyState, VmHero, VmNotes, VmSpecGrid },
+  components: {
+    MConfirmDialog,
+    MEmptyState,
+    MTabs,
+    SerialPanel,
+    VmCrashPanel,
+    VmHero,
+    VmNotes,
+    VmSpecGrid,
+  },
   props: {
     id: { type: String, required: true },
   },
@@ -78,6 +108,11 @@ export default defineComponent({
       busy: false,
       shutdownTimedOut: false,
       confirming: null as 'reset' | 'force-stop' | null,
+      tab: 'overview',
+      tabs: [
+        { id: 'overview', label: 'Overview' },
+        { id: 'serial', label: 'Serial' },
+      ],
     }
   },
   computed: {
@@ -92,6 +127,12 @@ export default defineComponent({
     },
     state(): DotState {
       return this.runOf(this.id).state.state
+    },
+    crash(): { code: number | null; last_log_lines: string[] } | null {
+      const s = this.runOf(this.id).state
+      return s.state === 'crashed'
+        ? { code: s.code ?? null, last_log_lines: s.last_log_lines }
+        : null
     },
     speed(): Speed {
       const c = this.config
@@ -128,6 +169,17 @@ export default defineComponent({
     void this.ensureHost()
   },
   methods: {
+    async openLog() {
+      try {
+        await call(commands.openVmLog, this.id)
+      } catch (error) {
+        this.toast({
+          kind: 'error',
+          title: 'Could not open the log',
+          message: toApiError(error).message,
+        })
+      }
+    },
     ...mapActions(useLibraryStore, ['ensureLoaded', 'saveNotes']),
     ...mapActions(useHostStore, { ensureHost: 'ensureLoaded' }),
     ...mapActions(useRunnerStore, ['start', 'shutDown', 'pause', 'resume', 'reset', 'forceStop']),
@@ -185,6 +237,11 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.vm-detail__overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
 .vm-detail {
   display: flex;
   flex-direction: column;

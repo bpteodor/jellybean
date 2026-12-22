@@ -40,6 +40,8 @@ export const commands = {
 	vmDrives: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DriveStatus_Serialize[]>("vm_drives", { id }, options),
 	/** Shows the VM's bundle in Finder (Explorer / the file manager elsewhere). */
 	showVmInFinder: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("show_vm_in_finder", { id }, options),
+	/** Opens the VM's newest QEMU log in the default text viewer. */
+	openVmLog: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_vm_log", { id }, options),
 	/** Starts the VM's QEMU. It is Starting until QMP answers; later states arrive as events. */
 	startVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("start_vm", { id }, options),
 	/** Force-stops the VM: QMP `quit`, then SIGKILL after 5 s. */

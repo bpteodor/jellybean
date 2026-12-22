@@ -1,13 +1,24 @@
 <template>
   <section class="serial" :aria-label="`Serial console of ${title}`">
     <header class="bar">
-      <span class="title">Serial · {{ title }}</span>
+      <span class="title">{{ title ? `Serial · ${title}` : 'Serial output' }}</span>
+      <span v-if="!follow" class="paused-note">Scrolled up · auto-scroll paused</span>
       <span class="spacer" />
-      <button class="btn small" data-test="serial-clear" @click="clear">Clear</button>
-      <button class="btn small" data-test="serial-close" @click="$emit('close')">Close</button>
+      <MButton size="sm" variant="ghost" data-test="serial-clear" @click="clear">Clear</MButton>
+      <MButton
+        v-if="closable"
+        size="sm"
+        variant="ghost"
+        data-test="serial-close"
+        @click="$emit('close')"
+      >
+        Close
+      </MButton>
     </header>
     <p v-if="error" class="error" role="alert" data-test="serial-error">{{ error }}</p>
-    <pre ref="out" class="out" data-test="serial-output" @scroll="onScroll">{{ text }}</pre>
+    <pre ref="out" class="out" :style="{ height }" data-test="serial-output" @scroll="onScroll">{{
+      text
+    }}</pre>
   </section>
 </template>
 
@@ -16,13 +27,19 @@ import { defineComponent } from 'vue'
 import { call, toApiError } from '../api'
 import { commands, events, type VmSerial } from '../bindings'
 import { appendCapped, cleanSerial } from '../serial'
+import MButton from './ui/MButton.vue'
 
 /** Within this many pixels of the bottom counts as "at the bottom". */
 const STICKY_PX = 24
 
 export default defineComponent({
   name: 'SerialPanel',
+  components: { MButton },
   props: {
+    /** Show a Close button (emits `close`). */
+    closable: { type: Boolean, default: true },
+    /** Height of the output area (CSS length). */
+    height: { type: String, default: '320px' },
     vmId: { type: String, required: true },
     /** Shown in the header, e.g. the VM name. */
     title: { type: String, default: '' },
@@ -94,6 +111,8 @@ export default defineComponent({
 
 <style scoped>
 .serial {
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -102,41 +121,39 @@ export default defineComponent({
 .bar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
   border-bottom: 1px solid var(--border);
+  min-height: 38px;
 }
 .title {
-  font-weight: 600;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+.paused-note {
+  font-size: var(--text-xs);
+  color: var(--text-faint);
 }
 .spacer {
   flex: 1;
 }
 .error {
   margin: 0;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-4);
   color: var(--danger);
+  font-size: var(--text-sm);
 }
 .out {
   margin: 0;
-  padding: 10px 12px;
-  height: 320px;
+  padding: var(--space-3) var(--space-4);
   overflow: auto;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-all;
-  background: var(--bg);
-}
-.btn {
-  font: inherit;
-  padding: 3px 10px;
-  font-size: 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
+  /* A console look in both themes. */
+  background: #141417;
+  color: #d9d9de;
 }
 </style>

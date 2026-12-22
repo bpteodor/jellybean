@@ -142,8 +142,9 @@ export default defineComponent({
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 16 / 7;
-  max-height: 260px;
+  aspect-ratio: 16 / 5;
+  min-height: 150px;
+  max-height: 220px;
   width: 100%;
   background:
     radial-gradient(circle at 30% 20%, var(--hero-soft), transparent 60%),

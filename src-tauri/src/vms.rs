@@ -193,6 +193,32 @@ pub async fn show_vm_in_finder(state: State<'_, AppState>, id: Uuid) -> Result<(
     reveal(&path)
 }
 
+/// Opens the VM's newest QEMU log in the default text viewer.
+#[tauri::command]
+pub async fn open_vm_log(state: State<'_, AppState>, id: Uuid) -> Result<()> {
+    let dir = state.run(move |lib| Ok(lib.get(id)?.path)).await?;
+    let log = jellybean_core::runner::logs::newest_log(&dir.join("logs"))
+        .ok_or_else(|| Error::NotFound("This VM has no QEMU log yet.".into()))?;
+    open_file(&log)
+}
+
+/// Opens `path` with its default app (argument vector, no shell).
+fn open_file(path: &std::path::Path) -> Result<()> {
+    use std::process::Command;
+    #[cfg(target_os = "macos")]
+    let mut cmd = Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = Command::new("explorer");
+        c.arg("/open,");
+        c
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut cmd = Command::new("xdg-open");
+    cmd.arg(path).spawn()?;
+    Ok(())
+}
+
 /// Opens the system file manager with `path` selected (argument vector, no shell).
 fn reveal(path: &std::path::Path) -> Result<()> {
     use std::process::Command;

@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.4.3 |
+| Last completed subtask | M3.4.4 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -380,7 +380,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
   Arch, CPU cores, memory, disks with sizes, network mode, firmware — plus the Native/Emulated badge with tooltip.
 - [x] **M3.4.3** Notes
   Editable notes field saved to `vm.toml` with debounce.
-- [ ] **M3.4.4** Crash panel & serial tab
+- [x] **M3.4.4** Crash panel & serial tab
   Crashed: exit code, log excerpt, "Open full log", "Copy". Move the M2 serial panel into a "Serial" tab here.
 
 ### M3.5 Frontend state
@@ -817,3 +817,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.4.1 · VM page hero card: screen area with the OS mark on an arch-tinted backdrop (placeholder until M5), name, state dot + label with Native/Emulated · accel when running, big circular Start / Shut down button (spinner while starting/stopping), Pause/Resume, Reset and Force stop (confirmed; highlighted after a shutdown timeout); toolbar Start/Stop and title follow the selected VM; tests
 2026-12-22 · M3.4.2 · spec grid card: architecture badge + machine, CPU cores + model, memory, network (Shared NAT / None, port-forward count), firmware, drives with image name, size, interface and space used (CDs with ISO name); Native/Emulated speed badge with tooltip — live accelerator when running, else predicted from host detection and accel_pref (also Needs hypervisor / Unavailable); host store ensureLoaded; tests
 2026-12-22 · M3.4.3 · Notes card on the VM page: textarea saved to vm.toml 800 ms after typing stops, on blur and when switching VMs (Edited / Saving… / Saved / error status; outside changes taken when no edits are pending); new set_vm_notes command (Library::set_notes, 64 KB limit) that is allowed while the VM runs, since notes don't touch QEMU; tests
+2026-12-22 · M3.4.4 · crash panel on the VM page (exit code or killed-by-signal, last log lines, Open full log via new open_vm_log command + core logs::newest_log, Copy); VM page gets Overview / Serial tabs — the M2 serial panel (restyled, console colours, no Close here) streams only while its tab is open; shorter hero; tests
