@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.1.5 |
+| Last completed subtask | M3.2.1 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -353,8 +353,10 @@ Goal: the real main window — sidebar list and detail page — replacing the de
   `lucide-vue-next` for UI icons; own simple SVG marks for Linux, Windows, BSD, Generic; nested-doll app mark.
 
 ### M3.2 Window layout
-- [ ] **M3.2.1** Title bar
+- [x] **M3.2.1** Title bar
   macOS overlay title bar (traffic lights over the sidebar); toolbar row with New VM, Start, Stop, Settings.
+  NOTE: until M4, New VM opens the Library page (its create form) and Settings stays disabled; Start/Stop
+  are enabled once a VM can be selected (M3.3/M3.5).
 - [ ] **M3.2.2** Split layout
   Resizable sidebar (200–360 px, width persisted) + main pane; sidebar collapses under 700 px window width.
 - [ ] **M3.2.3** Empty state
@@ -804,3 +806,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.1.3 · MCard, MBadge (arch/status tones), MStatusDot (run-state tones, pulse), MTooltip, MDialog (teleported modal, Esc/backdrop, focus trap and return), MConfirmDialog, MTabs (keyboard, slot per tab), MEmptyState, MToast + MToastStack over a Pinia toasts store (auto-dismiss, errors sticky, max 5); 11 tests
 2026-12-22 · M3.1.4 · dev-only /gallery route (import.meta.env.DEV, lazy GalleryView): every base component side by side in forced light and dark sections; toast stack mounted in App; --danger-contrast token for the dark danger button; checked in headless Chrome
 2026-12-22 · M3.1.5 · lucide-vue-next for UI icons (used in the gallery buttons); own marks: OsIcon tile (linux penguin, windows window, bsd horned head, generic screen; icon field else OS default) with themed colour tokens, AppMark (nested dolls, from assets/app-icon.svg), DollsIllustration for empty states; tests
+2026-12-22 · M3.2.1 · overlay title bar (titleBarStyle Overlay, hidden title, traffic lights at 18,24 over the sidebar, start-dragging permission); AppToolbar drag region with page title and New VM / Start / Stop / Settings icon buttons with tooltips; App becomes sidebar + pane shell (preview pages in the sidebar, version in its footer); app launch checked, window look not screenshotted (no screen-capture permission)
