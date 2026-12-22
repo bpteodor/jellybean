@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.5.5 |
+| Last completed subtask | M3.6.1 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -400,7 +400,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
   the context menu. The Library page's inline rename and cores/RAM edit return with the settings editor (M4.4).
 
 ### M3.6 Docs
-- [ ] **M3.6.1** README update
+- [x] **M3.6.1** README update
   README "The main window", "Starting, pausing and stopping a VM"; screenshot of the main window in `docs/img/`.
 
 ### M3 REVIEW (user)
@@ -827,3 +827,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.5.3 · ui/src/notify.ts: showError(title, error) turns any failure into a toast tagged with the typed kind (Not found, Invalid settings, QEMU error, File error, Busy as a warning, Unexpected error); attempt(title, action) wraps user actions; vmActions.runVmAction gives App, sidebar and VM page one start/stop/pause/resume/reset/force-stop path (with the shutdown-timeout warning); toast tag rendering; tests
 2026-12-22 · M3.5.4 · component tests (Vitest + @vue/test-utils) cover the list item (all six states, arch tones, broken bundles), the VM page (hero, spec grid, crash panel, Serial tab, notes, actions) and the empty states (no VMs, QEMU missing/too old, copy command, Homebrew step only on macOS); 134 UI tests
 2026-12-22 · M3.5.5 · retired the /library and /host pages: host details open from "About this host" in the sidebar footer (HostDialog), New VM opens the create form (rebuilt with the base components) in a dialog and then the new VM, Attach ISO… and Import Disk… are in the VM context menu (file dialogs, success toasts) with import progress in the sidebar (OpsIndicator); dev-only gallery link kept; tests
+2026-12-22 · M3.6.1 · README: The main window (sidebar search/sort/context menu/keyboard, toolbar, VM page, speed badge, notes, empty states) with docs/img/main-window.png, Check your host via About this host, Creating a VM (New VM form until M4, Import Disk…), Starting, pausing and stopping a VM (markers removed), Trying it with a small Linux, Delete via the context menu; Library-page preview sections removed

@@ -15,12 +15,11 @@ near-native speed with Apple's Hypervisor framework, and x86 guests run under em
 2. [Install](#install)
 3. [Build from source](#build-from-source)
 4. [Using Jellybean](#using-jellybean)
-   - [Check your host](#check-your-host)
-   - [Managing VMs (preview)](#managing-vms-preview)
-   - [Starting and stopping VMs (preview)](#starting-and-stopping-vms-preview)
    - [The main window](#the-main-window)
+   - [Check your host](#check-your-host)
    - [Creating a VM](#creating-a-vm)
    - [Starting, pausing and stopping a VM](#starting-pausing-and-stopping-a-vm)
+   - [Trying it with a small Linux](#trying-it-with-a-small-linux)
    - [Using the console](#using-the-console)
    - [Changing VM settings](#changing-vm-settings)
    - [CDs and ISOs](#cds-and-isos)
@@ -86,9 +85,50 @@ Project layout: `crates/jellybean-core` (VM model and host detection), `crates/j
 
 ## Using Jellybean
 
+### The main window
+
+![The Jellybean main window: VM list on the left, the selected VM's page on the right](docs/img/main-window.png)
+
+<sub>Screenshot with sample VMs. Light and dark mode follow your macOS setting.</sub>
+
+- **Sidebar** — every VM in your library with its OS mark, a colour-coded architecture badge
+  (**ARM** orange, **x86** blue), its state and a status dot (green running, amber paused or busy,
+  red crashed). A bundle whose `vm.toml` can't be read shows **Can't open**; hover over it for the
+  reason.
+  - **Search** — type part of a name, an OS (`linux`, `windows`, `bsd`) or an architecture
+    (`arm`, `aarch64`, `x86`, `amd64`); every word must match. **Esc** clears the field.
+  - **Sort** — the arrows button next to the search field: by **Name**, **Last used** (the last
+    start, newest first) or **Status** (running first). Jellybean remembers your choice.
+  - **Right-click** a VM for **Start**, **Shut Down**, **Pause**/**Resume**, **Attach ISO…**,
+    **Import Disk…**, **Show in Finder** and **Move to Trash…**. Actions that don't fit the VM's
+    state are greyed out. *Edit Settings…* and *Clone…* stay greyed out until M4.
+  - **Keyboard** — click the list (or press **↓** in the search field), then **↑**/**↓** move the
+    selection, **Return** starts the selected VM and **⌫** asks to move it to the Trash.
+  - Drag the sidebar's right edge to make it wider or narrower (double-click the edge to reset).
+    In a window narrower than 700 px the sidebar hides; the sidebar button at the top left of the
+    toolbar shows it again.
+- **Toolbar** — the selected VM's name, and **New VM** (+), **Start** (▷), **Shut down** (□). The
+  **Settings** button stays disabled until the settings editor arrives (M4).
+- **VM page** — select a VM to see it:
+  - the **screen area** (the OS mark for now; the live screen comes with the console in M5), the
+    VM's name, its state and — while it runs — **Native · HVF** or **Emulated · TCG**;
+  - the big round **Start** / **Shut down** button, and **Pause**/**Resume**, **Reset** and
+    **Force stop** under the name;
+  - the **Overview** tab: a **Specifications** card (architecture and machine, CPU cores, memory,
+    network, firmware, and each drive with its size and how much of it is used) and a **Notes**
+    field;
+  - the **Serial** tab: the guest's serial console, live (see below).
+- **Speed badge** — the **Native** / **Emulated** badge on the Specifications card says whether the
+  VM uses the Mac's hypervisor (fast) or QEMU's emulator (several times slower). Hover over it for
+  the reason. On an Apple Silicon Mac, ARM VMs are Native and x86 VMs are Emulated.
+- **Notes** — anything you want to remember about the VM. It is saved to the VM's `vm.toml` a moment
+  after you stop typing (the card shows *Saved*), also while the VM runs.
+- **No VMs yet** — the main pane shows **Create your first VM**. If QEMU is missing or too old, it
+  shows the steps to install it instead, with a **Copy** button for the command and **Check again**.
+
 ### Check your host
 
-Click **Host** in the bar at the top of the window. The page shows:
+Click **About this host** at the bottom of the sidebar. The dialog shows:
 
 - **QEMU** — the version found and where `qemu-system-aarch64`, `qemu-system-x86_64` and `qemu-img` live.
   Jellybean looks in your `PATH`, then `/opt/homebrew/bin`, then `/usr/local/bin`.
@@ -98,62 +138,70 @@ Click **Host** in the bar at the top of the window. The page shows:
 - **UEFI firmware** — the `edk2-*.fd` files QEMU ships with; a missing file is shown as a warning.
 - **Resources** — CPU count, memory, and free disk space where VMs will be stored.
 
-If QEMU is not installed (or is older than 8.2), the page shows the command to fix it —
-`brew install qemu` on macOS — with a **Copy** button. Run it in Terminal, then click **Refresh**.
+If QEMU is not installed (or is older than 8.2), the dialog shows the command to fix it —
+`brew install qemu` on macOS — with a **Copy** button. Run it in Terminal, then click **Check again**.
 
 To use a QEMU from another folder, start the app with `JELLYBEAN_QEMU_DIR` set to the folder holding
 the `qemu-system-*` binaries, e.g. `JELLYBEAN_QEMU_DIR=/path/to/qemu/bin npm run tauri dev`
 (a Preferences setting replaces this in M8).
 
-### Managing VMs (preview)
+### Creating a VM
 
-Until the real main window arrives (M3), click **Library** in the bar at the top. This is a plain
-preview page, but everything on it works on real VM bundles:
+Until the setup assistant arrives (M4), **New VM** (the + button in the toolbar, or **Create your
+first VM**) opens a short form:
 
-- **The table** lists every VM in your library: name, architecture (ARM / x86_64), OS, cores, memory
-  and the total size of its disks. A bundle whose `vm.toml` can't be read is still listed, with the
-  reason. **Refresh** reads the library folder again.
-- **New VM** — enter a name, pick the architecture and the OS (Linux, Windows or Other). Cores, memory
-  and disk size are filled in from a preset for that choice and can be changed. Click **Create**.
-  A disk size of `0` creates the VM without a disk. Jellybean refuses settings the host can't
-  provide: more cores than your Mac has, or more than 80 % of its memory.
-  Creating a VM needs `qemu-img` (part of QEMU): it makes the disk and the UEFI variables file.
-- **Edit** — change the name, cores and memory in place, then **Save** (or **Cancel**).
-- **Import disk…** — choose an existing disk image (`.qcow2`, `.img`/`.raw`, `.vmdk`, `.vdi`, …).
-  It is copied into the VM as a new qcow2 disk; the original file is left untouched. A progress bar
-  shows how far the copy is.
-- **Show in Finder** — opens the VM's bundle folder in Finder.
-- **Delete** — click it, then **Move to Trash?** to confirm. The bundle goes to the Trash, so you can
-  still get it back from there.
+1. Enter a **Name**, pick the **Architecture** (ARM or x86_64) and the **Operating system** (Linux,
+   Windows or Other). CPU cores, memory and the new disk's size are filled in from a preset for that
+   choice; change them if you like. A disk size of `0` creates the VM without a disk.
+2. Click **Create**. The new VM opens in the main window.
 
-VMs can be started from this page too: see the next section.
+Jellybean refuses settings the host can't provide: more cores than your Mac has, or more than 80 %
+of its memory. Creating a VM needs `qemu-img` (part of QEMU): it makes the disk and the UEFI
+variables file.
 
-### Starting and stopping VMs (preview)
+To use an existing disk image, right-click the VM → **Import Disk…** and choose the file (`.qcow2`,
+`.img`/`.raw`, `.vmdk`, `.vdi`, …). It is copied into the VM as a new qcow2 disk; the original file
+is left untouched. The bottom of the sidebar shows the copy's progress.
 
-The **Library** page also has debug controls for running VMs. The real controls arrive with the
-main window (M3). VMs run *headless* for now: there is no screen yet (M5), but you can watch the
-guest's serial console.
+> 🚧 Planned for M4 — the setup assistant:
+>
+> 1. Click **New VM** (⌘N).
+> 2. Choose **Virtualize** (same architecture as your Mac — fast) or **Emulate** (the other architecture — slower).
+> 3. Pick the operating system: Linux, Windows or Other.
+> 4. Choose an installer ISO, or import an existing disk image.
+> 5. Set CPU cores and memory (the sliders show recommended values).
+> 6. Choose a disk size (default 64 GiB; the disk only uses the space it needs).
+> 7. Optionally pick a folder to share with the guest.
+> 8. Review the summary, give the VM a name, and click **Create**.
 
-1. **Attach ISO…** — choose an installer or live ISO. It goes into the VM's CD drive (a drive is
-   added if the VM has none). Only possible while the VM is stopped.
-2. **Start** — launches QEMU. The **State** column goes *Starting* → *Running*, and shows how
-   the VM runs: **Native · HVF** (hypervisor, fast) or **Emulated · TCG** (slower). Hover over it
-   to see why.
-3. **Serial** — opens a live view of the guest's serial console above the table. It follows new
-   output and stops following when you scroll up. **Clear** empties it. **Close** hides it.
-   A Linux live ISO shows its boot messages there and ends with a `login:` prompt.
-4. **Pause** / **Resume** — freezes the VM in memory and continues it.
-5. **Shut down** — presses the guest's virtual power button and waits up to 60 seconds. If the
-   guest doesn't power off in time, a message says so and **Force stop** turns red.
-6. **Force stop** — ends QEMU at once (it's asked to quit and killed if it is still there after
-   5 seconds). Unsaved data in the guest is lost.
+### Starting, pausing and stopping a VM
 
-While a VM runs, **Edit**, **Import disk…** and **Delete** are disabled, and its settings can't be
-changed.
+Select the VM in the sidebar. VMs run *headless* for now: there is no screen yet (M5), but you can
+watch the guest's serial console in the **Serial** tab.
+
+- **Attach an ISO** — right-click the VM → **Attach ISO…** and choose an installer or live ISO. It
+  goes into the VM's CD drive (a drive is added if the VM has none). Only possible while the VM is
+  stopped; the Specifications card lists it under Drives.
+- **Start** — click the round **Start** button, the toolbar's ▷, or press **Return** in the sidebar.
+  The state goes *Starting…* → *Running*, followed by **Native · HVF** or **Emulated · TCG**.
+- **Serial** — open the **Serial** tab. It shows the console output live, follows new output and
+  stops following while you are scrolled up. **Clear** empties it. A Linux live ISO shows its boot
+  messages there and ends with a `login:` prompt.
+- **Pause** / **Resume** — freezes the VM in memory and continues it.
+- **Reset** — restarts the VM at once, like a reset button (asks first).
+- **Shut down** — the round button (now a square), the toolbar's □, or right-click → **Shut Down**.
+  It presses the guest's virtual power button and waits up to 60 seconds. If the guest doesn't power
+  off in time, a message says so and **Force stop** turns red.
+- **Force stop** — ends QEMU at once, like pulling the plug (asks first). Unsaved data in the guest is
+  lost.
+
+While a VM runs, its hardware settings can't be changed, and **Attach ISO…**, **Import Disk…** and
+**Move to Trash…** are greyed out. Notes can still be edited.
 
 If QEMU ends on its own with an error, or is killed (for example from Activity Monitor), the VM shows
-**Crashed**, with the exit code and the last 30 lines of the QEMU log under its row. **Start** runs it
-again.
+**Crashed**, and its page shows a red panel with the exit code (or "killed by a signal") and the last
+lines of the QEMU log. **Open full log** opens the whole log in your text viewer; **Copy** copies the
+excerpt. **Start** runs the VM again.
 
 **Quitting with VMs running** asks what to do:
 - **Shut Down** — shuts every VM down as above (each is force-stopped if it isn't off after 60 s),
@@ -162,54 +210,23 @@ again.
   opens, it reconnects to them and shows them as running.
 - **Cancel** — stays open.
 
-#### Test ISOs
+### Trying it with a small Linux
 
-To try it with a small Linux, download the Alpine Linux "virt" ISOs (about 180 MB in total):
+Download the Alpine Linux "virt" ISOs (about 180 MB in total):
 
 ```sh
 scripts/fetch-test-images.sh
 ```
 
 They go to `~/.cache/jellybean-test/` (checksums verified), linked as `alpine-virt-aarch64.iso` and
-`alpine-virt-x86_64.iso`. Create a Linux VM of either architecture, **Attach ISO…** the matching file,
-**Start**, and open **Serial**: Alpine prints `localhost login:` after a few seconds (log in as
-`root`, no password; typing in the serial panel comes later).
+`alpine-virt-x86_64.iso`. Create a Linux VM of either architecture, right-click it →
+**Attach ISO…** and choose the matching file (in the file dialog, press **⇧⌘.** to show hidden
+folders such as `~/.cache`, or **⇧⌘G** and type the path), click **Start** and open the **Serial**
+tab: Alpine prints `localhost login:` after a few seconds. Typing in the serial view comes with the
+console (M5).
 
 `scripts/e2e.sh` boots both ISOs headless without the UI and checks that `login:` appears on the serial
 console (ARM on the hypervisor, x86_64 under TCG; it takes under a minute on an Apple Silicon Mac).
-
-### The main window
-
-> 🚧 Planned for M3
-
-- **Sidebar** — all your VMs, with an OS icon, a colour-coded architecture badge (ARM / x86) and a
-  status dot. Type in the search field to filter; right-click a VM for its actions.
-- **Detail page** — a live thumbnail of the screen, the big **Start** button, and the VM's specs.
-  The **Native / Emulated** badge tells you whether the VM uses the hypervisor (fast) or emulation (slower).
-- **Toolbar** — New VM, Start, Stop, Settings.
-
-### Creating a VM
-
-> 🚧 Planned for M4
-
-1. Click **New VM** (⌘N).
-2. Choose **Virtualize** (same architecture as your Mac — fast) or **Emulate** (the other architecture — slower).
-3. Pick the operating system: Linux, Windows or Other.
-4. Choose an installer ISO, or import an existing disk image.
-5. Set CPU cores and memory (the sliders show recommended values).
-6. Choose a disk size (default 64 GiB; the disk only uses the space it needs).
-7. Optionally pick a folder to share with the guest.
-8. Review the summary, give the VM a name, and click **Create**.
-
-### Starting, pausing and stopping a VM
-
-> 🚧 Planned for M3
-
-- **Start**: click the round Start button, or press Enter on a selected VM.
-- **Pause / Resume**: freezes the VM in memory and continues it later.
-- **Shut down**: asks the guest OS to power off (like pressing the power button).
-- **Force stop**: ends the VM immediately — unsaved guest data may be lost.
-- If a VM crashes, the detail page shows the error and the last lines of the QEMU log.
 
 ### Using the console
 
@@ -234,10 +251,11 @@ QEMU command line Jellybean will run, and lets you add extra QEMU arguments.
 
 ### CDs and ISOs
 
-> 🚧 Planned for M6
+To put an ISO in a stopped VM, right-click it → **Attach ISO…** (see
+[Starting, pausing and stopping a VM](#starting-pausing-and-stopping-a-vm)).
 
-Use the CD button in the console toolbar or on the detail page to eject the current ISO or insert
-another one, even while the VM is running.
+> 🚧 Planned for M6 — use the CD button in the console toolbar or on the VM page to eject the current
+> ISO or insert another one, even while the VM is running.
 
 ### Networking and port forwarding
 
@@ -270,11 +288,11 @@ qcow2 format (the default for disks Jellybean creates).
 
 ### Cloning and deleting
 
-> 🚧 Planned for M4
+- **Delete** — right-click a stopped VM → **Move to Trash…** (or select it and press **⌫**), then
+  confirm. The VM's folder goes to the macOS Trash, so you can still get it back from there.
 
-- **Clone** (right-click → Clone): *full copy* (independent) or *linked clone* (shares the original
-  disk, uses less space; the original must stay).
-- **Delete** moves the VM to the macOS Trash, so you can still recover it.
+> 🚧 Planned for M4 — **Clone** (right-click → Clone): *full copy* (independent) or *linked clone*
+> (shares the original disk, uses less space; the original must stay).
 
 ### Installing Windows
 
@@ -321,7 +339,7 @@ when you quit Jellybean.
 ## Where VMs are stored
 
 Each VM is one folder (a *bundle*) in `~/Library/Application Support/Jellybean/VMs/`. The folder
-is created the first time you open the Library page.
+is created the first time Jellybean starts.
 
 ```
 My Debian.jellybean/
@@ -337,8 +355,8 @@ My Debian.jellybean/
 - Renaming a VM renames its folder.
 - Disk paths in `vm.toml` are relative to the bundle, so you can move or back up a bundle as a whole.
 - `vm.toml` is saved atomically: a crash never leaves a half-written file. You can read it in any text
-  editor. If you edit it by hand, keep it valid TOML: a bundle that can't be read shows its error on
-  the Library page.
+  editor. If you edit it by hand, keep it valid TOML: a bundle that can't be read is listed in the
+  sidebar as **Can't open**, with the error as its tooltip.
 
 ## Troubleshooting
 
