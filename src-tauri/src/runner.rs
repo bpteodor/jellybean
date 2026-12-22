@@ -1,16 +1,74 @@
 //! Running VMs: the app's side of the QEMU supervisor.
 
+use std::time::Duration;
+
 use jellybean_core::host::HostInfo;
 use jellybean_core::library::Bundle;
 use jellybean_core::qemu::{pick_accel, AccelChoice};
-use std::time::Duration;
-
-use jellybean_core::runner::{lock, LaunchSpec, ShutdownOutcome, SHUTDOWN_TIMEOUT};
+use jellybean_core::runner::{
+    lock, LaunchSpec, ShutdownOutcome, Supervisor, VmState, VmStateEvent, SHUTDOWN_TIMEOUT,
+};
 use jellybean_core::{Error, Result};
+use serde::Serialize;
+use specta::Type;
 use tauri::State;
+use tauri_specta::Event;
+use tokio::sync::broadcast;
 use uuid::Uuid;
 
 use crate::state::AppState;
+
+/// A VM's run state changed. Sent to the UI as the `vm-state` event.
+#[derive(Debug, Clone, PartialEq, Serialize, Type, Event)]
+#[tauri_specta(event_name = "vm-state")]
+pub struct VmStateChanged {
+    pub id: Uuid,
+    pub state: VmState,
+    /// How the VM runs (absent while it is stopped and never ran in this session).
+    pub accel: Option<AccelChoice>,
+}
+
+impl From<VmStateEvent> for VmStateChanged {
+    fn from(e: VmStateEvent) -> Self {
+        VmStateChanged {
+            id: e.id,
+            state: e.state,
+            accel: e.accel,
+        }
+    }
+}
+
+/// The state of every VM that ran (or was adopted) in this session, for the UI's first
+/// load. VMs not listed are Stopped. Changes then arrive as `vm-state` events.
+#[tauri::command]
+pub fn get_vm_states(state: State<'_, AppState>) -> Vec<VmStateChanged> {
+    state
+        .supervisor
+        .states()
+        .into_iter()
+        .map(VmStateChanged::from)
+        .collect()
+}
+
+/// Passes every state change from `rx` to `emit` until the supervisor is gone. If
+/// events were missed (a slow receiver), it re-sends every VM's current state.
+pub async fn forward_states(
+    sup: Supervisor,
+    mut rx: broadcast::Receiver<VmStateEvent>,
+    emit: impl Fn(VmStateChanged),
+) {
+    loop {
+        match rx.recv().await {
+            Ok(ev) => emit(ev.into()),
+            Err(broadcast::error::RecvError::Lagged(_)) => {
+                for ev in sup.states() {
+                    emit(ev.into());
+                }
+            }
+            Err(broadcast::error::RecvError::Closed) => return,
+        }
+    }
+}
 
 /// Starts the VM's QEMU. It is Starting until QMP answers; later states arrive as events.
 #[tauri::command]
@@ -127,6 +185,56 @@ mod tests {
         assert!(matches!(r, Err(Error::NotFound(_))), "{r:?}");
         let r = tauri::async_runtime::block_on(state.supervisor.shutdown(id, SHUTDOWN_TIMEOUT));
         assert!(matches!(r, Err(Error::NotFound(_))), "{r:?}");
+    }
+
+    #[test]
+    fn state_changes_are_forwarded() {
+        use jellybean_core::host::FirmwareInfo;
+        use std::os::unix::fs::PermissionsExt;
+        use std::sync::{Arc, Mutex};
+
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = tmp.path().join("qemu-system-x86_64");
+        std::fs::write(&bin, "#!/bin/sh\nexit 0\n").unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut config = jellybean_core::config::preset(
+            jellybean_core::Arch::X86_64,
+            jellybean_core::OsKind::Linux,
+        );
+        config.system.firmware = jellybean_core::config::Firmware::Bios;
+        config.drives.clear();
+        let bundle = Bundle::create(tmp.path(), &config).unwrap();
+        let spec = LaunchSpec {
+            binary: bin,
+            host_arch: None,
+            accelerators: vec![jellybean_core::host::Accel::Tcg],
+            firmware: FirmwareInfo::default(),
+            extra_args: String::new(),
+        };
+
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        tauri::async_runtime::block_on(async {
+            let sup = Supervisor::new();
+            let sink = seen.clone();
+            tauri::async_runtime::spawn(forward_states(sup.clone(), sup.subscribe(), move |e| {
+                sink.lock().unwrap().push(e)
+            }));
+            sup.start(&bundle, &spec).unwrap();
+            for _ in 0..250 {
+                if seen.lock().unwrap().len() == 2 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        });
+        let seen = seen.lock().unwrap();
+        let states: Vec<_> = seen.iter().map(|e| e.state.clone()).collect();
+        assert_eq!(states, [VmState::Starting, VmState::Stopped]);
+        assert!(seen.iter().all(|e| e.id == config.id));
+        assert_eq!(
+            seen[1].accel.as_ref().unwrap().accel,
+            jellybean_core::host::Accel::Tcg
+        );
     }
 
     #[test]

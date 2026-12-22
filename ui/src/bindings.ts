@@ -53,11 +53,17 @@ export const commands = {
 	resumeVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("resume_vm", { id }, options),
 	/** Resets the VM like a hardware reset button. */
 	resetVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("reset_vm", { id }, options),
+	/**
+	 * The state of every VM that ran (or was adopted) in this session, for the UI's first
+	 * load. VMs not listed are Stopped. Changes then arrive as `vm-state` events.
+	 */
+	getVmStates: (options?: InvokeOptions) => __TAURI_INVOKE<VmStateChanged_Serialize[]>("get_vm_states", undefined, options),
 };
 
 /** Events */
 export const events = {
 	opProgress: makeEvent<OpProgress, OpProgress>("op-progress"),
+	vmState: makeEvent<VmStateChanged_Serialize, VmStateChanged_Deserialize>("vm-state"),
 };
 
 /** Built-in Tauri events */
@@ -107,6 +113,15 @@ export type Accel =
 "whpx" | 
 /**  QEMU's portable emulator (always slow, always works). */
 "tcg";
+
+/**  The accelerator picked for a VM, and why. The UI shows "Native" or "Emulated". */
+export type AccelChoice = {
+	accel: Accel,
+	/**  True when the guest runs on the hypervisor. */
+	native: boolean,
+	/**  One sentence for the user, e.g. "x86_64 guests are emulated on an aarch64 host." */
+	reason: string,
+};
 
 /**  Which accelerator to ask QEMU for. */
 export type AccelPref = 
@@ -641,6 +656,54 @@ export type VmPreset_Serialize = {
 	/**  Suggested size of the new disk. */
 	disk_gib: number,
 };
+
+/**  Where a VM is in its life cycle. */
+export type VmState = VmState_Serialize | VmState_Deserialize;
+
+/**  A VM's run state changed. Sent to the UI as the `vm-state` event. */
+export type VmStateChanged = VmStateChanged_Serialize | VmStateChanged_Deserialize;
+
+/**  A VM's run state changed. Sent to the UI as the `vm-state` event. */
+export type VmStateChanged_Deserialize = {
+	id: string,
+	state: VmState_Deserialize,
+	/**  How the VM runs (absent while it is stopped and never ran in this session). */
+	accel?: AccelChoice | null,
+};
+
+/**  A VM's run state changed. Sent to the UI as the `vm-state` event. */
+export type VmStateChanged_Serialize = {
+	id: string,
+	state: VmState_Serialize,
+	/**  How the VM runs (absent while it is stopped and never ran in this session). */
+	accel: AccelChoice | null,
+};
+
+/**  Where a VM is in its life cycle. */
+export type VmState_Deserialize = { state: "stopped" } | 
+/**  QEMU was spawned; QMP is not answering yet. */
+{ state: "starting" } | { state: "running" } | { state: "paused" } | 
+/**  A shutdown was requested and the guest has not exited yet. */
+{ state: "stopping" } | 
+/**  QEMU exited on its own with an error (or was killed by a signal). */
+{ state: "crashed"; 
+/**  Exit code; `None` when QEMU was killed by a signal. */
+code?: number | null; 
+/**  The end of the QEMU log, to show why. */
+last_log_lines: string[] };
+
+/**  Where a VM is in its life cycle. */
+export type VmState_Serialize = { state: "stopped" } | 
+/**  QEMU was spawned; QMP is not answering yet. */
+{ state: "starting" } | { state: "running" } | { state: "paused" } | 
+/**  A shutdown was requested and the guest has not exited yet. */
+{ state: "stopping" } | 
+/**  QEMU exited on its own with an error (or was killed by a signal). */
+{ state: "crashed"; 
+/**  Exit code; `None` when QEMU was killed by a signal. */
+code: number | null; 
+/**  The end of the QEMU log, to show why. */
+last_log_lines: string[] };
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

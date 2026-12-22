@@ -8,6 +8,7 @@ pub mod vms;
 
 use specta_typescript::Typescript;
 use tauri::Manager;
+use tauri_specta::Event;
 use tauri_specta::{collect_commands, collect_events, Builder};
 
 /// Where the generated TypeScript bindings live, relative to `src-tauri/`.
@@ -35,8 +36,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::pause_vm,
             runner::resume_vm,
             runner::reset_vm,
+            runner::get_vm_states,
         ])
-        .events(collect_events![vms::OpProgress])
+        .events(collect_events![vms::OpProgress, runner::VmStateChanged])
         .typ::<jellybean_core::error::ErrorPayload>()
 }
 
@@ -65,8 +67,19 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app)?;
-            // VMs whose QEMU kept running while the app was closed show as running again.
             let state = app.state::<state::AppState>().inner().clone();
+            // Every state change goes to the UI as a `vm-state` event. Subscribed
+            // before adopting, so no change is missed.
+            let handle = app.handle().clone();
+            let sup = state.supervisor.clone();
+            tauri::async_runtime::spawn(runner::forward_states(
+                sup.clone(),
+                sup.subscribe(),
+                move |e| {
+                    let _ = e.emit(&handle);
+                },
+            ));
+            // VMs whose QEMU kept running while the app was closed show as running again.
             tauri::async_runtime::spawn(async move {
                 if let Err(e) = runner::adopt_orphans(&state).await {
                     eprintln!("Could not re-attach running VMs: {e}");
