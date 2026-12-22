@@ -12,9 +12,11 @@ import {
   type VmConfig_Serialize,
   type VmEntry_Serialize,
   type VmState_Serialize,
+  type VmSerial,
   type VmStateChanged_Serialize,
 } from '../bindings'
 import { useOpsStore } from './ops'
+import { appendCapped, cleanSerial } from '../serial'
 
 export type VmEntry = VmEntry_Serialize
 export type VmConfig = VmConfig_Serialize
@@ -37,7 +39,8 @@ export function isActive(state: RunState): boolean {
 }
 
 let libraryLoad: Promise<void> | null = null
-let unlistenStates: (() => void) | null = null
+/** Unlisten functions of the active event subscription; null when not subscribed. */
+let unlisteners: (() => void)[] | null = null
 let hostLoad: Promise<void> | null = null
 
 /**
@@ -52,6 +55,8 @@ export const useVmsStore = defineStore('vms', {
     drives: {} as Record<string, DriveStatus[]>,
     /** Run state per VM id (absent = stopped). */
     states: {} as Record<string, VmRun>,
+    /** Serial output per VM id, filled while a serial view tails it (see `serial_tail`). */
+    serial: {} as Record<string, string>,
     /** The VM shown in the main pane (mirrors the `/vm/:id` route). */
     selectedId: null as string | null,
     hostInfo: null as HostInfo | null,
@@ -219,12 +224,46 @@ export const useVmsStore = defineStore('vms', {
       this.states[event.id] = { state: event.state, accel: event.accel ?? null }
       if (event.state.state === 'starting' && before !== 'starting') this.touch(event.id)
     },
-    /** Follows `vm-state` events, then loads the current states. Idempotent. */
+    // ---- backend events ----
+
+    /**
+     * Listens to `vm-state` (run states), `vm-serial` (serial output) and `op-progress` (the ops
+     * store), then loads the current run states. Idempotent; undo with `unsubscribe`.
+     */
     async subscribe() {
-      if (unlistenStates) return
-      unlistenStates = () => {}
-      unlistenStates = await events.vmState.listen((event) => this.applyState(event.payload))
-      await this.loadStates()
+      if (unlisteners) return
+      const mine: (() => void)[] = []
+      unlisteners = mine
+      const ops = useOpsStore()
+      const pending = [
+        events.vmState.listen((e) => this.applyState(e.payload)),
+        events.vmSerial.listen((e) => this.receiveSerial(e.payload)),
+        events.opProgress.listen((e) => ops.progress(e.payload)),
+      ]
+      for (const p of pending) {
+        const unlisten = await p
+        // Unsubscribed meanwhile: drop listeners as they arrive.
+        if (typeof unlisten !== 'function') continue
+        if (unlisteners === mine) mine.push(unlisten)
+        else unlisten()
+      }
+      if (unlisteners === mine) await this.loadStates()
+    },
+    /** Stops listening to backend events. */
+    unsubscribe() {
+      const list = unlisteners
+      unlisteners = null
+      for (const unlisten of list ?? []) unlisten()
+    },
+    receiveSerial(event: VmSerial) {
+      const before = event.reset ? '' : (this.serial[event.id] ?? '')
+      this.serial[event.id] = appendCapped(before, cleanSerial(event.chunk))
+    },
+    clearSerial(id: string) {
+      this.serial[id] = ''
+    },
+    dropSerial(id: string) {
+      delete this.serial[id]
     },
     /** Loads the current run states (after subscribing to `vm-state`). */
     async loadStates() {

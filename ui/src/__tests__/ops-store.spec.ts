@@ -1,17 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-
-const listen = vi.fn()
-vi.mock('../bindings', () => ({
-  events: { opProgress: { listen: (cb: unknown) => listen(cb) } },
-}))
 
 import { newOpId, useOpsStore } from '../stores/ops'
 
 describe('useOpsStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    listen.mockReset()
   })
 
   it('tracks progress of a running operation', () => {
@@ -39,17 +33,6 @@ describe('useOpsStore', () => {
     expect(ops.ops.op2.percent).toBe(0)
     ops.remove('op2')
     expect(ops.ops.op2).toBeUndefined()
-  })
-
-  it('subscribes to op-progress events once', async () => {
-    const ops = useOpsStore()
-    ops.start('y', 'op3')
-    await ops.listen()
-    await ops.listen()
-    expect(listen).toHaveBeenCalledTimes(1)
-    const handler = listen.mock.calls[0][0] as (e: { payload: unknown }) => void
-    handler({ payload: { op_id: 'op3', percent: 75 } })
-    expect(ops.ops.op3.percent).toBe(75)
   })
 
   it('makes unique ids', () => {

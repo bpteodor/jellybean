@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 const listen = vi.hoisted(() => vi.fn())
+const serialListen = vi.hoisted(() => vi.fn())
+const opListen = vi.hoisted(() => vi.fn())
 const commands = vi.hoisted(() => ({
   getVmStates: vi.fn(),
   listVms: vi.fn(),
@@ -10,9 +12,17 @@ const commands = vi.hoisted(() => ({
   hostInfo: vi.fn(),
   shutdownVm: vi.fn(),
 }))
-vi.mock('../bindings', () => ({ commands, events: { vmState: { listen } } }))
+vi.mock('../bindings', () => ({
+  commands,
+  events: {
+    vmState: { listen },
+    vmSerial: { listen: serialListen },
+    opProgress: { listen: opListen },
+  },
+}))
 
 import { isActive, useVmsStore } from '../stores/vms'
+import { useOpsStore } from '../stores/ops'
 
 function entry(id: string, name: string) {
   return { path: `/l/${id}`, folder_name: name, error: null, last_used: null, config: { id, name } }
@@ -30,6 +40,8 @@ describe('vms store', () => {
       handler = h
       return () => {}
     })
+    serialListen.mockResolvedValue(() => {})
+    opListen.mockResolvedValue(() => {})
     commands.getVmStates.mockResolvedValue([{ id: 'a', state: { state: 'running' }, accel: null }])
     const store = useVmsStore()
     expect(store.runOf('a').state.state).toBe('stopped')
@@ -39,6 +51,55 @@ describe('vms store', () => {
     expect(store.runOf('a').state.state).toBe('running')
     handler?.({ payload: { id: 'a', state: { state: 'paused' }, accel: null } })
     expect(store.runOf('a').state.state).toBe('paused')
+    store.unsubscribe()
+  })
+
+  it('collects serial output, forwards op progress and unsubscribes everything', async () => {
+    type H = (e: { payload: unknown }) => void
+    const handlers: Record<string, H> = {}
+    const unlisten = { state: vi.fn(), serial: vi.fn(), op: vi.fn() }
+    listen.mockImplementation(async (h: H) => ((handlers.state = h), unlisten.state))
+    serialListen.mockImplementation(async (h: H) => ((handlers.serial = h), unlisten.serial))
+    opListen.mockImplementation(async (h: H) => ((handlers.op = h), unlisten.op))
+    commands.getVmStates.mockResolvedValue([])
+    const store = useVmsStore()
+    await store.subscribe()
+
+    handlers.serial!({ payload: { id: 'a', chunk: 'Boot\r\n\x1b[32mOK\x1b[0m', reset: false } })
+    handlers.serial!({ payload: { id: 'a', chunk: '\nlogin: ', reset: false } })
+    expect(store.serial.a).toBe('Boot\nOK\nlogin: ')
+    handlers.serial!({ payload: { id: 'a', chunk: 'again', reset: true } })
+    expect(store.serial.a).toBe('again')
+    store.clearSerial('a')
+    expect(store.serial.a).toBe('')
+
+    const ops = useOpsStore()
+    ops.start('Importing', 'op1')
+    handlers.op!({ payload: { op_id: 'op1', percent: 40 } })
+    expect(ops.ops.op1!.percent).toBe(40)
+
+    store.unsubscribe()
+    expect(unlisten.state).toHaveBeenCalled()
+    expect(unlisten.serial).toHaveBeenCalled()
+    expect(unlisten.op).toHaveBeenCalled()
+    await store.subscribe()
+    expect(listen).toHaveBeenCalledTimes(2)
+    store.unsubscribe()
+  })
+
+  it('drops listeners that arrive after unsubscribe', async () => {
+    let resolveState: (f: () => void) => void = () => {}
+    listen.mockReturnValue(new Promise((r) => (resolveState = r)))
+    const late = vi.fn()
+    serialListen.mockResolvedValue(() => {})
+    opListen.mockResolvedValue(() => {})
+    const store = useVmsStore()
+    const pending = store.subscribe()
+    store.unsubscribe()
+    resolveState(late)
+    await pending
+    expect(late).toHaveBeenCalled()
+    expect(commands.getVmStates).not.toHaveBeenCalled()
   })
 
   it('loads the library with drives and tracks the selected VM', async () => {

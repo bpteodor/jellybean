@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+const unlistenState = vi.hoisted(() => vi.fn())
+const stateListen = vi.hoisted(() => vi.fn().mockResolvedValue(() => {}))
 vi.mock('../bindings', () => ({
   commands: {
     appVersion: vi.fn().mockResolvedValue('1.2.3'),
@@ -11,12 +13,15 @@ vi.mock('../bindings', () => ({
   },
   events: {
     opProgress: { listen: vi.fn().mockResolvedValue(() => {}) },
-    vmState: { listen: vi.fn().mockResolvedValue(() => {}) },
+    vmState: { listen: stateListen },
+    vmSerial: { listen: vi.fn().mockResolvedValue(() => {}) },
   },
 }))
 
 import App from '../App.vue'
 import { routes } from '../router'
+
+enableAutoUnmount(afterEach)
 
 describe('App', () => {
   it('shows the backend version in the sidebar footer', async () => {
@@ -62,5 +67,15 @@ describe('App', () => {
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: original })
     }
+  })
+
+  it('subscribes to backend events on start and unsubscribes on unmount', async () => {
+    stateListen.mockReset().mockResolvedValue(unlistenState)
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    const wrapper = mount(App, { global: { plugins: [createPinia(), router] } })
+    await flushPromises()
+    expect(stateListen).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+    expect(unlistenState).toHaveBeenCalled()
   })
 })

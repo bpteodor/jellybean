@@ -68,7 +68,6 @@
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { useAppStore } from './stores/app'
-import { useOpsStore } from './stores/ops'
 import AppMark from './components/art/AppMark.vue'
 import AppToolbar from './components/shell/AppToolbar.vue'
 import SidebarResizer from './components/shell/SidebarResizer.vue'
@@ -140,16 +139,15 @@ export default defineComponent({
     this.onResize()
     void this.loadAppVersion()
     void this.ensureLibrary()
-    void this.listen()
     void this.subscribeVms()
   },
   unmounted() {
     window.removeEventListener('resize', this.onResize)
+    this.unsubscribeVms()
   },
   methods: {
     ...mapActions(useAppStore, ['loadAppVersion']),
-    ...mapActions(useOpsStore, ['listen']),
-    ...mapActions(useVmsStore, { subscribeVms: 'subscribe' }),
+    ...mapActions(useVmsStore, { subscribeVms: 'subscribe', unsubscribeVms: 'unsubscribe' }),
     ...mapActions(useVmsStore, { ensureLibrary: 'ensureLoaded' }),
     ...mapActions(useLayoutStore, ['setSidebarWidth', 'setWindowWidth', 'toggleOverlay']),
     onResize() {

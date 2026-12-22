@@ -24,14 +24,19 @@
 
 <script lang="ts">
 import { defineComponent } from 'vue'
+import { mapActions, mapState } from 'pinia'
 import { call, toApiError } from '../api'
-import { commands, events, type VmSerial } from '../bindings'
-import { appendCapped, cleanSerial } from '../serial'
+import { commands } from '../bindings'
+import { useVmsStore } from '../stores/vms'
 import MButton from './ui/MButton.vue'
 
 /** Within this many pixels of the bottom counts as "at the bottom". */
 const STICKY_PX = 24
 
+/**
+ * Live serial output of one VM. Starts `serial_tail` while shown; the text arrives as `vm-serial`
+ * events, which the vms store collects (its `subscribe` must be active, as App makes it).
+ */
 export default defineComponent({
   name: 'SerialPanel',
   components: { MButton },
@@ -47,33 +52,38 @@ export default defineComponent({
   emits: ['close'],
   data() {
     return {
-      text: '',
       error: null as string | null,
       /** Keep scrolling to new output; false once the user scrolls up. */
       follow: true,
-      unlisten: null as (() => void) | null,
       /** The VM id the stream was started for. */
       tailing: null as string | null,
     }
+  },
+  computed: {
+    ...mapState(useVmsStore, ['serial']),
+    text(): string {
+      return this.serial[this.vmId] ?? ''
+    },
   },
   watch: {
     vmId() {
       void this.restart()
     },
+    text() {
+      if (this.follow) void this.$nextTick(() => this.scrollToEnd())
+    },
   },
   async mounted() {
-    this.unlisten = await events.vmSerial.listen((event) => this.receive(event.payload))
     await this.restart()
   },
   beforeUnmount() {
-    this.unlisten?.()
-    this.unlisten = null
     this.stopTail()
   },
   methods: {
+    ...mapActions(useVmsStore, ['clearSerial', 'dropSerial']),
     async restart() {
       this.stopTail()
-      this.text = ''
+      this.clearSerial(this.vmId)
       this.error = null
       this.follow = true
       this.tailing = this.vmId
@@ -84,14 +94,11 @@ export default defineComponent({
       }
     },
     stopTail() {
-      if (this.tailing) void call(commands.serialUntail, this.tailing).catch(() => {})
+      const id = this.tailing
+      if (!id) return
+      void call(commands.serialUntail, id).catch(() => {})
+      this.dropSerial(id)
       this.tailing = null
-    },
-    receive(event: VmSerial) {
-      if (event.id !== this.vmId) return
-      if (event.reset) this.text = ''
-      this.text = appendCapped(this.text, cleanSerial(event.chunk))
-      if (this.follow) void this.$nextTick(() => this.scrollToEnd())
     },
     scrollToEnd() {
       const el = this.$refs.out as HTMLElement | undefined
@@ -102,7 +109,7 @@ export default defineComponent({
       if (el) this.follow = el.scrollHeight - el.scrollTop - el.clientHeight <= STICKY_PX
     },
     clear() {
-      this.text = ''
+      this.clearSerial(this.vmId)
       this.follow = true
     },
   },

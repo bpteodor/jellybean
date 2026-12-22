@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { events, type OpProgress } from '../bindings'
+import type { OpProgress } from '../bindings'
 
 /** A long-running backend operation (e.g. a disk import) the UI is waiting for. */
 export interface Op {
@@ -23,7 +23,6 @@ export function newOpId(): string {
 export const useOpsStore = defineStore('ops', {
   state: () => ({
     ops: {} as Record<string, Op>,
-    listening: false,
   }),
   getters: {
     running(state): Op[] {
@@ -36,7 +35,7 @@ export const useOpsStore = defineStore('ops', {
       this.ops[id] = { id, label, percent: 0, state: 'running', error: null }
       return id
     },
-    /** Applies an `op-progress` event. Unknown ids are ignored. */
+    /** Applies an `op-progress` event (forwarded by the vms store). Unknown ids are ignored. */
     progress(event: OpProgress) {
       const op = this.ops[event.op_id]
       // `percent` is null only if the backend sent NaN.
@@ -59,12 +58,6 @@ export const useOpsStore = defineStore('ops', {
     },
     remove(id: string) {
       delete this.ops[id]
-    },
-    /** Subscribes to `op-progress` events once for the app's lifetime. */
-    async listen() {
-      if (this.listening) return
-      this.listening = true
-      await events.opProgress.listen((event) => this.progress(event.payload))
     },
   },
 })

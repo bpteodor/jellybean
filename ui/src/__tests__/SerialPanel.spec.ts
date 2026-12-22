@@ -3,9 +3,15 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 const commands = vi.hoisted(() => ({ serialTail: vi.fn(), serialUntail: vi.fn() }))
 const listen = vi.hoisted(() => vi.fn())
-vi.mock('../bindings', () => ({ commands, events: { vmSerial: { listen } } }))
+const noop = vi.hoisted(() => vi.fn().mockResolvedValue(() => {}))
+vi.mock('../bindings', () => ({
+  commands: { ...commands, getVmStates: vi.fn().mockResolvedValue([]) },
+  events: { vmSerial: { listen }, vmState: { listen: noop }, opProgress: { listen: noop } },
+}))
 
+import { createPinia, setActivePinia } from 'pinia'
 import SerialPanel from '../components/SerialPanel.vue'
+import { useVmsStore } from '../stores/vms'
 import { appendCapped, cleanSerial } from '../serial'
 
 type Handler = (e: { payload: { id: string; chunk: string; reset: boolean } }) => void
@@ -14,7 +20,8 @@ describe('SerialPanel', () => {
   let emit: Handler
   const unlisten = vi.fn()
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    setActivePinia(createPinia())
     commands.serialTail.mockReset().mockResolvedValue(null)
     commands.serialUntail.mockReset().mockResolvedValue(undefined)
     unlisten.mockReset()
@@ -22,6 +29,7 @@ describe('SerialPanel', () => {
       emit = h
       return unlisten
     })
+    await useVmsStore().subscribe()
   })
 
   it('streams its VM, clears, resets and stops on unmount', async () => {
@@ -50,8 +58,10 @@ describe('SerialPanel', () => {
     expect(out()).toBe('')
 
     wrapper.unmount()
-    expect(unlisten).toHaveBeenCalled()
     expect(commands.serialUntail).toHaveBeenLastCalledWith('b')
+    expect(useVmsStore().serial.b).toBeUndefined()
+    useVmsStore().unsubscribe()
+    expect(unlisten).toHaveBeenCalled()
   })
 
   it('shows why streaming failed', async () => {

@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.5.1 |
+| Last completed subtask | M3.5.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -386,7 +386,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
 ### M3.5 Frontend state
 - [x] **M3.5.1** Store
   Pinia options store `vms`: state `vms`, `states`, `selectedId`, `hostInfo`; actions `load`, `start`, `stop`, …
-- [ ] **M3.5.2** Event wiring
+- [x] **M3.5.2** Event wiring
   Store action `subscribe()` listens to `vm-state`, `vm-serial`, `op-progress`; App calls it in `created`, cleans up in `unmounted`.
 - [ ] **M3.5.3** Error handling
   Every command call goes through one helper that shows an `MToast` with the typed `kind`.
@@ -819,3 +819,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.4.3 · Notes card on the VM page: textarea saved to vm.toml 800 ms after typing stops, on blur and when switching VMs (Edited / Saving… / Saved / error status; outside changes taken when no edits are pending); new set_vm_notes command (Library::set_notes, 64 KB limit) that is allowed while the VM runs, since notes don't touch QEMU; tests
 2026-12-22 · M3.4.4 · crash panel on the VM page (exit code or killed-by-signal, last log lines, Open full log via new open_vm_log command + core logs::newest_log, Copy); VM page gets Overview / Serial tabs — the M2 serial panel (restyled, console colours, no Close here) streams only while its tab is open; shorter hero; tests
 2026-12-22 · M3.5.1 · one Pinia options store vms (state vms, drives, states, selectedId, hostInfo, load flags/errors; getters runOf, entryOf, selected, diskBytes; actions load/ensureLoaded, create, update, saveNotes, rename, remove, importDisk, attachIso, showInFinder, openLog, start, stop, pause, resume, reset, forceStop, loadHost/ensureHost) replaces the library, runner and host stores; selectedId follows the route through a router afterEach hook; all views, components and tests moved over
+2026-12-22 · M3.5.2 · vms.subscribe() listens to vm-state (run states), vm-serial (per-VM serial text in the store, cleaned and capped) and op-progress (forwarded to the ops store), then loads states; unsubscribe() drops them (late listeners too); App subscribes in created and unsubscribes in unmounted; SerialPanel reads its text from the store and only starts/stops the tail; ops store no longer listens itself; tests
