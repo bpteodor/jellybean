@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.2.1 |
+| Last completed subtask | M1.2.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -167,7 +167,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
 - [x] **M1.2.1** Library root
   Default `~/Library/Application Support/Matryoshka/VMs` (via `directories`); created if missing.
   Path is a parameter everywhere so tests use a temp dir.
-- [ ] **M1.2.2** Bundle layout
+- [x] **M1.2.2** Bundle layout
   `Bundle::create(root, &VmConfig)` makes `<name>.matryoshka/{vm.toml,disks/,efi/,logs/,run/}`.
   Names are sanitised; a clash appends " 2", " 3", …
 - [ ] **M1.2.3** Load & list
@@ -725,3 +725,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.1.5 · VmConfig::validate(&HostInfo) -> Vec<Issue>: cores, 80 % memory, BIOS only on x86, unique drive ids, boot device; tests per rule
 2026-12-22 · M1.1.6 · preset(arch, os) for Linux/Windows/Other on both arches; insta JSON snapshots; presets validate
 2026-12-22 · M1.2.1 · Library::open(root) creates the library folder; open_default uses ~/Library/Application Support/Matryoshka/VMs
+2026-12-22 · M1.2.2 · Bundle::create makes <name>.matryoshka/{vm.toml,disks,efi,logs,run}; sanitised names; clash appends " 2", " 3"

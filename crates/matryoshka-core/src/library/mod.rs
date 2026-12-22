@@ -4,6 +4,10 @@ use std::path::{Path, PathBuf};
 
 use crate::Result;
 
+mod bundle;
+
+pub use bundle::{bundle_dir, sanitize_name, to_toml, Bundle, BUNDLE_EXT, CONFIG_FILE, SUBDIRS};
+
 /// The VM library rooted at a folder. Every operation takes its paths from here,
 /// so tests can use a temporary directory.
 #[derive(Debug, Clone, PartialEq, Eq)]

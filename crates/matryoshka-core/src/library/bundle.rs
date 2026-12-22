@@ -1,0 +1,160 @@
+//! One VM on disk: `<name>.matryoshka/{vm.toml, disks/, efi/, logs/, run/}`.
+
+use std::io::ErrorKind as IoKind;
+use std::path::{Path, PathBuf};
+
+use crate::config::VmConfig;
+use crate::{Error, Result};
+
+/// Extension of a bundle folder.
+pub const BUNDLE_EXT: &str = "matryoshka";
+/// The configuration file inside a bundle.
+pub const CONFIG_FILE: &str = "vm.toml";
+/// Sub-folders every bundle has.
+pub const SUBDIRS: [&str; 4] = ["disks", "efi", "logs", "run"];
+/// Longest folder name we create (without the extension).
+const MAX_NAME_CHARS: usize = 100;
+
+/// A VM bundle folder and its configuration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bundle {
+    pub dir: PathBuf,
+    pub config: VmConfig,
+}
+
+impl Bundle {
+    /// Creates a new bundle for `config` in `root`.
+    ///
+    /// The folder name is the sanitised VM name; if it is taken, " 2", " 3", … is
+    /// appended. The stored `name` is set to the name actually used.
+    pub fn create(root: &Path, config: &VmConfig) -> Result<Bundle> {
+        let base = sanitize_name(&config.name);
+        let mut n = 1;
+        let (dir, name) = loop {
+            let name = if n == 1 {
+                base.clone()
+            } else {
+                format!("{base} {n}")
+            };
+            let dir = bundle_dir(root, &name);
+            match std::fs::create_dir(&dir) {
+                Ok(()) => break (dir, name),
+                Err(e) if e.kind() == IoKind::AlreadyExists => n += 1,
+                Err(e) => return Err(e.into()),
+            }
+        };
+        for sub in SUBDIRS {
+            std::fs::create_dir(dir.join(sub))?;
+        }
+        let mut config = config.clone();
+        config.name = name;
+        let bundle = Bundle { dir, config };
+        bundle.save()?;
+        Ok(bundle)
+    }
+
+    /// Path of `vm.toml`.
+    pub fn config_path(&self) -> PathBuf {
+        self.dir.join(CONFIG_FILE)
+    }
+
+    /// Writes `vm.toml`.
+    pub fn save(&self) -> Result<()> {
+        std::fs::write(self.config_path(), to_toml(&self.config)?)?;
+        Ok(())
+    }
+}
+
+/// `<root>/<name>.matryoshka`.
+pub fn bundle_dir(root: &Path, name: &str) -> PathBuf {
+    root.join(format!("{name}.{BUNDLE_EXT}"))
+}
+
+/// Serialises a configuration as TOML.
+pub fn to_toml(config: &VmConfig) -> Result<String> {
+    toml::to_string_pretty(config)
+        .map_err(|e| Error::InvalidConfig(format!("Cannot write the VM configuration: {e}")))
+}
+
+/// Turns a VM name into a safe folder name: no path separators, colons or control
+/// characters, no leading dots, trimmed, at most 100 characters, never empty.
+pub fn sanitize_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '-',
+            c if c.is_control() => ' ',
+            c => c,
+        })
+        .collect();
+    let trimmed = cleaned
+        .trim()
+        .trim_start_matches('.')
+        .trim_end_matches(['.', ' '])
+        .trim();
+    let short: String = trimmed.chars().take(MAX_NAME_CHARS).collect();
+    let short = short.trim_end().to_string();
+    if short.is_empty() {
+        "Untitled".to_string()
+    } else {
+        short
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::OsKind;
+    use crate::Arch;
+
+    fn vm(name: &str) -> VmConfig {
+        VmConfig::new(name, Arch::Aarch64, OsKind::Linux)
+    }
+
+    #[test]
+    fn sanitize_examples() {
+        assert_eq!(sanitize_name("Debian 12"), "Debian 12");
+        assert_eq!(sanitize_name("a/b:c"), "a-b-c");
+        assert_eq!(sanitize_name("  ..hidden. "), "hidden");
+        assert_eq!(sanitize_name("tab\there"), "tab here");
+        assert_eq!(sanitize_name("..."), "Untitled");
+        assert_eq!(sanitize_name(""), "Untitled");
+        assert_eq!(sanitize_name(&"x".repeat(300)).len(), 100);
+        assert_eq!(sanitize_name("Ubuntu ✨"), "Ubuntu ✨");
+    }
+
+    #[test]
+    fn create_makes_layout_and_config() {
+        let tmp = tempfile::tempdir().unwrap();
+        let b = Bundle::create(tmp.path(), &vm("Debian")).unwrap();
+        assert_eq!(b.dir, tmp.path().join("Debian.matryoshka"));
+        for sub in SUBDIRS {
+            assert!(b.dir.join(sub).is_dir(), "{sub}");
+        }
+        let text = std::fs::read_to_string(b.dir.join("vm.toml")).unwrap();
+        assert!(text.contains("name = \"Debian\""), "{text}");
+        assert!(text.contains("[system]"), "{text}");
+        let back: VmConfig = toml::from_str(&text).unwrap();
+        assert_eq!(back, b.config);
+    }
+
+    #[test]
+    fn name_clash_appends_number() {
+        let tmp = tempfile::tempdir().unwrap();
+        let a = Bundle::create(tmp.path(), &vm("Win")).unwrap();
+        let b = Bundle::create(tmp.path(), &vm("Win")).unwrap();
+        let c = Bundle::create(tmp.path(), &vm("Win")).unwrap();
+        assert_eq!(a.config.name, "Win");
+        assert_eq!(b.config.name, "Win 2");
+        assert_eq!(c.config.name, "Win 3");
+        assert_eq!(c.dir, tmp.path().join("Win 3.matryoshka"));
+    }
+
+    #[test]
+    fn unsafe_name_is_sanitised_in_folder_and_config() {
+        let tmp = tempfile::tempdir().unwrap();
+        let b = Bundle::create(tmp.path(), &vm("../evil")).unwrap();
+        assert_eq!(b.dir.parent(), Some(tmp.path()));
+        assert_eq!(b.config.name, "-evil");
+    }
+}

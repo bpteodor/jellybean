@@ -17,6 +17,8 @@ thiserror = "2"
 sysinfo = "0.40"
 directories = "6"
 tempfile = "3"
+toml = "1"
+trash = "5"
 insta = { version = "1", features = ["json"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 # specta v2 is pre-release: pin exact versions (see tauri-specta docs).
