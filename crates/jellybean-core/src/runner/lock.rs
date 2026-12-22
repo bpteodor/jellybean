@@ -16,20 +16,27 @@ pub fn live_qemu_pid(bundle_dir: &Path) -> Option<u32> {
 
 /// True when `pid` is a running process whose name or command line names QEMU.
 pub fn is_qemu(pid: u32) -> bool {
-    let Ok(mut sys) = System::new() else {
-        return false;
-    };
+    with_qemu(pid, |_| ()).is_some()
+}
+
+/// Sends SIGKILL to `pid` if it is a running QEMU (never to a process that merely
+/// reused the pid). Returns true when the signal was sent.
+pub fn kill_qemu(pid: u32) -> bool {
+    with_qemu(pid, |p| p.kill()).unwrap_or(false)
+}
+
+/// Runs `f` on process `pid` if it is alive and is QEMU.
+fn with_qemu<T>(pid: u32, f: impl FnOnce(&sysinfo::Process) -> T) -> Option<T> {
+    let mut sys = System::new().ok()?;
     let pid = Pid::from_u32(pid);
     sys.refresh_processes_specifics(
         ProcessesToUpdate::Some(&[pid]),
         true,
         ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always),
     );
-    let Some(p) = sys.process(pid) else {
-        return false;
-    };
+    let p = sys.process(pid)?;
     let names_qemu = |s: &std::ffi::OsStr| s.to_string_lossy().contains("qemu-system");
-    names_qemu(p.name()) || p.cmd().iter().take(2).any(|a| names_qemu(a))
+    (names_qemu(p.name()) || p.cmd().iter().take(2).any(|a| names_qemu(a))).then(|| f(p))
 }
 
 /// Refuses when a live QEMU owns the bundle; otherwise deletes a stale pid file and

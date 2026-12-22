@@ -3,11 +3,38 @@
 use jellybean_core::host::HostInfo;
 use jellybean_core::library::Bundle;
 use jellybean_core::qemu::{pick_accel, AccelChoice};
-use jellybean_core::runner::lock;
+use jellybean_core::runner::{lock, LaunchSpec};
 use jellybean_core::{Error, Result};
+use tauri::State;
 use uuid::Uuid;
 
 use crate::state::AppState;
+
+/// Starts the VM's QEMU. It is Starting until QMP answers; later states arrive as events.
+#[tauri::command]
+pub async fn start_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
+    start(&state, id).await
+}
+
+/// Force-stops the VM: QMP `quit`, then SIGKILL after 5 s.
+#[tauri::command]
+pub async fn kill_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
+    state.supervisor.kill(id).await
+}
+
+async fn start(state: &AppState, id: Uuid) -> Result<()> {
+    let bundle = state.run(move |lib| lib.find(id)).await?;
+    let host = detect_host().await?;
+    let spec = LaunchSpec::from_host(&host, bundle.config.arch)?;
+    state.supervisor.start(&bundle, &spec)?;
+    Ok(())
+}
+
+async fn detect_host() -> Result<HostInfo> {
+    tauri::async_runtime::spawn_blocking(crate::commands::detect_host)
+        .await
+        .map_err(|e| Error::Qemu(format!("host detection failed: {e}")))
+}
 
 /// Re-attaches every VM whose QEMU outlived an earlier session of the app (its
 /// `run/qemu.pid` names a live QEMU). They show as Running or Paused once QMP answers.
@@ -32,9 +59,7 @@ pub async fn adopt_orphans(state: &AppState) -> Result<Vec<Uuid>> {
         return Ok(Vec::new());
     }
     // Probing QEMU is slow, so only done when there is something to adopt.
-    let host = tauri::async_runtime::spawn_blocking(crate::commands::detect_host)
-        .await
-        .map_err(|e| Error::Qemu(format!("host detection failed: {e}")))?;
+    let host = detect_host().await?;
     Ok(orphans
         .iter()
         .filter(|b| state.supervisor.adopt(b, accel_guess(&host, b)))
@@ -58,6 +83,17 @@ fn accel_guess(host: &HostInfo, bundle: &Bundle) -> Option<AccelChoice> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unknown_vms_are_not_found() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state = AppState::with_root(tmp.path());
+        let id = Uuid::new_v4();
+        let r = tauri::async_runtime::block_on(start(&state, id));
+        assert!(matches!(r, Err(Error::NotFound(_))), "{r:?}");
+        let r = tauri::async_runtime::block_on(state.supervisor.kill(id));
+        assert!(matches!(r, Err(Error::NotFound(_))), "{r:?}");
+    }
 
     #[test]
     fn nothing_to_adopt_in_an_empty_library() {

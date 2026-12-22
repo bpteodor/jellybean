@@ -28,6 +28,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::import_disk,
             vms::vm_drives,
             vms::show_vm_in_finder,
+            runner::start_vm,
+            runner::kill_vm,
         ])
         .events(collect_events![vms::OpProgress])
         .typ::<jellybean_core::error::ErrorPayload>()

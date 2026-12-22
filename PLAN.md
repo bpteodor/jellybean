@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.2.5 |
+| Last completed subtask | M2.4.1 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -287,7 +287,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   Unit tests against a mock socket; integration test with real `qemu-system-aarch64 -machine none` (skipped without QEMU).
 
 ### M2.4 Lifecycle commands
-- [ ] **M2.4.1** Start / force stop
+- [x] **M2.4.1** Start / force stop
   Commands `start_vm`, `kill_vm` (QMP `quit`, then SIGKILL after 5 s).
 - [ ] **M2.4.2** Graceful shutdown
   `shutdown_vm`: `system_powerdown`, wait up to 60 s (configurable), then offer force stop.
@@ -775,3 +775,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.3.4 · typed helpers query_status → Status { running, status }, stop, cont, system_powerdown, system_reset, quit (a close before the reply counts as success)
 2026-12-22 · M2.3.5 · QMP tests: mock-socket unit tests (handshake, retry, long paths, ids, errors, events, disconnect, helpers) + integration test with real qemu-system-aarch64 -machine none (skipped without QEMU)
 2026-12-22 · M2.2.5 · orphan recovery: Supervisor::adopt re-attaches a live QEMU from its pid file via QMP (state from query-status + STOP/RESUME/SHUTDOWN events, closed connection = exit); app holds a Supervisor and adopts on start; real-QEMU test of start/pause/resume and adoption
+2026-12-22 · M2.4.1 · commands start_vm (finds bundle, detects host, Supervisor::start) and kill_vm (Supervisor::kill: QMP quit, SIGKILL after 5 s only if the pid is still QEMU; exit counts as Stopped); tests with fake and real QEMU

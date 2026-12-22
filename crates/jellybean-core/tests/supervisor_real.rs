@@ -68,8 +68,9 @@ async fn start_pause_resume_adopt_quit() {
     wait_for(&sup, id, VmState::Running).await;
     // Starting it again is refused by the pid-file lock.
     assert!(Supervisor::new().start(&bundle, &spec).is_err());
-    qmp.quit().await.unwrap();
-    wait_for(&sup, id, VmState::Stopped).await;
+    // Force stop: QMP quit is enough, no SIGKILL needed.
+    sup.kill(id).await.unwrap();
+    assert_eq!(sup.state(id), VmState::Stopped);
 
     // Left running by an earlier session of the app: QEMU runs, nobody holds its QMP
     // socket (QEMU serves one client at a time). A new supervisor adopts it.

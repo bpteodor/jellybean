@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use jellybean_qmp::{Qmp, CONNECT_TIMEOUT};
 use serde::Serialize;
@@ -68,6 +68,12 @@ pub struct VmStateEvent {
     /// How the VM runs (absent while it is stopped and never ran in this session).
     pub accel: Option<AccelChoice>,
 }
+
+/// How long a force stop waits for QMP `quit` before sending SIGKILL.
+pub const KILL_GRACE: Duration = Duration::from_secs(5);
+
+/// How long to wait for the process to go after SIGKILL.
+const KILL_WAIT: Duration = Duration::from_secs(2);
 
 /// How many log lines a crash report shows.
 pub const CRASH_LOG_LINES: usize = 30;
@@ -287,7 +293,7 @@ impl Supervisor {
             for _ in 0..50 {
                 match self.pid(id) {
                     Some(pid) if lock::is_qemu(pid) => {
-                        tokio::time::sleep(std::time::Duration::from_millis(100)).await
+                        tokio::time::sleep(Duration::from_millis(100)).await
                     }
                     _ => break,
                 }
@@ -359,6 +365,67 @@ impl Supervisor {
             }
         };
         self.ended(id, run, next);
+    }
+
+    /// Force-stops the VM: QMP `quit`, then SIGKILL when QEMU is still there after
+    /// [`KILL_GRACE`]. The exit counts as Stopped, not Crashed.
+    pub async fn kill(&self, id: Uuid) -> Result<()> {
+        self.kill_with_grace(id, KILL_GRACE).await
+    }
+
+    async fn kill_with_grace(&self, id: Uuid, grace: Duration) -> Result<()> {
+        let (run, qmp) = {
+            let mut vms = self.lock();
+            let entry = vms
+                .get_mut(&id)
+                .filter(|e| e.state.is_active())
+                .ok_or_else(|| Error::NotFound("This VM is not running.".into()))?;
+            entry.stop_requested = true;
+            if entry.state.transition(VmState::Stopping).is_ok() {
+                let _ = self.events.send(entry.event(id));
+            }
+            (entry.run, entry.qmp.clone())
+        };
+        if let Some(qmp) = qmp {
+            let _ = tokio::time::timeout(grace, qmp.quit()).await;
+        }
+        if self.ended_within(id, run, grace).await {
+            return Ok(());
+        }
+        if let Some(pid) = self.pid(id) {
+            lock::kill_qemu(pid);
+        }
+        if self.ended_within(id, run, KILL_WAIT).await {
+            return Ok(());
+        }
+        // Not our child and no QMP to notice the exit: check the process ourselves.
+        match self.pid(id) {
+            Some(pid) if lock::is_qemu(pid) => Err(Error::Qemu(format!(
+                "QEMU (process {pid}) did not stop, even when killed."
+            ))),
+            _ => {
+                self.ended(id, run, VmState::Stopped);
+                Ok(())
+            }
+        }
+    }
+
+    /// Waits up to `limit` for run `run` of the VM to end.
+    async fn ended_within(&self, id: Uuid, run: u64, limit: Duration) -> bool {
+        let deadline = tokio::time::Instant::now() + limit;
+        loop {
+            let over = self
+                .lock()
+                .get(&id)
+                .is_none_or(|e| e.run != run || !e.state.is_active());
+            if over {
+                return true;
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return false;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     }
 
     /// Records a state reported by QEMU (QMP) or the app. Illegal moves are refused.
@@ -600,6 +667,42 @@ pub(crate) mod tests {
         sup.mark_stop_requested(id);
         nix_kill(sup.pid(id).unwrap());
         assert_eq!(ended(&sup, id).await, VmState::Stopped);
+    }
+
+    #[tokio::test]
+    async fn kill_sends_sigkill_when_there_is_no_qmp() {
+        let tmp = tempfile::tempdir().unwrap();
+        // Its command line names QEMU, so the kill guard accepts it. No QMP socket.
+        let bin = fake_exe(
+            tmp.path(),
+            "qemu-system-x86_64",
+            "trap '' TERM; while :; do sleep 0.05; done",
+        );
+        let b = bundle(tmp.path());
+        let sup = Supervisor::new();
+        let id = b.config.id;
+        let mut rx = sup.subscribe();
+        sup.start(&b, &spec(bin)).unwrap();
+        let pid = sup.pid(id).unwrap();
+        sup.set_state(id, VmState::Running).unwrap();
+        sup.kill_with_grace(id, Duration::from_millis(200))
+            .await
+            .unwrap();
+        assert_eq!(sup.state(id), VmState::Stopped);
+        assert!(!lock::is_qemu(pid));
+        assert_eq!(rx.recv().await.unwrap().state, VmState::Starting);
+        assert_eq!(rx.recv().await.unwrap().state, VmState::Running);
+        assert_eq!(rx.recv().await.unwrap().state, VmState::Stopping);
+        assert_eq!(rx.recv().await.unwrap().state, VmState::Stopped);
+    }
+
+    #[tokio::test]
+    async fn kill_of_a_stopped_vm_is_not_found() {
+        let sup = Supervisor::new();
+        assert!(matches!(
+            sup.kill(Uuid::new_v4()).await,
+            Err(Error::NotFound(_))
+        ));
     }
 
     fn nix_kill(pid: u32) {
