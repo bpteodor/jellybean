@@ -1,4 +1,4 @@
-//! Matryoshka Tauri application: window setup and IPC commands.
+//! Jellybean Tauri application: window setup and IPC commands.
 
 pub mod commands;
 pub mod state;
@@ -28,7 +28,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::show_vm_in_finder,
         ])
         .events(collect_events![vms::OpProgress])
-        .typ::<matryoshka_core::error::ErrorPayload>()
+        .typ::<jellybean_core::error::ErrorPayload>()
 }
 
 /// Header written at the top of the generated bindings file.
@@ -59,7 +59,7 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running Matryoshka");
+        .expect("error while running Jellybean");
 }
 
 #[cfg(test)]
@@ -68,7 +68,7 @@ mod tests {
     use std::path::Path;
 
     /// Fails when `ui/src/bindings.ts` is out of date with the Rust commands.
-    /// Regenerate with `UPDATE_BINDINGS=1 cargo test -p matryoshka bindings`.
+    /// Regenerate with `UPDATE_BINDINGS=1 cargo test -p jellybean bindings`.
     #[test]
     fn bindings_are_up_to_date() {
         let committed = Path::new(env!("CARGO_MANIFEST_DIR")).join(BINDINGS_PATH);
@@ -77,14 +77,14 @@ mod tests {
             return;
         }
         let tmp =
-            std::env::temp_dir().join(format!("matryoshka-bindings-{}.ts", std::process::id()));
+            std::env::temp_dir().join(format!("jellybean-bindings-{}.ts", std::process::id()));
         specta_builder().export(typescript(), &tmp).unwrap();
         let fresh = std::fs::read_to_string(&tmp).unwrap();
         let _ = std::fs::remove_file(&tmp);
         let current = std::fs::read_to_string(&committed).unwrap_or_default();
         assert!(
             fresh == current,
-            "ui/src/bindings.ts is stale: run `UPDATE_BINDINGS=1 cargo test -p matryoshka bindings`"
+            "ui/src/bindings.ts is stale: run `UPDATE_BINDINGS=1 cargo test -p jellybean bindings`"
         );
     }
 }

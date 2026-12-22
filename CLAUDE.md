@@ -1,6 +1,6 @@
-# Matryoshka — agent instructions
+# Jellybean — agent instructions
 
-Matryoshka is a desktop VM manager on top of QEMU (x86_64 + AArch64 guests), built with Tauri 2
+Jellybean is a desktop VM manager on top of QEMU (x86_64 + AArch64 guests), built with Tauri 2
 (Rust) and **Vue 3 using the Options API** + TypeScript. The full plan, technical decisions and
 progress are in `PLAN.md`; user-facing docs are in `README.md`.
 
@@ -71,6 +71,6 @@ If the review file got user comments, handle those first as extra subtasks (`M<n
   under it (`NOTE: …`) and raise it at the milestone review; splitting into smaller
   subtasks with the same intent is fine.
 - Don't create a top-level `config/` directory; `target/` is build output only.
-- Never commit downloaded ISOs, disk images or secrets. Test images live in `~/.cache/matryoshka-test/`.
+- Never commit downloaded ISOs, disk images or secrets. Test images live in `~/.cache/jellybean-test/`.
 - QEMU is invoked with argument vectors, never via a shell string.
 - Original design and artwork only: inspired by UTM, but no copied assets, icons or names.

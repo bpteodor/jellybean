@@ -1,4 +1,4 @@
-# Matryoshka
+# Jellybean
 
 A desktop virtual machine manager for macOS, built on top of [QEMU](https://www.qemu.org/).
 Run **ARM (AArch64)** and **x86_64** guests side by side: on an Apple Silicon Mac, ARM guests run at
@@ -14,7 +14,7 @@ near-native speed with Apple's Hypervisor framework, and x86 guests run under em
 1. [Requirements](#requirements)
 2. [Install](#install)
 3. [Build from source](#build-from-source)
-4. [Using Matryoshka](#using-matryoshka)
+4. [Using Jellybean](#using-jellybean)
    - [Check your host](#check-your-host)
    - [Managing VMs (preview)](#managing-vms-preview)
    - [The main window](#the-main-window)
@@ -63,7 +63,7 @@ From the repository root:
 
 ```sh
 npm install          # install UI and build-tool dependencies
-npm run tauri dev    # build and open Matryoshka in development mode
+npm run tauri dev    # build and open Jellybean in development mode
 scripts/check.sh     # run all formatters, linters and tests (Rust and UI)
 ```
 
@@ -76,21 +76,21 @@ Other useful commands:
 | `npm run typecheck` | Type-check the UI with `vue-tsc` |
 | `npm test` | UI tests (Vitest) |
 | `cargo test --workspace` | Rust tests |
-| `UPDATE_BINDINGS=1 cargo test -p matryoshka bindings` | Regenerate `ui/src/bindings.ts` after changing IPC commands or types (a debug run of the app also does this) |
+| `UPDATE_BINDINGS=1 cargo test -p jellybean bindings` | Regenerate `ui/src/bindings.ts` after changing IPC commands or types (a debug run of the app also does this) |
 
-Project layout: `crates/matryoshka-core` (VM model and host detection), `crates/matryoshka-qmp`
+Project layout: `crates/jellybean-core` (VM model and host detection), `crates/jellybean-qmp`
 (QMP client), `src-tauri` (the app and its IPC commands), `ui` (the Vue 3 front end).
 
 ---
 
-## Using Matryoshka
+## Using Jellybean
 
 ### Check your host
 
 Click **Host** in the bar at the top of the window. The page shows:
 
 - **QEMU** — the version found and where `qemu-system-aarch64`, `qemu-system-x86_64` and `qemu-img` live.
-  Matryoshka looks in your `PATH`, then `/opt/homebrew/bin`, then `/usr/local/bin`.
+  Jellybean looks in your `PATH`, then `/opt/homebrew/bin`, then `/usr/local/bin`.
 - **ARM (AArch64) guests / x86_64 guests** — the accelerators each QEMU binary offers (e.g. `hvf`, `tcg`)
   and whether that architecture runs **Native** (on the hypervisor, fast) or **Emulated** (QEMU's TCG
   emulator, slower). On an Apple Silicon Mac, ARM is Native and x86 is Emulated.
@@ -100,8 +100,8 @@ Click **Host** in the bar at the top of the window. The page shows:
 If QEMU is not installed (or is older than 8.2), the page shows the command to fix it —
 `brew install qemu` on macOS — with a **Copy** button. Run it in Terminal, then click **Refresh**.
 
-To use a QEMU from another folder, start the app with `MATRYOSHKA_QEMU_DIR` set to the folder holding
-the `qemu-system-*` binaries, e.g. `MATRYOSHKA_QEMU_DIR=/path/to/qemu/bin npm run tauri dev`
+To use a QEMU from another folder, start the app with `JELLYBEAN_QEMU_DIR` set to the folder holding
+the `qemu-system-*` binaries, e.g. `JELLYBEAN_QEMU_DIR=/path/to/qemu/bin npm run tauri dev`
 (a Preferences setting replaces this in M8).
 
 ### Managing VMs (preview)
@@ -114,7 +114,7 @@ preview page, but everything on it works on real VM bundles:
   reason. **Refresh** reads the library folder again.
 - **New VM** — enter a name, pick the architecture and the OS (Linux, Windows or Other). Cores, memory
   and disk size are filled in from a preset for that choice and can be changed. Click **Create**.
-  A disk size of `0` creates the VM without a disk. Matryoshka refuses settings the host can't
+  A disk size of `0` creates the VM without a disk. Jellybean refuses settings the host can't
   provide: more cores than your Mac has, or more than 80 % of its memory.
   Creating a VM needs `qemu-img` (part of QEMU): it makes the disk and the UEFI variables file.
 - **Edit** — change the name, cores and memory in place, then **Save** (or **Cancel**).
@@ -179,7 +179,7 @@ Starting a VM opens its console window.
 
 Select a VM and click **Settings**. Tabs: General, System, Boot, Drives, Display, Network, Sharing,
 Advanced. Hardware settings can only be changed while the VM is stopped. **Advanced** shows the exact
-QEMU command line Matryoshka will run, and lets you add extra QEMU arguments.
+QEMU command line Jellybean will run, and lets you add extra QEMU arguments.
 
 ### CDs and ISOs
 
@@ -215,7 +215,7 @@ sudo mount -t 9p -o trans=virtio,version=9p2000.L share /mnt/share
 
 A snapshot saves the full state of a VM so you can go back to it later. On the detail page, use
 **Take snapshot**, then **Restore** or **Delete** in the snapshot list. Snapshots need all disks in
-qcow2 format (the default for disks Matryoshka creates).
+qcow2 format (the default for disks Jellybean creates).
 
 ### Cloning and deleting
 
@@ -229,7 +229,7 @@ qcow2 format (the default for disks Matryoshka creates).
 
 > 🚧 Planned for M7
 
-Choose **Windows** in the wizard. Matryoshka adds a virtual TPM and Secure Boot (needs `swtpm`).
+Choose **Windows** in the wizard. Jellybean adds a virtual TPM and Secure Boot (needs `swtpm`).
 For Windows on ARM, attach the virtio-win drivers ISO when the wizard offers it.
 See [`docs/compat.md`](docs/compat.md) for tested guests.
 
@@ -244,15 +244,15 @@ them to be several times slower — fine for servers and tools, slow for desktop
 
 > 🚧 Planned for M8
 
-**File → Export** saves a stopped VM as a single `.matryoshka.tar.zst` file. **File → Import** brings it back,
-on this Mac or another one. **File → Add existing VM…** registers a `.matryoshka` folder stored anywhere.
+**File → Export** saves a stopped VM as a single `.jellybean.tar.zst` file. **File → Import** brings it back,
+on this Mac or another one. **File → Add existing VM…** registers a `.jellybean` folder stored anywhere.
 
 ### Preferences
 
 > 🚧 Planned for M8
 
 QEMU location, VM library location, default CPU and memory, theme, and what happens to running VMs
-when you quit Matryoshka.
+when you quit Jellybean.
 
 ### Keyboard shortcuts
 
@@ -269,11 +269,11 @@ when you quit Matryoshka.
 
 ## Where VMs are stored
 
-Each VM is one folder (a *bundle*) in `~/Library/Application Support/Matryoshka/VMs/`. The folder
+Each VM is one folder (a *bundle*) in `~/Library/Application Support/Jellybean/VMs/`. The folder
 is created the first time you open the Library page.
 
 ```
-My Debian.matryoshka/
+My Debian.jellybean/
 ├── vm.toml          # VM configuration (readable text)
 ├── disks/           # disk images (qcow2), e.g. disk0.qcow2
 ├── efi/vars.qcow2   # UEFI variables (boot entries) for UEFI VMs

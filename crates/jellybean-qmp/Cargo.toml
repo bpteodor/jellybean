@@ -1,0 +1,8 @@
+[package]
+name = "jellybean-qmp"
+description = "Async QMP (QEMU Machine Protocol) client for Jellybean"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

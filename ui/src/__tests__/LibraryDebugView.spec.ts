@@ -25,7 +25,7 @@ import { useOpsStore } from '../stores/ops'
 
 function vm(name: string, arch: 'aarch64' | 'x86_64', id: string) {
   return {
-    path: `/lib/${name}.matryoshka`,
+    path: `/lib/${name}.jellybean`,
     folder_name: name,
     error: null,
     config: {
@@ -80,7 +80,7 @@ describe('LibraryDebugView', () => {
     commands.listVms.mockResolvedValue([
       vm('Debian', 'aarch64', 'id-1'),
       {
-        path: '/lib/Bad.matryoshka',
+        path: '/lib/Bad.jellybean',
         folder_name: 'Bad',
         config: null,
         error: 'vm.toml is missing',

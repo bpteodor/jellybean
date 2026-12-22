@@ -17,6 +17,6 @@ describe('App', () => {
     const wrapper = mount(App, { global: { plugins: [createPinia(), router] } })
     await router.isReady()
     await flushPromises()
-    expect(wrapper.find('footer').text()).toContain('Matryoshka v1.2.3')
+    expect(wrapper.find('footer').text()).toContain('Jellybean v1.2.3')
   })
 })

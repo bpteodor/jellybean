@@ -1,4 +1,4 @@
-# Matryoshka — Work Plan & Progress Tracker
+# Jellybean — Work Plan & Progress Tracker
 
 A desktop virtual machine manager on top of QEMU, for x86_64 and AArch64 guests.
 Its design takes ideas from UTM but has a look and workflow of its own (see §Design direction).
@@ -51,12 +51,12 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | UI state | **Pinia** with options-style stores (`state` / `getters` / `actions`) | Same mental model as the Options API |
 | Options API enforcement | Components use `defineComponent({ data, computed, methods, watch, … })`; no `<script setup>` or `setup()`. ESLint rule `vue/component-api-style: ["error", ["options"]]` | Keeps the codebase consistent |
 | UI tests | Vitest + `@vue/test-utils` | Standard for Vue |
-| Rust layout | Cargo workspace: `crates/matryoshka-core` (model, arg builder, pure logic), `crates/matryoshka-qmp` (QMP client), `src-tauri` (app, commands) | Logic is testable without the GUI |
+| Rust layout | Cargo workspace: `crates/jellybean-core` (model, arg builder, pure logic), `crates/jellybean-qmp` (QMP client), `src-tauri` (app, commands) | Logic is testable without the GUI |
 | TS types | Generated from Rust with `specta`/`tauri-specta` | One source of truth for IPC types |
 | Guest display | QEMU VNC with WebSocket, rendered with **noVNC** in the webview | Works in a webview without native code |
 | QEMU source (v1) | System QEMU (Homebrew on macOS), detected at runtime; bundling decided in M9 | Fastest start |
 | Primary host | macOS on Apple Silicon (HVF for ARM guests, TCG for x86 guests) | The dev machine; Linux (KVM) and Windows (WHPX) kept possible |
-| VM storage | One bundle folder per VM: `<library>/<name>.matryoshka/` holding `vm.toml`, `disks/`, `efi/`, `logs/`, `run/` | Easy to move, back up and inspect |
+| VM storage | One bundle folder per VM: `<library>/<name>.jellybean/` holding `vm.toml`, `disks/`, `efi/`, `logs/`, `run/` | Easy to move, back up and inspect |
 
 **Off-limits paths:** do not create a top-level `config/` folder in the repo (agent tooling cannot read it). `target/` is Cargo's build output only.
 
@@ -79,18 +79,18 @@ Inspired by UTM (sidebar list + detail pane + separate console windows), with th
 ## M0 — Foundation & host detection
 
 Goal: an empty Tauri + Vue app that builds, has checks and tests running, and reports which QEMU, accelerators and firmware the host has.
-🧪 **Testable result:** `npm run tauri dev` opens Matryoshka; a "Host" page shows QEMU version, available accelerators, which guest arch is native, and found firmware — or install steps if QEMU is missing.
+🧪 **Testable result:** `npm run tauri dev` opens Jellybean; a "Host" page shows QEMU version, available accelerators, which guest arch is native, and found firmware — or install steps if QEMU is missing.
 
 ### M0.1 Repository & tooling
 - [x] **M0.1.1** Initialise git
   `git init`, `.gitignore` for Rust, Node, macOS (`target/`, `node_modules/`, `dist/`, `.DS_Store`).
   First commit holds PLAN.md, CLAUDE.md and README.md.
 - [x] **M0.1.2** Cargo workspace
-  Root `Cargo.toml` workspace with members `crates/matryoshka-core`, `crates/matryoshka-qmp`, `src-tauri`.
+  Root `Cargo.toml` workspace with members `crates/jellybean-core`, `crates/jellybean-qmp`, `src-tauri`.
   Both crates compile as empty libs with one placeholder test each.
 - [x] **M0.1.3** Tauri 2 + Vue scaffold
   Tauri 2 app in `src-tauri/`, Vue 3 + TS + Vite frontend in `ui/`; `App.vue` written with the Options API.
-  Window titled "Matryoshka" opens with `npm run tauri dev`.
+  Window titled "Jellybean" opens with `npm run tauri dev`.
 - [x] **M0.1.4** Router & Pinia
   Add vue-router (routes `/` and `/host`) and Pinia; one example options-style store `useAppStore`.
 - [x] **M0.1.5** Lint & format
@@ -104,7 +104,7 @@ Goal: an empty Tauri + Vue app that builds, has checks and tests running, and re
 - [x] **M0.2.1** specta setup
   Add `specta` + `tauri-specta`; export TS bindings to `ui/src/bindings.ts` on debug build.
 - [x] **M0.2.2** Error type
-  `matryoshka_core::Error` (thiserror) with kinds NotFound, InvalidConfig, Qemu, Io, Busy; serializes
+  `jellybean_core::Error` (thiserror) with kinds NotFound, InvalidConfig, Qemu, Io, Busy; serializes
   to `{ kind, message }`. Typed `invoke` wrapper in `ui/src/api.ts`.
 - [x] **M0.2.3** Ping command
   `app_version` command shown in the window footer — proves the binding pipeline end to end.
@@ -129,7 +129,7 @@ Goal: an empty Tauri + Vue app that builds, has checks and tests running, and re
 
 ### M0.4 Docs
 - [x] **M0.4.1** README update
-  Fill in README "Build from source" (verified commands) and "Using Matryoshka → Check your host".
+  Fill in README "Build from source" (verified commands) and "Using Jellybean → Check your host".
 
 ### M0 REVIEW (user)
 Test: `scripts/check.sh` passes; `npm run tauri dev` opens the app; the Host page shows the right QEMU
@@ -142,7 +142,7 @@ version, `hvf` available, ARM = native and x86 = emulated on your Mac. Then `bre
 ## M1 — VM model, storage & disk images
 
 Goal: VMs exist as bundles on disk and can be created, listed, edited and deleted through IPC.
-🧪 **Testable result:** a "Library" debug page lists VMs; you can create a test VM (ARM or x86, with a new disk), rename it, edit its RAM/cores in a simple form, import a disk image and delete it to the Trash — and inspect each `.matryoshka` bundle in Finder.
+🧪 **Testable result:** a "Library" debug page lists VMs; you can create a test VM (ARM or x86, with a new disk), rename it, edit its RAM/cores in a simple form, import a disk image and delete it to the Trash — and inspect each `.jellybean` bundle in Finder.
 
 ### M1.1 Configuration model
 - [x] **M1.1.1** Core types
@@ -165,13 +165,13 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
 
 ### M1.2 Library & bundle storage
 - [x] **M1.2.1** Library root
-  Default `~/Library/Application Support/Matryoshka/VMs` (via `directories`); created if missing.
+  Default `~/Library/Application Support/Jellybean/VMs` (via `directories`); created if missing.
   Path is a parameter everywhere so tests use a temp dir.
 - [x] **M1.2.2** Bundle layout
-  `Bundle::create(root, &VmConfig)` makes `<name>.matryoshka/{vm.toml,disks/,efi/,logs/,run/}`.
+  `Bundle::create(root, &VmConfig)` makes `<name>.jellybean/{vm.toml,disks/,efi/,logs/,run/}`.
   Names are sanitised; a clash appends " 2", " 3", …
 - [x] **M1.2.3** Load & list
-  `Library::list()` scans for `*.matryoshka`, parses `vm.toml`; a broken bundle becomes an entry with an error.
+  `Library::list()` scans for `*.jellybean`, parses `vm.toml`; a broken bundle becomes an entry with an error.
 - [x] **M1.2.4** Atomic save
   Write to `vm.toml.tmp` then rename. Refuse to save if `schema_version` is newer than the app knows.
 - [x] **M1.2.5** Rename & delete
@@ -209,7 +209,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
 - [x] **M1.5.3** Import disk
   "Import disk…" button with file dialog and a progress bar from the `ops` store.
 - [x] **M1.5.4** README update
-  README "Using Matryoshka → Managing VMs (preview)" and "Where VMs are stored".
+  README "Using Jellybean → Managing VMs (preview)" and "Where VMs are stored".
 
 ### M1 review fixes
 - [x] **M1.fix.1** Create form rejects valid memory
@@ -228,7 +228,7 @@ delete one (it goes to the Trash); open a bundle in Finder and read `vm.toml`.
 Goal: start, monitor and stop real QEMU processes for both architectures, without a graphical display yet.
 🧪 **Testable result:** on the Library page, attach an ISO to a VM, press Start and watch the guest boot in a live serial-output panel; pause, resume, shut down, force stop; kill QEMU and see the crash report.
 
-### M2.1 Command-line builder (pure, in `matryoshka-core`)
+### M2.1 Command-line builder (pure, in `jellybean-core`)
 - [ ] **M2.1.1** Common args
   `-name`, `-uuid`, `-smp`, `-m`, `-nodefaults`, `-no-user-config`, QMP unix socket in `run/qmp.sock`,
   `-pidfile run/qemu.pid`, `-display none` for now. Returns `Vec<String>`, never a shell string.
@@ -267,7 +267,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
 - [ ] **M2.2.6** App quit behaviour
   On quit: if VMs run, ask "Shut down / Keep running / Cancel" (default: shut down gracefully).
 
-### M2.3 QMP client (`matryoshka-qmp`)
+### M2.3 QMP client (`jellybean-qmp`)
 - [ ] **M2.3.1** Connect & handshake
   Async unix-socket client: read greeting, send `qmp_capabilities`; retry connect for 5 s while QEMU starts.
 - [ ] **M2.3.2** Request/response
@@ -295,7 +295,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
 
 ### M2.5 Headless tests & debug controls
 - [ ] **M2.5.1** Test image fetcher
-  `scripts/fetch-test-images.sh` downloads Alpine "virt" ISOs (x86_64, aarch64) into `~/.cache/matryoshka-test/`,
+  `scripts/fetch-test-images.sh` downloads Alpine "virt" ISOs (x86_64, aarch64) into `~/.cache/jellybean-test/`,
   checksum-verified. Never committed.
 - [ ] **M2.5.2** Serial boot test (ARM)
   Ignored-by-default test: boot Alpine aarch64 ISO, assert "login:" in `serial.log` within 120 s, then quit.
@@ -465,7 +465,7 @@ Goal: see and use the guest screen in an app window.
 
 ### M5.2 Console window
 - [ ] **M5.2.1** Window
-  Tauri window per running VM, title "<name> — Matryoshka", title bar tinted with the arch accent.
+  Tauri window per running VM, title "<name> — Jellybean", title bar tinted with the arch accent.
 - [ ] **M5.2.2** noVNC view
   `VncConsole.vue` (Options API) wraps noVNC `RFB`: connect in `mounted`, disconnect in `beforeUnmount`,
   reconnect on drop, "Connecting…" overlay.
@@ -626,11 +626,11 @@ Goal: a comfortable everyday app.
 
 ### M8.2 Import / export
 - [ ] **M8.2.1** Export
-  Export a stopped VM as one `.matryoshka.tar.zst` archive with progress.
+  Export a stopped VM as one `.jellybean.tar.zst` archive with progress.
 - [ ] **M8.2.2** Import archive
   Import that archive; new UUID if the id already exists.
 - [ ] **M8.2.3** Open existing bundle
-  "Add existing VM…" registers a `.matryoshka` folder outside the library (stored as a reference).
+  "Add existing VM…" registers a `.jellybean` folder outside the library (stored as a reference).
 
 ### M8.3 Productivity
 - [ ] **M8.3.1** Command palette
@@ -706,13 +706,13 @@ Agents append one line per completed subtask: `YYYY-MM-DD · <ID> · <one-line s
 Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting review — see docs/reviews/M<n>.md`.
 
 2026-12-22 · M0.1.1 · add .gitignore (repo and first commit already existed)
-2026-12-22 · M0.1.2 · Cargo workspace with matryoshka-core, matryoshka-qmp and src-tauri stub
+2026-12-22 · M0.1.2 · Cargo workspace with jellybean-core, jellybean-qmp and src-tauri stub
 2026-12-22 · M0.1.3 · Tauri 2 app in src-tauri and Vue 3 + TS + Vite frontend in ui/ (Options API App.vue)
 2026-12-22 · M0.1.4 · vue-router (/ and /host) and Pinia with options-style useAppStore
 2026-12-22 · M0.1.5 · rustfmt, clippy -D warnings, ESLint with vue/component-api-style options, Prettier, vue-tsc; npm lint/format/typecheck scripts
 2026-12-22 · M0.1.6 · scripts/check.sh runs fmt, clippy, cargo test, eslint+prettier, vue-tsc, vitest; first store test
 2026-12-22 · M0.2.1 · specta + tauri-specta (pinned rc); bindings exported to ui/src/bindings.ts on debug run; staleness test
-2026-12-22 · M0.2.2 · matryoshka_core::Error (NotFound/InvalidConfig/Qemu/Io/Busy) serialized as {kind,message}; typed call() wrapper in ui/src/api.ts
+2026-12-22 · M0.2.2 · jellybean_core::Error (NotFound/InvalidConfig/Qemu/Io/Busy) serialized as {kind,message}; typed call() wrapper in ui/src/api.ts
 2026-12-22 · M0.2.3 · app_version command shown in the window footer via typed bindings + app store
 2026-12-22 · M0.3.1 · find qemu-system-x86_64/aarch64 and qemu-img: override → bundled → PATH → Homebrew dirs; tests with fake dirs
 2026-12-22 · M0.3.2 · parse qemu --version output to QemuVersion, minimum 8.2; sample-based parser tests
@@ -729,9 +729,9 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.1.4 · DisplayConfig, NetworkConfig (user NAT, stable 52:54:00 MAC, port forwards) and SharedDir with defaults
 2026-12-22 · M1.1.5 · VmConfig::validate(&HostInfo) -> Vec<Issue>: cores, 80 % memory, BIOS only on x86, unique drive ids, boot device; tests per rule
 2026-12-22 · M1.1.6 · preset(arch, os) for Linux/Windows/Other on both arches; insta JSON snapshots; presets validate
-2026-12-22 · M1.2.1 · Library::open(root) creates the library folder; open_default uses ~/Library/Application Support/Matryoshka/VMs
-2026-12-22 · M1.2.2 · Bundle::create makes <name>.matryoshka/{vm.toml,disks,efi,logs,run}; sanitised names; clash appends " 2", " 3"
-2026-12-22 · M1.2.3 · Library::list scans *.matryoshka and parses vm.toml; unreadable bundles become entries with an error
+2026-12-22 · M1.2.1 · Library::open(root) creates the library folder; open_default uses ~/Library/Application Support/Jellybean/VMs
+2026-12-22 · M1.2.2 · Bundle::create makes <name>.jellybean/{vm.toml,disks,efi,logs,run}; sanitised names; clash appends " 2", " 3"
+2026-12-22 · M1.2.3 · Library::list scans *.jellybean and parses vm.toml; unreadable bundles become entries with an error
 2026-12-22 · M1.2.4 · Bundle::save writes vm.toml.tmp, fsyncs and renames; refuses a newer schema_version
 2026-12-22 · M1.2.5 · Bundle::rename moves the folder and saves the new name (case-only renames OK); delete_to_trash via trash crate (NSFileManager on macOS)
 2026-12-22 · M1.2.6 · migrate(toml::Value) -> VmConfig: step chain keyed on schema_version (v1 identity); rejects newer schemas; v1 fixture test
@@ -749,3 +749,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.5.4 · README: Managing VMs (preview) on the Library page and Where VMs are stored (bundle layout, naming, atomic vm.toml)
 2026-12-22 · M1 COMPLETE · awaiting review — see docs/reviews/M1.md
 2026-12-22 · M1.fix.1 · create form: novalidate so the browser step check no longer rejects valid memory sizes (e.g. 2048 MB); regression test via requestSubmit
+2026-12-22 · rename · project renamed Matryoshka → Jellybean (crates, app id, env var, bundle extension, docs)

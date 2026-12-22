@@ -2,12 +2,12 @@
 
 use std::path::PathBuf;
 
-use matryoshka_core::config::{default_disk_gib, preset, DriveInterface, OsKind, VmConfig};
-use matryoshka_core::host::firmware::{locate_firmware, share_dirs_for};
-use matryoshka_core::host::resources::host_resources;
-use matryoshka_core::host::QemuBinaries;
-use matryoshka_core::library::{DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry};
-use matryoshka_core::{Arch, Error, Library, QemuImg, Result};
+use jellybean_core::config::{default_disk_gib, preset, DriveInterface, OsKind, VmConfig};
+use jellybean_core::host::firmware::{locate_firmware, share_dirs_for};
+use jellybean_core::host::resources::host_resources;
+use jellybean_core::host::QemuBinaries;
+use jellybean_core::library::{DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry};
+use jellybean_core::{Arch, Error, Library, QemuImg, Result};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;

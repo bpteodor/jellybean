@@ -2,12 +2,12 @@
 
 use std::path::PathBuf;
 
-use matryoshka_core::host::{HostInfo, SearchPaths};
-use matryoshka_core::{paths, Error, Result};
+use jellybean_core::host::{HostInfo, SearchPaths};
+use jellybean_core::{paths, Error, Result};
 
 /// Environment variable naming a directory with QEMU binaries to use first
 /// (stand-in for the Preferences setting planned in M8).
-pub const QEMU_DIR_ENV: &str = "MATRYOSHKA_QEMU_DIR";
+pub const QEMU_DIR_ENV: &str = "JELLYBEAN_QEMU_DIR";
 
 /// The app's version, from Cargo.
 #[tauri::command]
@@ -28,7 +28,7 @@ fn detect_host() -> HostInfo {
     HostInfo::detect(&search_paths(), &library)
 }
 
-/// Where to look for QEMU: `$MATRYOSHKA_QEMU_DIR`, then `PATH` and Homebrew.
+/// Where to look for QEMU: `$JELLYBEAN_QEMU_DIR`, then `PATH` and Homebrew.
 pub(crate) fn search_paths() -> SearchPaths {
     let user_override = std::env::var_os(QEMU_DIR_ENV).map(PathBuf::from);
     // Bundled QEMU is decided in M9; until then there is none.

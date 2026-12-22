@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Matryoshka app mark: three nested rounded doll outlines (original artwork) -->
+  <!-- Jellybean app mark: three nested rounded doll outlines (original artwork) -->
   <rect x="64" y="64" width="896" height="896" rx="200" fill="#1f2430"/>
   <g fill="none" stroke-linecap="round">
     <path d="M512 150c-95 0-160 70-160 160 0 40 12 72 30 98-70 48-118 130-118 230 0 150 110 236 248 236s248-86 248-236c0-100-48-182-118-230 18-26 30-58 30-98 0-90-65-160-160-160z" stroke="#fb923c" stroke-width="40"/>

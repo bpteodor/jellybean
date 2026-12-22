@@ -1,7 +1,7 @@
 <template>
   <div class="app">
     <nav class="nav">
-      <span class="brand">Matryoshka</span>
+      <span class="brand">Jellybean</span>
       <router-link to="/">VMs</router-link>
       <router-link to="/library">Library</router-link>
       <router-link to="/host">Host</router-link>
@@ -10,7 +10,7 @@
       <router-view />
     </main>
     <footer class="footer">
-      <span>Matryoshka {{ versionLabel }}</span>
+      <span>Jellybean {{ versionLabel }}</span>
     </footer>
   </div>
 </template>

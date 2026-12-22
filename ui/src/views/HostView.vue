@@ -3,7 +3,7 @@
     <header class="head">
       <div>
         <h1>Host</h1>
-        <p class="muted">What Matryoshka found on this computer.</p>
+        <p class="muted">What Jellybean found on this computer.</p>
       </div>
       <button class="btn" :disabled="loading" @click="refresh">
         {{ loading ? 'Checking…' : 'Refresh' }}
@@ -20,7 +20,7 @@
         <h2 v-if="!info.qemu_found">QEMU is not installed</h2>
         <h2 v-else>QEMU {{ versionLabel }} is too old</h2>
         <p>
-          Matryoshka runs virtual machines with QEMU {{ minVersion }} or later.
+          Jellybean runs virtual machines with QEMU {{ minVersion }} or later.
           {{ info.qemu_found ? 'Upgrade it' : 'Install it' }} from a terminal, then press
           <strong>Refresh</strong>.
         </p>

@@ -82,7 +82,7 @@ export const tauriEvents = {
 };
 
 /* Types */
-/**  A QEMU accelerator Matryoshka knows about. */
+/**  A QEMU accelerator Jellybean knows about. */
 export type Accel = 
 /**  Apple Hypervisor.framework (macOS). */
 "hvf" | 
@@ -246,10 +246,10 @@ export type Firmware =
 /**  SeaBIOS (x86 only). */
 "bios";
 
-/**  One firmware file Matryoshka looks for. */
+/**  One firmware file Jellybean looks for. */
 export type FirmwareFile = FirmwareFile_Serialize | FirmwareFile_Deserialize;
 
-/**  One firmware file Matryoshka looks for. */
+/**  One firmware file Jellybean looks for. */
 export type FirmwareFile_Deserialize = {
 	arch: Arch,
 	role: FirmwareRole,
@@ -258,7 +258,7 @@ export type FirmwareFile_Deserialize = {
 	path?: string | null,
 };
 
-/**  One firmware file Matryoshka looks for. */
+/**  One firmware file Jellybean looks for. */
 export type FirmwareFile_Serialize = {
 	arch: Arch,
 	role: FirmwareRole,
@@ -318,10 +318,10 @@ export type GuestSupport_Serialize = {
 	error: string | null,
 };
 
-/**  The host as Matryoshka sees it. */
+/**  The host as Jellybean sees it. */
 export type HostInfo = HostInfo_Serialize | HostInfo_Deserialize;
 
-/**  The host as Matryoshka sees it. */
+/**  The host as Jellybean sees it. */
 export type HostInfo_Deserialize = {
 	/**  `None` when the host CPU is neither x86_64 nor AArch64. */
 	host_arch?: Arch | null,
@@ -345,7 +345,7 @@ export type HostInfo_Deserialize = {
 	install_hint?: string | null,
 };
 
-/**  The host as Matryoshka sees it. */
+/**  The host as Jellybean sees it. */
 export type HostInfo_Serialize = {
 	/**  `None` when the host CPU is neither x86_64 nor AArch64. */
 	host_arch: Arch | null,
@@ -584,7 +584,7 @@ export type VmEntry = VmEntry_Serialize | VmEntry_Deserialize;
 export type VmEntry_Deserialize = {
 	/**  The bundle folder. */
 	path: string,
-	/**  Folder name without `.matryoshka`; shown when `config` is missing. */
+	/**  Folder name without `.jellybean`; shown when `config` is missing. */
 	folder_name: string,
 	config?: VmConfig_Deserialize | null,
 	error?: string | null,
@@ -597,7 +597,7 @@ export type VmEntry_Deserialize = {
 export type VmEntry_Serialize = {
 	/**  The bundle folder. */
 	path: string,
-	/**  Folder name without `.matryoshka`; shown when `config` is missing. */
+	/**  Folder name without `.jellybean`; shown when `config` is missing. */
 	folder_name: string,
 	config: VmConfig_Serialize | null,
 	error: string | null,

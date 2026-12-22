@@ -1,19 +1,19 @@
 [package]
-name = "matryoshka"
-description = "Matryoshka desktop app (Tauri)"
+name = "jellybean"
+description = "Jellybean desktop app (Tauri)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "matryoshka_app"
+name = "jellybean_app"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-matryoshka-core.workspace = true
+jellybean-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.13", features = [] }

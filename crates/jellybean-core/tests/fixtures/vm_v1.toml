@@ -1,0 +1,42 @@
+# A schema-1 vm.toml as written by Jellybean 0.1. Keep unchanged: it guards migrations.
+schema_version = 1
+id = "0b5e2a8c-31d4-4f6e-9c7a-2f1e8d3b4a59"
+name = "Fixture Linux"
+arch = "aarch64"
+os = "linux"
+notes = "Created for the migration test."
+
+[system]
+machine = "virt"
+cpu_model = "max"
+cores = 2
+memory_mib = 2048
+firmware = "uefi"
+accel_pref = "auto"
+
+[[drives]]
+id = "disk0"
+kind = "disk"
+interface = "virtio"
+path = "disks/disk0.qcow2"
+
+[[drives]]
+id = "cd0"
+kind = "cdrom"
+interface = "usb"
+read_only = true
+removable = true
+
+[display]
+device = "virtio-gpu-pci"
+vnc = true
+
+[network]
+mode = "user"
+nic_model = "virtio-net-pci"
+mac = "52:54:00:12:34:56"
+
+[[network.port_forwards]]
+protocol = "tcp"
+host_port = 2222
+guest_port = 22

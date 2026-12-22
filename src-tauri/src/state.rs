@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use matryoshka_core::{paths, Error, Library, Result};
+use jellybean_core::{paths, Error, Library, Result};
 
 /// State shared by all commands. Cheap to clone (it is an `Arc`).
 #[derive(Clone, Default)]

@@ -12,7 +12,7 @@ const resources = {
   cpu_count: 10,
   physical_cores: 10,
   memory_mib: 32768,
-  library_dir: '/Users/me/Library/Application Support/Matryoshka/VMs',
+  library_dir: '/Users/me/Library/Application Support/Jellybean/VMs',
   disk_free_mib: 204800,
 }
 

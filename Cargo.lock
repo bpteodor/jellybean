@@ -1477,6 +1477,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "jellybean"
+version = "0.1.0"
+dependencies = [
+ "jellybean-core",
+ "serde",
+ "serde_json",
+ "specta",
+ "specta-typescript",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-specta",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
+name = "jellybean-core"
+version = "0.1.0"
+dependencies = [
+ "directories",
+ "insta",
+ "serde",
+ "serde_json",
+ "specta",
+ "sysinfo",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+ "trash",
+ "uuid",
+]
+
+[[package]]
+name = "jellybean-qmp"
+version = "0.1.0"
+
+[[package]]
 name = "jiff"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1696,44 +1734,6 @@ dependencies = [
  "tendril",
  "web_atoms",
 ]
-
-[[package]]
-name = "matryoshka"
-version = "0.1.0"
-dependencies = [
- "matryoshka-core",
- "serde",
- "serde_json",
- "specta",
- "specta-typescript",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-specta",
- "tempfile",
- "uuid",
-]
-
-[[package]]
-name = "matryoshka-core"
-version = "0.1.0"
-dependencies = [
- "directories",
- "insta",
- "serde",
- "serde_json",
- "specta",
- "sysinfo",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
- "trash",
- "uuid",
-]
-
-[[package]]
-name = "matryoshka-qmp"
-version = "0.1.0"
 
 [[package]]
 name = "memchr"

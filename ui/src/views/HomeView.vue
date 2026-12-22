@@ -1,6 +1,6 @@
 <template>
   <section>
-    <h1>Matryoshka</h1>
+    <h1>Jellybean</h1>
     <p class="muted">A virtual machine manager for QEMU. Your VMs will be listed here.</p>
     <p><router-link to="/library">Manage VMs (preview) →</router-link></p>
     <p><router-link to="/host">Check your host →</router-link></p>
