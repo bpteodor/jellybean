@@ -11,6 +11,6 @@ pub mod paths;
 
 pub use arch::Arch;
 pub use config::{OsKind, VmConfig, SCHEMA_VERSION};
-pub use disk::QemuImg;
+pub use disk::{DiskInfo, QemuImg};
 pub use error::{Error, ErrorKind, Result};
 pub use library::Library;

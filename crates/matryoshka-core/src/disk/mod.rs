@@ -2,10 +2,39 @@
 
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
 use crate::host::run::run_capture;
 use crate::{Error, Result};
 
 const GIB: u64 = 1024 * 1024 * 1024;
+
+/// What `qemu-img info` says about an image. Sizes are in bytes.
+///
+/// Byte counts are `u64` in Rust and `number` in TypeScript: exact up to 8 PiB.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct DiskInfo {
+    /// `qcow2`, `raw`, `vmdk`, `vdi`, …
+    pub format: String,
+    /// Size the guest sees.
+    #[serde(rename = "virtual-size")]
+    #[specta(type = f64)]
+    pub virtual_size: u64,
+    /// Space used on the host (absent for some formats and file systems).
+    #[serde(rename = "actual-size", default)]
+    #[specta(type = Option<f64>)]
+    pub actual_size: Option<u64>,
+    /// The backing file as written in the image, if it has one.
+    #[serde(rename = "backing-filename", default)]
+    pub backing_file: Option<String>,
+}
+
+/// Parses `qemu-img info --output=json` output.
+pub fn parse_info(json: &str) -> Result<DiskInfo> {
+    serde_json::from_str(json)
+        .map_err(|e| Error::Qemu(format!("Unexpected qemu-img info output: {e}")))
+}
 
 /// A `qemu-img` binary.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,6 +75,21 @@ impl QemuImg {
         )?;
         Ok(())
     }
+
+    /// Reads format and sizes of an image. Uses `-U` (force-share) so it also
+    /// works while a VM has the image open.
+    pub fn info(&self, path: &Path) -> Result<DiskInfo> {
+        let out = run_capture(
+            &self.bin,
+            &[
+                "info".as_ref(),
+                "-U".as_ref(),
+                "--output=json".as_ref(),
+                path.as_os_str(),
+            ],
+        )?;
+        parse_info(&out)
+    }
 }
 
 #[cfg(test)]
@@ -72,6 +116,49 @@ pub(crate) mod tests {
         let e = img.create_qcow2(&existing, 1).unwrap_err();
         assert!(e.to_string().contains("already exists"), "{e}");
         assert_eq!(std::fs::read_to_string(existing).unwrap(), "keep");
+    }
+
+    const INFO_QCOW2: &str = r#"{
+        "children": [{"name": "file", "info": {"virtual-size": 197120, "format": "file"}}],
+        "virtual-size": 1073741824,
+        "filename": "/tmp/o.qcow2",
+        "cluster-size": 65536,
+        "format": "qcow2",
+        "actual-size": 200704,
+        "backing-filename-format": "qcow2",
+        "full-backing-filename": "/tmp/t.qcow2",
+        "backing-filename": "t.qcow2",
+        "dirty-flag": false
+    }"#;
+
+    #[test]
+    fn parses_info_json() {
+        let i = parse_info(INFO_QCOW2).unwrap();
+        assert_eq!(i.format, "qcow2");
+        assert_eq!(i.virtual_size, 1 << 30);
+        assert_eq!(i.actual_size, Some(200704));
+        assert_eq!(i.backing_file.as_deref(), Some("t.qcow2"));
+    }
+
+    #[test]
+    fn parses_info_without_optional_fields() {
+        let i = parse_info(r#"{"format":"raw","virtual-size":512}"#).unwrap();
+        assert_eq!((i.actual_size, i.backing_file), (None, None));
+        assert!(parse_info("not json").is_err());
+    }
+
+    #[test]
+    fn info_with_real_qemu_img() {
+        let Some(img) = real_qemu_img() else { return };
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("d.qcow2");
+        img.create_qcow2(&path, 3).unwrap();
+        let i = img.info(&path).unwrap();
+        assert_eq!(i.format, "qcow2");
+        assert_eq!(i.virtual_size, 3 * GIB);
+        assert!(i.actual_size.is_some());
+        assert_eq!(i.backing_file, None);
+        assert!(img.info(&tmp.path().join("missing.qcow2")).is_err());
     }
 
     #[test]
