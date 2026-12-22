@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.2.1 |
+| Last completed subtask | M2.2.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -258,7 +258,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
 - [x] **M2.2.1** Spawn
   `Supervisor::start(vm)` builds args, spawns the right `qemu-system-*`, pipes stdout/stderr
   to `logs/qemu-<timestamp>.log` (keep last 5).
-- [ ] **M2.2.2** State machine
+- [x] **M2.2.2** State machine
   `VmState { Stopped, Starting, Running, Paused, Stopping, Crashed(code, last_log_lines) }`
   with allowed transitions enforced; unit tests for illegal transitions.
 - [ ] **M2.2.3** Exit watcher
@@ -764,3 +764,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.1.7 · always -serial file:run/serial.log (QEMU truncates it on each start; verified with real QEMU)
 2026-12-22 · M2.1.8 · extra args split with shlex and appended last (LaunchContext::extra_args); insta golden command lines for all 6 presets × native/TCG; integration test starts real QEMU paused with every preset and quits (dropped -name process=, unsupported on macOS)
 2026-12-22 · M2.2.1 · runner::Supervisor::start(bundle, LaunchSpec) picks accel, builds args, spawns qemu-system-* in the bundle (own process group); stdout/stderr → logs/qemu-<UTC timestamp>.log with a command-line header, newest 5 kept
+2026-12-22 · M2.2.2 · runner::VmState { Stopped, Starting, Running, Paused, Stopping, Crashed { code, last_log_lines } } with can_become/transition (illegal → Busy, state kept); serialized with a state tag; tests for legal and illegal transitions
