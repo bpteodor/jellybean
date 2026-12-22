@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M0** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M0.1.2 |
+| Last completed subtask | M0.1.3 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -88,7 +88,7 @@ Goal: an empty Tauri + Vue app that builds, has checks and tests running, and re
 - [x] **M0.1.2** Cargo workspace
   Root `Cargo.toml` workspace with members `crates/matryoshka-core`, `crates/matryoshka-qmp`, `src-tauri`.
   Both crates compile as empty libs with one placeholder test each.
-- [ ] **M0.1.3** Tauri 2 + Vue scaffold
+- [x] **M0.1.3** Tauri 2 + Vue scaffold
   Tauri 2 app in `src-tauri/`, Vue 3 + TS + Vite frontend in `ui/`; `App.vue` written with the Options API.
   Window titled "Matryoshka" opens with `npm run tauri dev`.
 - [ ] **M0.1.4** Router & Pinia
@@ -702,3 +702,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 
 2026-12-22 · M0.1.1 · add .gitignore (repo and first commit already existed)
 2026-12-22 · M0.1.2 · Cargo workspace with matryoshka-core, matryoshka-qmp and src-tauri stub
+2026-12-22 · M0.1.3 · Tauri 2 app in src-tauri and Vue 3 + TS + Vite frontend in ui/ (Options API App.vue)
