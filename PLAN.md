@@ -369,7 +369,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
   Filter field (name/OS/arch); sort by name, last used, or status.
 - [x] **M3.3.3** Context menu
   Start, Stop, Pause, Edit, Clone, Show in Finder, Delete — items disabled per state.
-  NOTE: Edit and Clone stay disabled until the settings editor and clone exist (M4.3, M4.5.1).
+  NOTE: Edit and Clone stay disabled until the settings editor and clone exist (M4.4, M4.5.1).
 - [ ] **M3.3.4** Keyboard navigation
   Arrow keys move selection, Enter starts the VM, ⌫ asks to delete.
 
