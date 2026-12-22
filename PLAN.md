@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.5.2 |
+| Last completed subtask | M2.5.3 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -316,7 +316,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   checksum-verified. Never committed.
 - [x] **M2.5.2** Serial boot test (ARM)
   Ignored-by-default test: boot Alpine aarch64 ISO, assert "login:" in `serial.log` within 120 s, then quit.
-- [ ] **M2.5.3** Serial boot test (x86 under TCG)
+- [x] **M2.5.3** Serial boot test (x86 under TCG)
   Same for x86_64 under TCG with a 300 s timeout. `scripts/e2e.sh` runs both.
 - [ ] **M2.5.4** Debug controls
   Library page: "Attach ISO…", Start / Pause / Resume / Shut down / Force stop buttons, state badge, accel shown.
@@ -794,3 +794,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.4.6 · serial_tail / serial_untail: SerialTail polls run/serial.log every 100 ms (64 KiB backlog first, partial lines, split UTF-8 kept, truncation → reset), emitted as vm-serial { id, chunk, reset }; real-QEMU test sees UEFI output
 2026-12-22 · M2.5.1 · scripts/fetch-test-images.sh: reads Alpine latest-releases.yaml (ALPINE_BRANCH, default latest-stable), downloads alpine-virt ISOs for x86_64 and aarch64 into ~/.cache/jellybean-test, verifies SHA-256, links alpine-virt-<arch>.iso; fetched 3.25.1
 2026-12-22 · M2.5.2 · ignored test boot_alpine::alpine_aarch64_boots_to_login: Alpine 3.25.1 aarch64 ISO via the supervisor, "login:" on serial after 11 s (hvf), then force stop
+2026-12-22 · M2.5.3 · ignored test alpine_x86_64_boots_to_login_under_tcg (accel forced to TCG, 300 s limit; login after 11 s here); scripts/e2e.sh fetches the ISOs and runs both boot tests (passes, ~25 s)

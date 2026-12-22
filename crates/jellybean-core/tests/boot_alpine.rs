@@ -112,3 +112,10 @@ async fn alpine_aarch64_boots_to_login() {
     let serial = boot_to_login(Arch::Aarch64, AccelPref::Auto, Duration::from_secs(120)).await;
     assert!(serial.contains("Welcome to Alpine"), "{serial}");
 }
+
+#[tokio::test]
+#[ignore = "boots a real ISO: run scripts/fetch-test-images.sh, then use --ignored"]
+async fn alpine_x86_64_boots_to_login_under_tcg() {
+    let serial = boot_to_login(Arch::X86_64, AccelPref::Tcg, Duration::from_secs(300)).await;
+    assert!(serial.contains("Welcome to Alpine"), "{serial}");
+}
