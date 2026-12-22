@@ -15,6 +15,8 @@ pub struct AppState {
     root: Option<PathBuf>,
     /// Runs QEMU and tracks every VM's state.
     pub supervisor: Supervisor,
+    /// Whether quitting was approved while VMs run.
+    pub quit: crate::quit::QuitGate,
 }
 
 impl AppState {

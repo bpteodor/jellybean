@@ -1,6 +1,7 @@
 //! Jellybean Tauri application: window setup and IPC commands.
 
 pub mod commands;
+pub mod quit;
 pub mod runner;
 pub mod state;
 pub mod vms;
@@ -70,8 +71,13 @@ pub fn run() {
             });
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Jellybean");
+        .build(tauri::generate_context!())
+        .expect("error while building Jellybean")
+        .run(|app, event| {
+            if let tauri::RunEvent::ExitRequested { api, .. } = &event {
+                quit::on_exit_requested(app, api);
+            }
+        });
 }
 
 #[cfg(test)]

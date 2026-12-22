@@ -413,6 +413,54 @@ impl Supervisor {
         Ok(ShutdownOutcome::TimedOut)
     }
 
+    /// Stops every active VM, all at once: a graceful shutdown each (a paused VM is
+    /// resumed first), then a force stop for any that is not stopped after `timeout`
+    /// or cannot be shut down gracefully. Used when the app quits.
+    pub async fn stop_all(&self, timeout: Duration) {
+        let tasks: Vec<_> = self
+            .active_ids()
+            .into_iter()
+            .map(|id| {
+                let sup = self.clone();
+                tokio::spawn(async move {
+                    if sup.state(id) == VmState::Paused {
+                        if let Some(qmp) = sup.qmp(id) {
+                            let _ = qmp.cont().await;
+                            sup.wait_until(id, KILL_WAIT, |s| *s != VmState::Paused)
+                                .await;
+                        }
+                    }
+                    if !matches!(
+                        sup.shutdown(id, timeout).await,
+                        Ok(ShutdownOutcome::Stopped)
+                    ) {
+                        let _ = sup.kill(id).await;
+                    }
+                })
+            })
+            .collect();
+        for t in tasks {
+            let _ = t.await;
+        }
+    }
+
+    /// The VMs that have a QEMU process.
+    pub fn active_ids(&self) -> Vec<Uuid> {
+        self.lock()
+            .iter()
+            .filter(|(_, e)| e.state.is_active())
+            .map(|(id, _)| *id)
+            .collect()
+    }
+
+    /// Waits up to `limit` for the VM's state to satisfy `ok`.
+    async fn wait_until(&self, id: Uuid, limit: Duration, ok: impl Fn(&VmState) -> bool) {
+        let deadline = tokio::time::Instant::now() + limit;
+        while !ok(&self.state(id)) && tokio::time::Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
     /// Puts a VM that did not stop back into the state QEMU reports.
     async fn restore(&self, id: Uuid, run: u64, qmp: &Qmp) {
         if let Ok(status) = qmp.query_status().await {
@@ -768,7 +816,8 @@ pub(crate) mod tests {
     }
 
     /// A fake QMP server on the bundle's socket. It answers every command (QEMU is
-    /// running); with `obey`, `system_powerdown` sends SHUTDOWN and SIGTERMs that pid.
+    /// running), sends RESUME after `cont`, and with `obey`, `system_powerdown` sends
+    /// SHUTDOWN and SIGTERMs that pid.
     fn fake_qmp(bundle_dir: &Path, obey: Option<u32>) {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         let listener = tokio::net::UnixListener::bind(bundle_dir.join(QMP_SOCKET)).unwrap();
@@ -794,6 +843,10 @@ pub(crate) mod tests {
                 }
                 if w.write_all(format!("{reply}\n").as_bytes()).await.is_err() {
                     return;
+                }
+                if cmd["execute"] == "cont" {
+                    let ev = r#"{"event": "RESUME", "data": {}, "timestamp": {"seconds": 1, "microseconds": 0}}"#;
+                    let _ = w.write_all(format!("{ev}\n").as_bytes()).await;
                 }
                 if let (Some("system_powerdown"), Some(pid)) = (cmd["execute"].as_str(), obey) {
                     let ev = r#"{"event": "SHUTDOWN", "data": {"guest": true}, "timestamp": {"seconds": 1, "microseconds": 0}}"#;
@@ -837,15 +890,7 @@ pub(crate) mod tests {
         fake_qmp(&b.dir, Some(started.pid));
         wait_state(&sup, id, VmState::Running).await;
         // The fake QMP says Running at once; wait until the fake has set its trap.
-        for _ in 0..250 {
-            if std::fs::read_to_string(&started.log)
-                .unwrap()
-                .contains("ready")
-            {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+        wait_ready(&started.log).await;
         let out = sup.shutdown(id, Duration::from_secs(5)).await.unwrap();
         assert_eq!(out, ShutdownOutcome::Stopped);
         assert_eq!(sup.state(id), VmState::Stopped);
@@ -909,6 +954,44 @@ pub(crate) mod tests {
         sup.kill_with_grace(id, Duration::from_millis(200))
             .await
             .unwrap();
+    }
+
+    async fn wait_ready(log: &Path) {
+        for _ in 0..250 {
+            if std::fs::read_to_string(log).unwrap().contains("ready") {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("fake QEMU never got ready");
+    }
+
+    #[tokio::test]
+    async fn stop_all_shuts_down_obedient_vms_and_kills_the_rest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sup = Supervisor::new();
+        let bin = polite_qemu(tmp.path());
+        let mut ids = Vec::new();
+        // An obedient guest, one that ignores the power button, and a paused one.
+        for (name, obey, pause) in [("A", true, false), ("B", false, false), ("C", true, true)] {
+            let root = tmp.path().join(name);
+            std::fs::create_dir_all(&root).unwrap();
+            let b = bundle(&root);
+            let started = sup.start(&b, &spec(bin.clone())).unwrap();
+            wait_ready(&started.log).await;
+            fake_qmp(&b.dir, obey.then_some(started.pid));
+            wait_state(&sup, b.config.id, VmState::Running).await;
+            if pause {
+                sup.set_state(b.config.id, VmState::Paused).unwrap();
+            }
+            ids.push(b.config.id);
+        }
+        assert_eq!(sup.active_ids().len(), 3);
+        sup.stop_all(Duration::from_millis(500)).await;
+        for id in ids {
+            assert_eq!(sup.state(id), VmState::Stopped);
+        }
+        assert!(sup.active_ids().is_empty());
     }
 
     fn nix_kill(pid: u32) {

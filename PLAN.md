@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.4.2 |
+| Last completed subtask | M2.2.6 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -270,9 +270,11 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   NOTE: needs the QMP client (M2.3), so it is done right after M2.3.
   NOTE: QEMU's QMP socket serves one client at a time. If another client holds it, adoption
   times out after 5 s and the VM shows Stopped while the pid lock still refuses a new start.
-- [ ] **M2.2.6** App quit behaviour
+- [x] **M2.2.6** App quit behaviour
   On quit: if VMs run, ask "Shut down / Keep running / Cancel" (default: shut down gracefully).
   NOTE: needs graceful shutdown over QMP (M2.3, M2.4.2), so it is done right after M2.4.2.
+  NOTE: the dialog is only reachable once VMs can be started from the UI (M2.5.4); until then
+  it is covered by unit tests. No progress is shown while VMs shut down on quit (up to 60 s).
 
 ### M2.3 QMP client (`jellybean-qmp`)
 - [x] **M2.3.1** Connect & handshake
@@ -779,3 +781,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.2.5 · orphan recovery: Supervisor::adopt re-attaches a live QEMU from its pid file via QMP (state from query-status + STOP/RESUME/SHUTDOWN events, closed connection = exit); app holds a Supervisor and adopts on start; real-QEMU test of start/pause/resume and adoption
 2026-12-22 · M2.4.1 · commands start_vm (finds bundle, detects host, Supervisor::start) and kill_vm (Supervisor::kill: QMP quit, SIGKILL after 5 s only if the pid is still QEMU; exit counts as Stopped); tests with fake and real QEMU
 2026-12-22 · M2.4.2 · shutdown_vm(id, timeout_secs = 60): Supervisor::shutdown sends system_powerdown, returns stopped or timed_out (VM back to the state QEMU reports, UI offers force stop); refuses paused/starting VMs; tests with an in-process fake QMP server and real QEMU
+2026-12-22 · M2.2.6 · quit with running VMs: native dialog Shut Down (default) / Keep Running / Cancel on ExitRequested; Supervisor::stop_all shuts all down in parallel (paused ones resumed first), force-stops what does not stop within 60 s; Keep Running leaves QEMU for adoption on next start
