@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 /// The default VM library: `~/Library/Application Support/Matryoshka/VMs` on macOS
-/// (the platform data dir elsewhere). Not created here; see M1.2.1.
+/// (the platform data dir elsewhere). Created by [`crate::library::Library::open`].
 pub fn default_library_dir() -> Option<PathBuf> {
     directories::BaseDirs::new().map(|d| d.data_dir().join("Matryoshka").join("VMs"))
 }
