@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.5.3 |
+| Last completed subtask | M1.5.4 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -208,7 +208,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
   Small form: name, arch, OS, cores, RAM, disk size → create. Inline edit of cores/RAM; rename; delete.
 - [x] **M1.5.3** Import disk
   "Import disk…" button with file dialog and a progress bar from the `ops` store.
-- [ ] **M1.5.4** README update
+- [x] **M1.5.4** README update
   README "Using Matryoshka → Managing VMs (preview)" and "Where VMs are stored".
 
 ### M1 REVIEW (user)
@@ -741,3 +741,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.5.1 · LibraryDebugView at /library: VM table (name, arch, OS, cores, RAM, disk size), broken bundles, Show in Finder; vm_drives and show_vm_in_finder commands
 2026-12-22 · M1.5.2 · Create form (name, arch, OS, cores, RAM, disk size from presets); inline edit of cores/RAM with rename; two-step delete to Trash; NumberField v-model component
 2026-12-22 · M1.5.3 · Import disk… button: native file dialog (tauri-plugin-dialog), import_disk with a progress bar fed by op-progress via the ops store
+2026-12-22 · M1.5.4 · README: Managing VMs (preview) on the Library page and Where VMs are stored (bundle layout, naming, atomic vm.toml)

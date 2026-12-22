@@ -16,6 +16,7 @@ near-native speed with Apple's Hypervisor framework, and x86 guests run under em
 3. [Build from source](#build-from-source)
 4. [Using Matryoshka](#using-matryoshka)
    - [Check your host](#check-your-host)
+   - [Managing VMs (preview)](#managing-vms-preview)
    - [The main window](#the-main-window)
    - [Creating a VM](#creating-a-vm)
    - [Starting, pausing and stopping a VM](#starting-pausing-and-stopping-a-vm)
@@ -102,6 +103,29 @@ If QEMU is not installed (or is older than 8.2), the page shows the command to f
 To use a QEMU from another folder, start the app with `MATRYOSHKA_QEMU_DIR` set to the folder holding
 the `qemu-system-*` binaries, e.g. `MATRYOSHKA_QEMU_DIR=/path/to/qemu/bin npm run tauri dev`
 (a Preferences setting replaces this in M8).
+
+### Managing VMs (preview)
+
+Until the real main window arrives (M3), click **Library** in the bar at the top. This is a plain
+preview page, but everything on it works on real VM bundles:
+
+- **The table** lists every VM in your library: name, architecture (ARM / x86_64), OS, cores, memory
+  and the total size of its disks. A bundle whose `vm.toml` can't be read is still listed, with the
+  reason. **Refresh** reads the library folder again.
+- **New VM** — enter a name, pick the architecture and the OS (Linux, Windows or Other). Cores, memory
+  and disk size are filled in from a preset for that choice and can be changed. Click **Create**.
+  A disk size of `0` creates the VM without a disk. Matryoshka refuses settings the host can't
+  provide: more cores than your Mac has, or more than 80 % of its memory.
+  Creating a VM needs `qemu-img` (part of QEMU): it makes the disk and the UEFI variables file.
+- **Edit** — change the name, cores and memory in place, then **Save** (or **Cancel**).
+- **Import disk…** — choose an existing disk image (`.qcow2`, `.img`/`.raw`, `.vmdk`, `.vdi`, …).
+  It is copied into the VM as a new qcow2 disk; the original file is left untouched. A progress bar
+  shows how far the copy is.
+- **Show in Finder** — opens the VM's bundle folder in Finder.
+- **Delete** — click it, then **Move to Trash?** to confirm. The bundle goes to the Trash, so you can
+  still get it back from there.
+
+VMs can't be started yet; that comes in M2.
 
 ### The main window
 
@@ -245,18 +269,25 @@ when you quit Matryoshka.
 
 ## Where VMs are stored
 
-> 🚧 Planned for M1
-
-Each VM is one folder (a *bundle*) in `~/Library/Application Support/Matryoshka/VMs/`:
+Each VM is one folder (a *bundle*) in `~/Library/Application Support/Matryoshka/VMs/`. The folder
+is created the first time you open the Library page.
 
 ```
 My Debian.matryoshka/
-├── vm.toml      # VM configuration (readable text)
-├── disks/       # disk images (qcow2)
-├── efi/         # UEFI variables
-├── logs/        # QEMU logs (last 5 runs)
-└── run/         # runtime files while the VM is running
+├── vm.toml          # VM configuration (readable text)
+├── disks/           # disk images (qcow2), e.g. disk0.qcow2
+├── efi/vars.qcow2   # UEFI variables (boot entries) for UEFI VMs
+├── logs/            # QEMU logs (used once VMs can run, M2)
+└── run/             # runtime files while the VM is running (M2)
 ```
+
+- The folder name is the VM's name. Characters that can't be in a file name (`/`, `:` and similar)
+  become `-`. If the name is taken, ` 2`, ` 3`, … is added.
+- Renaming a VM renames its folder.
+- Disk paths in `vm.toml` are relative to the bundle, so you can move or back up a bundle as a whole.
+- `vm.toml` is saved atomically: a crash never leaves a half-written file. You can read it in any text
+  editor. If you edit it by hand, keep it valid TOML: a bundle that can't be read shows its error on
+  the Library page.
 
 ## Troubleshooting
 
