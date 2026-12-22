@@ -11,6 +11,7 @@ const commands = vi.hoisted(() => ({
 vi.mock('../bindings', () => ({ commands }))
 
 import HomeView from '../views/HomeView.vue'
+import { useLayoutStore } from '../stores/layout'
 import { emptyKind } from '../components/shell/emptyKind'
 import type { HostInfo_Serialize } from '../bindings'
 
@@ -65,8 +66,8 @@ describe('HomeView', () => {
     const { w, router } = await mountHome()
     expect(w.find('[data-test="empty-no-vms"] svg.dolls').exists()).toBe(true)
     await w.get('[data-test="create-first"]').trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/library')
+    expect(useLayoutStore().newVmOpen).toBe(true)
+    expect(router.currentRoute.value.path).toBe('/')
   })
 
   it('shows install steps when QEMU is missing, and checks again', async () => {

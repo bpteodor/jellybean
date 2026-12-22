@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.5.4 |
+| Last completed subtask | M3.5.5 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -394,8 +394,10 @@ Goal: the real main window — sidebar list and detail page — replacing the de
   field or panel (create form, notes, serial view, host detection) stay inline there instead of a toast.
 - [x] **M3.5.4** Component tests
   Vitest + `@vue/test-utils` for list item, detail page and empty state.
-- [ ] **M3.5.5** Retire debug pages
+- [x] **M3.5.5** Retire debug pages
   Remove `/library`; Host info moves to an "About this host" dialog; disk import moves to the VM context menu.
+  NOTE: also moved — the create form into a "New VM" dialog (until the M4 wizard) and Attach ISO into
+  the context menu. The Library page's inline rename and cores/RAM edit return with the settings editor (M4.4).
 
 ### M3.6 Docs
 - [ ] **M3.6.1** README update
@@ -824,3 +826,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.5.2 · vms.subscribe() listens to vm-state (run states), vm-serial (per-VM serial text in the store, cleaned and capped) and op-progress (forwarded to the ops store), then loads states; unsubscribe() drops them (late listeners too); App subscribes in created and unsubscribes in unmounted; SerialPanel reads its text from the store and only starts/stops the tail; ops store no longer listens itself; tests
 2026-12-22 · M3.5.3 · ui/src/notify.ts: showError(title, error) turns any failure into a toast tagged with the typed kind (Not found, Invalid settings, QEMU error, File error, Busy as a warning, Unexpected error); attempt(title, action) wraps user actions; vmActions.runVmAction gives App, sidebar and VM page one start/stop/pause/resume/reset/force-stop path (with the shutdown-timeout warning); toast tag rendering; tests
 2026-12-22 · M3.5.4 · component tests (Vitest + @vue/test-utils) cover the list item (all six states, arch tones, broken bundles), the VM page (hero, spec grid, crash panel, Serial tab, notes, actions) and the empty states (no VMs, QEMU missing/too old, copy command, Homebrew step only on macOS); 134 UI tests
+2026-12-22 · M3.5.5 · retired the /library and /host pages: host details open from "About this host" in the sidebar footer (HostDialog), New VM opens the create form (rebuilt with the base components) in a dialog and then the new VM, Attach ISO… and Import Disk… are in the VM context menu (file dialogs, success toasts) with import progress in the sidebar (OpsIndicator); dev-only gallery link kept; tests

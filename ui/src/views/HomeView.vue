@@ -27,6 +27,7 @@ import { mapActions, mapState } from 'pinia'
 import LibraryEmptyState from '../components/shell/LibraryEmptyState.vue'
 import MEmptyState from '../components/ui/MEmptyState.vue'
 import { emptyKind, type EmptyKind } from '../components/shell/emptyKind'
+import { useLayoutStore } from '../stores/layout'
 import { useVmsStore } from '../stores/vms'
 
 export default defineComponent({
@@ -71,8 +72,7 @@ export default defineComponent({
       ensureLibrary: 'ensureLoaded',
     }),
     create() {
-      // The create wizard arrives in M4; until then the Library page holds the create form.
-      void this.$router.push('/library')
+      useLayoutStore().openNewVm()
     },
   },
 })

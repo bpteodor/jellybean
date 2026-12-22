@@ -96,7 +96,7 @@ import MIconButton from '../ui/MIconButton.vue'
 import MConfirmDialog from '../ui/MConfirmDialog.vue'
 import MMenu, { type MenuItem } from '../ui/MMenu.vue'
 import { attempt } from '../../notify'
-import { runVmAction } from '../../vmActions'
+import { chooseAndAttachIso, chooseAndImportDisk, runVmAction } from '../../vmActions'
 import { useToastsStore } from '../../stores/toasts'
 import { vmMenuItems, type VmAction } from './vmMenu'
 import VmListItem from './VmListItem.vue'
@@ -117,7 +117,7 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useVmsStore, ['vms', 'loaded', 'runOf', 'selectedId']),
+    ...mapState(useVmsStore, ['vms', 'loaded', 'runOf', 'selectedId', 'entryOf']),
     ...mapState(useLayoutStore, ['vmSort', 'vmQuery']),
     allRows(): VmRow[] {
       return this.vms.map((entry): VmRow => {
@@ -246,6 +246,14 @@ export default defineComponent({
         case 'resume':
           await runVmAction(action, id, row.name)
           break
+        case 'attachIso':
+        case 'importDisk': {
+          const config = this.entryOf(id)?.config
+          if (!config) break
+          if (action === 'attachIso') await chooseAndAttachIso(config)
+          else await chooseAndImportDisk(config)
+          break
+        }
         case 'finder':
           await attempt(`Could not show ${row.name} in Finder`, () => this.showInFinder(id))
           break

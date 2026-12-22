@@ -2,57 +2,62 @@
   <!-- novalidate: the backend validates (with clear messages); the browser's step check would
        reject values like 2048 for min=64 step=256. -->
   <form class="create" data-test="create-form" novalidate @submit.prevent="submit">
-    <h2>New VM</h2>
-    <div class="row">
-      <label class="field grow">
-        <span class="label">Name</span>
-        <input v-model="name" type="text" placeholder="My VM" data-test="name" />
-      </label>
-      <label class="field">
-        <span class="label">Architecture</span>
-        <select v-model="arch" data-test="arch" @change="loadPreset">
-          <option value="aarch64">ARM (AArch64)</option>
-          <option value="x86_64">x86_64</option>
-        </select>
-      </label>
-      <label class="field">
-        <span class="label">OS</span>
-        <select v-model="os" data-test="os" @change="loadPreset">
-          <option value="linux">Linux</option>
-          <option value="windows">Windows</option>
-          <option value="other">Other</option>
-        </select>
-      </label>
-    </div>
-    <div class="row">
-      <NumberField v-model="cores" label="Cores" :min="1" test-id="cores" />
-      <NumberField
-        v-model="memoryMib"
-        label="Memory"
-        unit="MB"
-        :min="64"
-        :step="256"
-        test-id="memory"
+    <p class="create__intro">
+      A quick form until the setup assistant arrives. Settings come from the preset for the
+      architecture and OS you pick.
+    </p>
+    <MTextInput v-model="name" label="Name" placeholder="My VM" data-test="name" />
+    <div class="create__row">
+      <MSelect
+        :model-value="arch"
+        label="Architecture"
+        :options="archOptions"
+        data-test="arch"
+        @update:model-value="setArch"
       />
-      <NumberField
+      <MSelect
+        :model-value="os"
+        label="Operating system"
+        :options="osOptions"
+        data-test="os"
+        @update:model-value="setOs"
+      />
+    </div>
+    <div class="create__row">
+      <MNumberInput v-model="cores" label="CPU cores" :min="1" data-test="cores" />
+      <MNumberInput v-model="memoryMib" label="Memory" unit="MB" :min="64" data-test="memory" />
+      <MNumberInput
         v-model="diskGib"
         label="New disk"
-        unit="GB (0 = none)"
+        unit="GB"
         :min="0"
-        test-id="disk"
+        hint="0 = no disk"
+        data-test="disk"
       />
-      <button class="btn primary" type="submit" :disabled="busy || !preset" data-test="create">
-        {{ busy ? 'Creating…' : 'Create' }}
-      </button>
     </div>
-    <p v-if="error" class="error" role="alert" data-test="create-error">{{ error }}</p>
+    <p v-if="error" class="create__error" role="alert" data-test="create-error">{{ error }}</p>
+    <div class="create__actions">
+      <MButton data-test="cancel" @click="$emit('cancel')">Cancel</MButton>
+      <MButton
+        variant="primary"
+        type="submit"
+        :loading="busy"
+        :disabled="!preset"
+        data-test="create"
+      >
+        Create
+      </MButton>
+    </div>
   </form>
 </template>
 
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions } from 'pinia'
-import NumberField from './NumberField.vue'
+import MButton from './ui/MButton.vue'
+import MNumberInput from './ui/MNumberInput.vue'
+import MSelect from './ui/MSelect.vue'
+import MTextInput from './ui/MTextInput.vue'
 import { call, toApiError } from '../api'
 import { commands, type Arch, type OsKind, type VmPreset_Serialize } from '../bindings'
 import { useVmsStore } from '../stores/vms'
@@ -60,8 +65,8 @@ import { useVmsStore } from '../stores/vms'
 /** Creates a VM from the preset for the chosen architecture and OS. */
 export default defineComponent({
   name: 'CreateVmForm',
-  components: { NumberField },
-  emits: ['created'],
+  components: { MButton, MNumberInput, MSelect, MTextInput },
+  emits: ['created', 'cancel'],
   data() {
     return {
       name: '',
@@ -73,6 +78,15 @@ export default defineComponent({
       preset: null as VmPreset_Serialize | null,
       busy: false,
       error: null as string | null,
+      archOptions: [
+        { value: 'aarch64', label: 'ARM (AArch64)' },
+        { value: 'x86_64', label: 'x86_64' },
+      ],
+      osOptions: [
+        { value: 'linux', label: 'Linux' },
+        { value: 'windows', label: 'Windows' },
+        { value: 'other', label: 'Other' },
+      ],
     }
   },
   created() {
@@ -80,6 +94,14 @@ export default defineComponent({
   },
   methods: {
     ...mapActions(useVmsStore, ['create']),
+    setArch(value: string | number) {
+      this.arch = value as Arch
+      void this.loadPreset()
+    },
+    setOs(value: string | number) {
+      this.os = value as OsKind
+      void this.loadPreset()
+    },
     /** Loads the preset for arch + OS and resets cores, memory and disk size to it. */
     async loadPreset() {
       try {
@@ -123,61 +145,26 @@ export default defineComponent({
 .create {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-4);
 }
-h2 {
-  font-size: 15px;
+.create__intro {
   margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  align-items: flex-end;
+.create__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
 }
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-}
-.field.grow {
-  flex: 1;
-  min-width: 180px;
-}
-.label {
-  color: var(--muted);
-}
-input,
-select {
-  font: inherit;
-  font-size: 13px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
-}
-.btn {
-  font: inherit;
-  padding: 6px 14px;
-  border-radius: 8px;
-  cursor: pointer;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-}
-.btn.primary {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
-}
-.btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.error {
+.create__error {
+  margin: 0;
   color: var(--danger);
-  margin: 0;
+  font-size: var(--text-sm);
+}
+.create__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 </style>

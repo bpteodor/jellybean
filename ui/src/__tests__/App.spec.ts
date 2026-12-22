@@ -10,6 +10,11 @@ vi.mock('../bindings', () => ({
     appVersion: vi.fn().mockResolvedValue('1.2.3'),
     getVmStates: vi.fn().mockResolvedValue([]),
     listVms: vi.fn().mockResolvedValue([]),
+    vmPreset: vi.fn().mockResolvedValue({
+      config: { name: 'Linux', system: { cores: 2, memory_mib: 2048 } },
+      disk_gib: 32,
+    }),
+    hostInfo: vi.fn().mockReturnValue(new Promise(() => {})),
   },
   events: {
     opProgress: { listen: vi.fn().mockResolvedValue(() => {}) },
@@ -19,6 +24,7 @@ vi.mock('../bindings', () => ({
 }))
 
 import App from '../App.vue'
+import { useLayoutStore } from '../stores/layout'
 import { routes } from '../router'
 
 enableAutoUnmount(afterEach)
@@ -32,17 +38,31 @@ describe('App', () => {
     expect(wrapper.find('.sidebar__footer').text()).toContain('Jellybean v1.2.3')
   })
 
-  it('titles the toolbar after the page and makes it a drag region', async () => {
+  it('titles the toolbar after the page, makes it a drag region and opens the dialogs', async () => {
+    const pinia = createPinia()
     const router = createRouter({ history: createMemoryHistory(), routes })
-    const wrapper = mount(App, { global: { plugins: [createPinia(), router] } })
-    await router.push('/host')
+    const wrapper = mount(App, { global: { plugins: [pinia, router] }, attachTo: document.body })
+    await router.push('/gallery')
     await flushPromises()
     const toolbar = wrapper.get('header.toolbar')
     expect(toolbar.attributes('data-tauri-drag-region')).toBeDefined()
-    expect(toolbar.get('.toolbar__title').text()).toBe('Host')
+    expect(toolbar.get('.toolbar__title').text()).toBe('Component gallery')
+
     await toolbar.get('[data-test="tb-new"]').trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/library')
+    expect(useLayoutStore(pinia).newVmOpen).toBe(true)
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('New VM')
+    useLayoutStore(pinia).openNewVm(false)
+
+    await wrapper.get('[data-test="about-host"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('About this host')
+    wrapper.unmount()
+  })
+
+  it('has no debug pages any more', () => {
+    expect(routes.map((r) => r.path)).not.toContain('/library')
+    expect(routes.map((r) => r.path)).not.toContain('/host')
   })
 
   it('hides the sidebar in a narrow window and opens it as an overlay', async () => {

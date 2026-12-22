@@ -18,12 +18,19 @@
       </div>
       <nav class="sidebar__nav" aria-label="Sidebar">
         <VmSidebarList />
-        <p class="sidebar__heading">Preview pages</p>
-        <router-link to="/library">Library</router-link>
-        <router-link to="/host">Host</router-link>
-        <router-link v-if="isDev" to="/gallery">Gallery</router-link>
+        <template v-if="isDev">
+          <p class="sidebar__heading">Development</p>
+          <router-link to="/gallery">Component gallery</router-link>
+        </template>
       </nav>
-      <footer class="sidebar__footer">Jellybean {{ versionLabel }}</footer>
+      <OpsIndicator />
+      <footer class="sidebar__footer">
+        <button type="button" class="sidebar__about" data-test="about-host" @click="openHost()">
+          <Info aria-hidden="true" />
+          About this host
+        </button>
+        <span>Jellybean {{ versionLabel }}</span>
+      </footer>
       <SidebarResizer
         v-if="!narrow"
         :width="sidebarWidth"
@@ -60,6 +67,8 @@
         <router-view />
       </main>
     </div>
+    <NewVmDialog :open="newVmOpen" @update:open="openNewVm" />
+    <HostDialog :open="hostOpen" @update:open="openHost" />
     <MToastStack />
   </div>
 </template>
@@ -74,7 +83,10 @@ import SidebarResizer from './components/shell/SidebarResizer.vue'
 import VmSidebarList from './components/sidebar/VmSidebarList.vue'
 import { useVmsStore } from './stores/vms'
 import MIconButton from './components/ui/MIconButton.vue'
-import { PanelLeft } from 'lucide-vue-next'
+import { Info, PanelLeft } from 'lucide-vue-next'
+import HostDialog from './components/shell/HostDialog.vue'
+import NewVmDialog from './components/shell/NewVmDialog.vue'
+import OpsIndicator from './components/shell/OpsIndicator.vue'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
 import MToastStack from './components/ui/MToastStack.vue'
 import { isMac } from './platform'
@@ -84,8 +96,6 @@ import type { DotState } from './components/ui/MStatusDot.vue'
 
 const PAGE_TITLES: Record<string, string> = {
   home: 'Virtual Machines',
-  library: 'Library (preview)',
-  host: 'Host',
   gallery: 'Component gallery',
   vm: 'Virtual Machine',
 }
@@ -95,8 +105,12 @@ export default defineComponent({
   components: {
     AppMark,
     AppToolbar,
+    HostDialog,
+    Info,
     MIconButton,
     MToastStack,
+    NewVmDialog,
+    OpsIndicator,
     PanelLeft,
     SidebarResizer,
     VmSidebarList,
@@ -112,7 +126,14 @@ export default defineComponent({
   },
   computed: {
     ...mapState(useAppStore, ['versionLabel']),
-    ...mapState(useLayoutStore, ['sidebarWidth', 'narrow', 'overlayOpen', 'sidebarVisible']),
+    ...mapState(useLayoutStore, [
+      'sidebarWidth',
+      'narrow',
+      'overlayOpen',
+      'sidebarVisible',
+      'newVmOpen',
+      'hostOpen',
+    ]),
     ...mapState(useVmsStore, ['runOf', 'selectedId', 'selected']),
     selectedName(): string | null {
       return this.selected?.config?.name ?? null
@@ -148,7 +169,13 @@ export default defineComponent({
     ...mapActions(useAppStore, ['loadAppVersion']),
     ...mapActions(useVmsStore, { subscribeVms: 'subscribe', unsubscribeVms: 'unsubscribe' }),
     ...mapActions(useVmsStore, { ensureLibrary: 'ensureLoaded' }),
-    ...mapActions(useLayoutStore, ['setSidebarWidth', 'setWindowWidth', 'toggleOverlay']),
+    ...mapActions(useLayoutStore, [
+      'setSidebarWidth',
+      'setWindowWidth',
+      'toggleOverlay',
+      'openNewVm',
+      'openHost',
+    ]),
     onResize() {
       this.setWindowWidth(window.innerWidth)
     },
@@ -160,8 +187,7 @@ export default defineComponent({
       if (this.selectedId) await runVmAction('stop', this.selectedId, this.selectedName ?? 'VM')
     },
     newVm() {
-      // The create wizard arrives in M4; until then the Library page holds the create form.
-      void this.$router.push('/library')
+      this.openNewVm()
     },
   },
 })
@@ -235,9 +261,35 @@ export default defineComponent({
   color: var(--text-faint);
 }
 .sidebar__footer {
-  padding: var(--space-2) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-2) var(--space-4) var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-faint);
+}
+.sidebar__about {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: calc(var(--space-2) * -1);
+  padding: 4px var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.sidebar__about:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.sidebar__about svg {
+  width: 14px;
+  height: 14px;
 }
 .pane {
   display: flex;

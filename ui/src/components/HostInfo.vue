@@ -1,13 +1,10 @@
 <template>
   <section class="host">
     <header class="head">
-      <div>
-        <h1>Host</h1>
-        <p class="muted">What Jellybean found on this computer.</p>
-      </div>
-      <button class="btn" :disabled="loading" @click="refresh">
-        {{ loading ? 'Checking…' : 'Refresh' }}
-      </button>
+      <p class="muted">What Jellybean found on this computer.</p>
+      <MButton size="sm" :loading="loading" data-test="host-refresh" @click="refresh">
+        Check again
+      </MButton>
     </header>
 
     <p v-if="error" class="card danger" role="alert">Host detection failed: {{ error.message }}</p>
@@ -22,7 +19,7 @@
         <p>
           Jellybean runs virtual machines with QEMU {{ minVersion }} or later.
           {{ info.qemu_found ? 'Upgrade it' : 'Install it' }} from a terminal, then press
-          <strong>Refresh</strong>.
+          <strong>Check again</strong>.
         </p>
         <div class="command">
           <code>{{ info.install_hint }}</code>
@@ -133,11 +130,12 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { useVmsStore } from '../stores/vms'
 import { archLabel, copyText, formatMib } from '../format'
-import PathValue from '../components/PathValue.vue'
+import PathValue from './PathValue.vue'
+import MButton from './ui/MButton.vue'
 
 export default defineComponent({
-  name: 'HostView',
-  components: { PathValue },
+  name: 'HostInfo',
+  components: { MButton, PathValue },
   data() {
     return { copied: false }
   },
@@ -172,7 +170,6 @@ export default defineComponent({
 
 <style scoped>
 .host {
-  max-width: 860px;
   display: flex;
   flex-direction: column;
   gap: 16px;

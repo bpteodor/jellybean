@@ -10,8 +10,12 @@ const commands = vi.hoisted(() => ({
   pauseVm: vi.fn(),
   deleteVm: vi.fn(),
   showVmInFinder: vi.fn(),
+  importDisk: vi.fn(),
+  updateVm: vi.fn(),
 }))
 vi.mock('../bindings', () => ({ commands }))
+const dialogOpen = vi.hoisted(() => vi.fn())
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 
 import VmListItem from '../components/sidebar/VmListItem.vue'
 import VmSidebarList from '../components/sidebar/VmSidebarList.vue'
@@ -240,6 +244,51 @@ describe('VmSidebarList', () => {
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
       'Move “Alpine” to the Trash?',
     )
+    w.unmount()
+  })
+
+  it('attaches an ISO and imports a disk from the context menu', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    commands.listVms.mockResolvedValue([cfg('a', 'Alpine', 'aarch64')])
+    await useVmsStore().ensureLoaded()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: { template: '<p/>' } }],
+    })
+    const w = mount(VmSidebarList, {
+      global: { plugins: [pinia, router] },
+      attachTo: document.body,
+    })
+    const pick = async (id: string) => {
+      await w.get('[data-test="vm-item-a"]').trigger('contextmenu', { clientX: 5, clientY: 5 })
+      ;(document.querySelector(`[data-test="menu-${id}"]`) as HTMLButtonElement).click()
+      await flushPromises()
+    }
+
+    dialogOpen.mockResolvedValueOnce('/Users/me/alpine.iso')
+    commands.updateVm.mockImplementation(async (config: unknown) => ({
+      ...cfg('a', 'Alpine'),
+      config,
+    }))
+    await pick('attachIso')
+    const updated = commands.updateVm.mock.calls[0]![0] as {
+      drives: { id: string; interface: string; path: string }[]
+    }
+    expect(updated.drives).toEqual([
+      expect.objectContaining({ id: 'cd0', interface: 'usb', path: '/Users/me/alpine.iso' }),
+    ])
+    expect(useToastsStore().items.at(-1)?.title).toBe('Attached alpine.iso')
+
+    dialogOpen.mockResolvedValueOnce(null) // cancelled
+    await pick('importDisk')
+    expect(commands.importDisk).not.toHaveBeenCalled()
+
+    dialogOpen.mockResolvedValueOnce('/tmp/old.vmdk')
+    commands.importDisk.mockResolvedValue(cfg('a', 'Alpine'))
+    await pick('importDisk')
+    expect(commands.importDisk.mock.calls[0]!.slice(1)).toEqual(['a', '/tmp/old.vmdk', 'virtio'])
+    expect(useToastsStore().items.at(-1)?.title).toBe('Imported old.vmdk')
     w.unmount()
   })
 })

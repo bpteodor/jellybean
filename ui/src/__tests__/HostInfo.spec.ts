@@ -6,7 +6,7 @@ import type { HostInfo } from '../stores/vms'
 const hostInfo = vi.fn()
 vi.mock('../bindings', () => ({ commands: { hostInfo: () => hostInfo() } }))
 
-import HostView from '../views/HostView.vue'
+import HostView from '../components/HostInfo.vue'
 
 const resources = {
   cpu_count: 10,
@@ -80,7 +80,7 @@ const missing: HostInfo = {
   install_hint: 'brew install qemu',
 }
 
-describe('HostView', () => {
+describe('HostInfo', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     hostInfo.mockReset()
@@ -114,12 +114,12 @@ describe('HostView', () => {
     expect(wrapper.find('[data-test="copy-install"]').text()).toBe('Copied')
   })
 
-  it('runs detection again on Refresh', async () => {
+  it('runs detection again on Check again', async () => {
     hostInfo.mockResolvedValueOnce(missing).mockResolvedValueOnce(found)
     const wrapper = mount(HostView)
     await flushPromises()
     expect(wrapper.find('[data-test="install-hint"]').exists()).toBe(true)
-    await wrapper.find('button.btn').trigger('click')
+    await wrapper.find('[data-test="host-refresh"]').trigger('click')
     await flushPromises()
     expect(hostInfo).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-test="install-hint"]').exists()).toBe(false)

@@ -43,6 +43,9 @@ export const useLayoutStore = defineStore('layout', {
     /** Sidebar VM list: sort order (persisted) and search text. */
     vmSort: loadSort(),
     vmQuery: '',
+    /** App-level dialogs. */
+    newVmOpen: false,
+    hostOpen: false,
   }),
   getters: {
     narrow: (state): boolean => state.windowWidth < NARROW_BELOW,
@@ -73,6 +76,12 @@ export const useLayoutStore = defineStore('layout', {
     },
     setVmQuery(query: string) {
       this.vmQuery = query
+    },
+    openNewVm(open = true) {
+      this.newVmOpen = open
+    },
+    openHost(open = true) {
+      this.hostOpen = open
     },
     toggleOverlay(open?: boolean) {
       this.overlayOpen = open ?? !this.overlayOpen
