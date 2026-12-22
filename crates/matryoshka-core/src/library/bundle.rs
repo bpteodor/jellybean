@@ -3,7 +3,8 @@
 use std::io::{ErrorKind as IoKind, Write};
 use std::path::{Path, PathBuf};
 
-use crate::config::{VmConfig, SCHEMA_VERSION};
+use crate::config::{Drive, DriveInterface, VmConfig, SCHEMA_VERSION};
+use crate::disk::QemuImg;
 use crate::{Error, Result};
 
 /// Extension of a bundle folder.
@@ -110,6 +111,34 @@ impl Bundle {
                 self.dir.display()
             )))
         })
+    }
+
+    /// The first free drive id `<prefix>0`, `<prefix>1`, …
+    pub fn next_drive_id(&self, prefix: &str) -> String {
+        (0..)
+            .map(|n| format!("{prefix}{n}"))
+            .find(|id| self.config.drives.iter().all(|d| &d.id != id))
+            .expect("unbounded range")
+    }
+
+    /// Imports a disk image into `disks/<id>.qcow2`, adds it as a drive and saves.
+    pub fn import_disk(
+        &mut self,
+        img: &QemuImg,
+        src: &Path,
+        interface: DriveInterface,
+        on_progress: impl FnMut(f32),
+    ) -> Result<Drive> {
+        let drive = Drive::new_disk(self.next_drive_id("disk"), interface);
+        let dst = drive.resolve(&self.dir).expect("new disks have a path");
+        img.convert_to_qcow2(src, &dst, on_progress)?;
+        self.config.drives.push(drive.clone());
+        if let Err(e) = self.save() {
+            self.config.drives.pop();
+            let _ = std::fs::remove_file(&dst);
+            return Err(e);
+        }
+        Ok(drive)
     }
 
     /// Path of `vm.toml`.
@@ -318,6 +347,39 @@ mod tests {
         let dir = b.dir.clone();
         b.delete_to_trash().unwrap();
         assert!(!dir.exists());
+    }
+
+    #[test]
+    fn next_drive_id_skips_used_ids() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut b = Bundle::create(tmp.path(), &vm("A")).unwrap();
+        assert_eq!(b.next_drive_id("disk"), "disk0");
+        b.config
+            .drives
+            .push(Drive::new_disk("disk0", DriveInterface::Virtio));
+        b.config
+            .drives
+            .push(Drive::new_disk("disk2", DriveInterface::Virtio));
+        assert_eq!(b.next_drive_id("disk"), "disk1");
+        assert_eq!(b.next_drive_id("cd"), "cd0");
+    }
+
+    #[test]
+    fn import_disk_adds_a_drive() {
+        let Some(img) = crate::disk::tests::real_qemu_img() else {
+            return;
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src.raw");
+        std::fs::write(&src, vec![0u8; 1024 * 1024]).unwrap();
+        let mut b = Bundle::create(tmp.path(), &vm("A")).unwrap();
+        let d = b
+            .import_disk(&img, &src, DriveInterface::Nvme, |_| {})
+            .unwrap();
+        assert_eq!(d.id, "disk0");
+        assert!(b.dir.join("disks/disk0.qcow2").is_file());
+        assert_eq!(Bundle::load(&b.dir).unwrap().config.drives, vec![d]);
+        assert!(src.exists(), "the source is left in place");
     }
 
     #[test]

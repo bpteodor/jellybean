@@ -1,6 +1,10 @@
 //! Disk images, through `qemu-img` (argument vectors only).
 
+use std::ffi::OsStr;
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -121,6 +125,147 @@ impl QemuImg {
     }
 }
 
+impl QemuImg {
+    /// Converts `src` (raw, vmdk, vdi, qcow2, … — whatever `qemu-img` detects) into a
+    /// new qcow2 image at `dst`, calling `on_progress` with 0–100 as it goes.
+    ///
+    /// Writes `dst` with a `.part` suffix first and renames it when done, so a failed
+    /// or interrupted import never leaves a half image under the final name.
+    pub fn convert_to_qcow2(
+        &self,
+        src: &Path,
+        dst: &Path,
+        mut on_progress: impl FnMut(f32),
+    ) -> Result<()> {
+        if dst.exists() {
+            return Err(Error::InvalidConfig(format!(
+                "{} already exists.",
+                dst.display()
+            )));
+        }
+        let src_format = self.info(src)?.format;
+        let mut part = dst.as_os_str().to_owned();
+        part.push(".part");
+        let part = PathBuf::from(part);
+        let args: [&OsStr; 8] = [
+            "convert".as_ref(),
+            "-p".as_ref(),
+            "-f".as_ref(),
+            src_format.as_ref(),
+            "-O".as_ref(),
+            "qcow2".as_ref(),
+            src.as_os_str(),
+            part.as_os_str(),
+        ];
+        let result = run_with_progress(&self.bin, &args, &mut on_progress)
+            .and_then(|()| std::fs::rename(&part, dst).map_err(Error::from));
+        if result.is_err() {
+            let _ = std::fs::remove_file(&part);
+        } else {
+            on_progress(100.0);
+        }
+        result
+    }
+}
+
+/// Output of a running `qemu-img`, read on helper threads.
+enum Output {
+    Progress(f32),
+    Text(String),
+}
+
+/// Runs `program args…`, reporting `(NN.NN/100%)` progress from stdout or stderr.
+/// A non-zero exit becomes [`Error::Qemu`] with the non-progress output.
+fn run_with_progress(
+    program: &Path,
+    args: &[&OsStr],
+    on_progress: &mut dyn FnMut(f32),
+) -> Result<()> {
+    let mut child = Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let (tx, rx) = mpsc::channel();
+    let readers: Vec<_> = [
+        child
+            .stdout
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Read + Send>),
+        child
+            .stderr
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Read + Send>),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|stream| {
+        let tx = tx.clone();
+        std::thread::spawn(move || read_progress(stream, &tx))
+    })
+    .collect();
+    drop(tx);
+
+    let mut text = String::new();
+    for out in rx {
+        match out {
+            Output::Progress(p) => on_progress(p),
+            Output::Text(t) => text.push_str(&t),
+        }
+    }
+    for r in readers {
+        let _ = r.join();
+    }
+    let status = child.wait()?;
+    if !status.success() {
+        return Err(Error::Qemu(format!(
+            "qemu-img {} failed ({status}): {}",
+            args.first()
+                .map(|a| a.to_string_lossy())
+                .unwrap_or_default(),
+            text.trim()
+        )));
+    }
+    Ok(())
+}
+
+/// Splits a stream on `\r` and `\n`, sending progress values and other text.
+fn read_progress(mut stream: impl Read, tx: &mpsc::Sender<Output>) {
+    let mut buf = [0u8; 4096];
+    let mut line = Vec::new();
+    let flush = |line: &mut Vec<u8>| {
+        let s = String::from_utf8_lossy(line).into_owned();
+        line.clear();
+        let msg = match parse_progress(&s) {
+            Some(p) => Output::Progress(p),
+            None if s.trim().is_empty() => return,
+            None => Output::Text(s + "\n"),
+        };
+        let _ = tx.send(msg);
+    };
+    while let Ok(n) = stream.read(&mut buf) {
+        if n == 0 {
+            break;
+        }
+        for &b in &buf[..n] {
+            if b == b'\r' || b == b'\n' {
+                flush(&mut line);
+            } else {
+                line.push(b);
+            }
+        }
+    }
+    flush(&mut line);
+}
+
+/// Parses one `    (12.50/100%)` progress line from `qemu-img -p`.
+pub fn parse_progress(line: &str) -> Option<f32> {
+    let inner = line.trim().strip_prefix('(')?.strip_suffix("/100%)")?;
+    let p: f32 = inner.parse().ok()?;
+    (0.0..=100.0).contains(&p).then_some(p)
+}
+
 /// `3 GiB`, `1.5 GiB`, `512 MiB`.
 pub fn format_size(bytes: u64) -> String {
     const MIB: u64 = 1024 * 1024;
@@ -224,6 +369,88 @@ pub(crate) mod tests {
         let e = img.resize(&path, GIB).unwrap_err();
         assert!(e.to_string().contains("only grow"), "{e}");
         assert_eq!(img.info(&path).unwrap().virtual_size, 5 * GIB);
+    }
+
+    #[test]
+    fn parses_progress_lines() {
+        assert_eq!(parse_progress("    (12.50/100%)"), Some(12.5));
+        assert_eq!(parse_progress("(100.00/100%)"), Some(100.0));
+        assert_eq!(parse_progress("(0.00/100%)"), Some(0.0));
+        assert_eq!(parse_progress("qemu-img: error"), None);
+        assert_eq!(parse_progress("(150.00/100%)"), None);
+    }
+
+    #[test]
+    fn read_progress_splits_on_carriage_returns() {
+        let (tx, rx) = mpsc::channel();
+        let data = b"    (0.00/100%)\r    (50.00/100%)\rwarning: x\n    (100.00/100%)\r";
+        read_progress(&data[..], &tx);
+        drop(tx);
+        let got: Vec<String> = rx
+            .into_iter()
+            .map(|o| match o {
+                Output::Progress(p) => format!("{p}"),
+                Output::Text(t) => t,
+            })
+            .collect();
+        assert_eq!(got, ["0", "50", "warning: x\n", "100"]);
+    }
+
+    #[test]
+    fn convert_raw_to_qcow2_with_progress() {
+        let Some(img) = real_qemu_img() else { return };
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src.img");
+        let data: Vec<u8> = (0..32 * 1024 * 1024u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(&src, data).unwrap();
+        let dst = tmp.path().join("disks/disk1.qcow2");
+        std::fs::create_dir(dst.parent().unwrap()).unwrap();
+        let mut seen = Vec::new();
+        img.convert_to_qcow2(&src, &dst, |p| seen.push(p)).unwrap();
+        let info = img.info(&dst).unwrap();
+        assert_eq!(info.format, "qcow2");
+        assert_eq!(info.virtual_size, 32 * 1024 * 1024);
+        assert_eq!(seen.last(), Some(&100.0));
+        assert!(seen.windows(2).all(|w| w[0] <= w[1]), "{seen:?}");
+        assert!(!tmp.path().join("disks/disk1.qcow2.part").exists());
+        // Existing target: refused.
+        assert!(img.convert_to_qcow2(&src, &dst, |_| {}).is_err());
+    }
+
+    #[test]
+    fn imports_vmdk_and_vdi() {
+        let Some(img) = real_qemu_img() else { return };
+        let tmp = tempfile::tempdir().unwrap();
+        let qcow = tmp.path().join("base.qcow2");
+        img.create_qcow2(&qcow, 1).unwrap();
+        for fmt in ["vmdk", "vdi"] {
+            let src = tmp.path().join(format!("src.{fmt}"));
+            let args: [&OsStr; 6] = [
+                "convert".as_ref(),
+                "-O".as_ref(),
+                fmt.as_ref(),
+                qcow.as_os_str(),
+                src.as_os_str(),
+                "-q".as_ref(),
+            ];
+            run_capture(&img.bin, &args).unwrap();
+            assert_eq!(img.info(&src).unwrap().format, fmt);
+            let dst = tmp.path().join(format!("from-{fmt}.qcow2"));
+            img.convert_to_qcow2(&src, &dst, |_| {}).unwrap();
+            let info = img.info(&dst).unwrap();
+            assert_eq!((info.format.as_str(), info.virtual_size), ("qcow2", GIB));
+        }
+    }
+
+    #[test]
+    fn convert_failure_leaves_nothing_behind() {
+        let Some(img) = real_qemu_img() else { return };
+        let tmp = tempfile::tempdir().unwrap();
+        let dst = tmp.path().join("out.qcow2");
+        let e = img.convert_to_qcow2(&tmp.path().join("missing.vmdk"), &dst, |_| {});
+        assert!(e.is_err());
+        assert!(!dst.exists());
+        assert!(!tmp.path().join("out.qcow2.part").exists());
     }
 
     #[test]
