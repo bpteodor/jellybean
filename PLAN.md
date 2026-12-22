@@ -14,7 +14,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M0** |
-| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
 | Last completed subtask | M0.4.1 |
 | Last updated | 2026-12-22 |
 
@@ -716,3 +716,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M0.3.5 · host CPU count, RAM and free space of the library volume (sysinfo); default library path helper
 2026-12-22 · M0.3.6 · HostInfo + async host_info command; HostView at /host with Refresh, native/emulated per arch, firmware, resources, install hint with Copy
 2026-12-22 · M0.4.1 · README: verified Build from source commands and Check your host section
+2026-12-22 · M0 COMPLETE · awaiting review — see docs/reviews/M0.md
