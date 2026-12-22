@@ -16,8 +16,8 @@
       <div class="sidebar__titlebar" data-tauri-drag-region>
         <AppMark v-if="!mac" :size="20" />
       </div>
-      <nav class="sidebar__nav" aria-label="Pages">
-        <router-link to="/">VMs</router-link>
+      <nav class="sidebar__nav" aria-label="Sidebar">
+        <VmSidebarList />
         <p class="sidebar__heading">Preview pages</p>
         <router-link to="/library">Library</router-link>
         <router-link to="/host">Host</router-link>
@@ -69,6 +69,8 @@ import { useRunnerStore } from './stores/runner'
 import AppMark from './components/art/AppMark.vue'
 import AppToolbar from './components/shell/AppToolbar.vue'
 import SidebarResizer from './components/shell/SidebarResizer.vue'
+import VmSidebarList from './components/sidebar/VmSidebarList.vue'
+import { useLibraryStore } from './stores/library'
 import MIconButton from './components/ui/MIconButton.vue'
 import { PanelLeft } from 'lucide-vue-next'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
@@ -80,11 +82,20 @@ const PAGE_TITLES: Record<string, string> = {
   library: 'Library (preview)',
   host: 'Host',
   gallery: 'Component gallery',
+  vm: 'Virtual Machine',
 }
 
 export default defineComponent({
   name: 'App',
-  components: { AppMark, AppToolbar, MIconButton, MToastStack, PanelLeft, SidebarResizer },
+  components: {
+    AppMark,
+    AppToolbar,
+    MIconButton,
+    MToastStack,
+    PanelLeft,
+    SidebarResizer,
+    VmSidebarList,
+  },
   data() {
     return {
       isDev: import.meta.env.DEV,
@@ -110,6 +121,7 @@ export default defineComponent({
     window.addEventListener('resize', this.onResize)
     this.onResize()
     void this.loadAppVersion()
+    void this.ensureLibrary()
     void this.listen()
     void this.listenRunner()
   },
@@ -120,6 +132,7 @@ export default defineComponent({
     ...mapActions(useAppStore, ['loadAppVersion']),
     ...mapActions(useOpsStore, ['listen']),
     ...mapActions(useRunnerStore, { listenRunner: 'listen' }),
+    ...mapActions(useLibraryStore, { ensureLibrary: 'ensureLoaded' }),
     ...mapActions(useLayoutStore, ['setSidebarWidth', 'setWindowWidth', 'toggleOverlay']),
     onResize() {
       this.setWindowWidth(window.innerWidth)

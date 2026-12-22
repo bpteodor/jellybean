@@ -14,12 +14,16 @@ export type VmEntry = VmEntry_Serialize
 export type VmConfig = VmConfig_Serialize
 export type DriveStatus = DriveStatus_Serialize
 
+let firstLoad: Promise<void> | null = null
+
 export const useLibraryStore = defineStore('library', {
   state: () => ({
     vms: [] as VmEntry[],
     /** Drive images per VM id, filled after each refresh. */
     drives: {} as Record<string, DriveStatus[]>,
     loading: false,
+    /** True after the first refresh finished (successfully or not). */
+    loaded: false,
     error: null as ApiError | null,
   }),
   getters: {
@@ -34,6 +38,12 @@ export const useLibraryStore = defineStore('library', {
     },
   },
   actions: {
+    /** Loads the list once; later calls share the first load. */
+    ensureLoaded(): Promise<void> {
+      if (this.loaded) return Promise.resolve()
+      firstLoad ??= this.refresh().finally(() => (firstLoad = null))
+      return firstLoad
+    },
     /** Reloads the VM list, then the drive sizes of each readable VM. */
     async refresh() {
       this.loading = true
@@ -55,6 +65,7 @@ export const useLibraryStore = defineStore('library', {
         this.error = toApiError(error)
       } finally {
         this.loading = false
+        this.loaded = true
       }
     },
     /** Replaces (or adds) one entry after a change. */

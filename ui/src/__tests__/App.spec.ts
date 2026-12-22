@@ -7,6 +7,7 @@ vi.mock('../bindings', () => ({
   commands: {
     appVersion: vi.fn().mockResolvedValue('1.2.3'),
     getVmStates: vi.fn().mockResolvedValue([]),
+    listVms: vi.fn().mockResolvedValue([]),
   },
   events: {
     opProgress: { listen: vi.fn().mockResolvedValue(() => {}) },

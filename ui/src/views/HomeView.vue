@@ -59,14 +59,14 @@ export default defineComponent({
     },
   },
   async mounted() {
-    const pending: Promise<unknown>[] = [this.refreshLibrary()]
+    const pending: Promise<unknown>[] = [this.ensureLibrary()]
     if (!this.hostInfo) pending.push(this.refreshHost())
     await Promise.all(pending)
     this.loaded = true
   },
   methods: {
     ...mapActions(useHostStore, { refreshHost: 'refresh' }),
-    ...mapActions(useLibraryStore, { refreshLibrary: 'refresh' }),
+    ...mapActions(useLibraryStore, { ensureLibrary: 'ensureLoaded' }),
     create() {
       // The create wizard arrives in M4; until then the Library page holds the create form.
       void this.$router.push('/library')

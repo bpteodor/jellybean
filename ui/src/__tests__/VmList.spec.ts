@@ -1,0 +1,94 @@
+import { describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+const commands = vi.hoisted(() => ({ listVms: vi.fn(), vmDrives: vi.fn().mockResolvedValue([]) }))
+vi.mock('../bindings', () => ({ commands }))
+
+import VmListItem from '../components/sidebar/VmListItem.vue'
+import VmSidebarList from '../components/sidebar/VmSidebarList.vue'
+import { useLibraryStore } from '../stores/library'
+import { useRunnerStore } from '../stores/runner'
+
+describe('VmListItem', () => {
+  it('shows name, OS mark, colour-coded arch badge and state dot', () => {
+    const w = mount(VmListItem, {
+      props: { name: 'Alpine', arch: 'aarch64', os: 'linux', state: 'running', selected: true },
+    })
+    expect(w.get('.vm-item__name').text()).toBe('Alpine')
+    expect(w.find('.os-icon--linux').exists()).toBe(true)
+    const badge = w.get('[data-test="arch"]')
+    expect(badge.text()).toBe('ARM')
+    expect(badge.classes()).toContain('m-badge--arm')
+    expect(w.get('[data-test="dot"]').classes()).toContain('m-status-dot--success')
+    expect(w.classes()).toContain('vm-item--selected')
+    expect(w.attributes('aria-selected')).toBe('true')
+  })
+
+  it('uses the x86 accent and marks unreadable bundles', () => {
+    const x86 = mount(VmListItem, { props: { name: 'Deb', arch: 'x86_64' } })
+    expect(x86.get('[data-test="arch"]').classes()).toContain('m-badge--x86')
+    const broken = mount(VmListItem, { props: { name: 'old', error: 'bad toml' } })
+    expect(broken.classes()).toContain('vm-item--broken')
+    expect(broken.attributes('title')).toBe('bad toml')
+    expect(broken.find('[data-test="dot"]').exists()).toBe(false)
+  })
+})
+
+function cfg(id: string, name: string, arch = 'x86_64') {
+  return {
+    path: `/l/${id}`,
+    folder_name: name,
+    error: null,
+    config: { id, name, arch, os: 'linux', icon: null, drives: [] },
+  }
+}
+
+describe('VmSidebarList', () => {
+  it('lists VMs with run states and selects through the route', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    commands.listVms.mockResolvedValue([
+      cfg('a', 'Alpine', 'aarch64'),
+      cfg('b', 'Debian'),
+      { path: '/l/x', folder_name: 'Broken', error: 'bad', config: null },
+    ])
+    await useLibraryStore().ensureLoaded()
+    useRunnerStore().apply({ id: 'b', state: { state: 'paused' }, accel: null })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<p/>' } },
+        { path: '/vm/:id', component: { template: '<p/>' } },
+      ],
+    })
+    await router.push('/vm/a')
+    const w = mount(VmSidebarList, { global: { plugins: [pinia, router] } })
+    expect(w.findAll('.vm-item').map((i) => i.get('.vm-item__name').text())).toEqual([
+      'Alpine',
+      'Debian',
+      'Broken',
+    ])
+    expect(w.get('[data-test="vm-item-a"]').classes()).toContain('vm-item--selected')
+    expect(w.get('[data-test="vm-item-b"] .vm-item__state').text()).toBe('Paused')
+    await w.get('[data-test="vm-item-b"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/vm/b')
+    expect(w.get('[data-test="vm-item-b"]').classes()).toContain('vm-item--selected')
+    await w.get('[data-test="vm-item-/l/x"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/vm/b')
+  })
+
+  it('shares one load between callers', async () => {
+    setActivePinia(createPinia())
+    commands.listVms.mockClear()
+    commands.listVms.mockResolvedValue([])
+    const store = useLibraryStore()
+    await Promise.all([store.ensureLoaded(), store.ensureLoaded()])
+    await store.ensureLoaded()
+    expect(commands.listVms).toHaveBeenCalledTimes(1)
+    expect(store.loaded).toBe(true)
+  })
+})
