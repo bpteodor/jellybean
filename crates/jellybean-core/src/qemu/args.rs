@@ -75,6 +75,9 @@ fn common(a: &mut Args, vm: &VmConfig) {
     a.opt("-qmp", format!("unix:{QMP_SOCKET},server=on,wait=off"));
     a.opt("-pidfile", PIDFILE);
     a.opt("-display", "none");
+    // The first serial port always goes to a file (QEMU truncates it on open), so a
+    // headless guest's console can be read and streamed to the UI.
+    a.opt("-serial", format!("file:{SERIAL_LOG}"));
 }
 
 /// The `-cpu` model: `host` and `max` mean "the best available", which is `host`
@@ -406,6 +409,7 @@ pub(crate) mod tests {
         assert_eq!(value(&args, "-qmp"), "unix:run/qmp.sock,server=on,wait=off");
         assert_eq!(value(&args, "-pidfile"), "run/qemu.pid");
         assert_eq!(value(&args, "-display"), "none");
+        assert_eq!(value(&args, "-serial"), "file:run/serial.log");
         assert_eq!(value(&args, "-accel"), "hvf");
         assert!(args.contains(&"-nodefaults".to_string()));
         assert!(args.contains(&"-no-user-config".to_string()));
