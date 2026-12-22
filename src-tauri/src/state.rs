@@ -15,6 +15,8 @@ pub struct AppState {
     root: Option<PathBuf>,
     /// Runs QEMU and tracks every VM's state.
     pub supervisor: Supervisor,
+    /// Serial output followers, for `serial_tail`.
+    pub serial: crate::serial::SerialFollowers,
     /// Whether quitting was approved while VMs run.
     pub quit: crate::quit::QuitGate,
 }

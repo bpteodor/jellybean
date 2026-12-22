@@ -3,6 +3,7 @@
 pub mod commands;
 pub mod quit;
 pub mod runner;
+pub mod serial;
 pub mod state;
 pub mod vms;
 
@@ -37,8 +38,14 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::resume_vm,
             runner::reset_vm,
             runner::get_vm_states,
+            serial::serial_tail,
+            serial::serial_untail,
         ])
-        .events(collect_events![vms::OpProgress, runner::VmStateChanged])
+        .events(collect_events![
+            vms::OpProgress,
+            runner::VmStateChanged,
+            serial::VmSerial
+        ])
         .typ::<jellybean_core::error::ErrorPayload>()
 }
 

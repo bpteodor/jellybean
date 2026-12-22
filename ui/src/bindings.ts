@@ -58,11 +58,20 @@ export const commands = {
 	 * load. VMs not listed are Stopped. Changes then arrive as `vm-state` events.
 	 */
 	getVmStates: (options?: InvokeOptions) => __TAURI_INVOKE<VmStateChanged_Serialize[]>("get_vm_states", undefined, options),
+	/**
+	 * Streams the VM's `run/serial.log` as `vm-serial` events: first up to 64 KiB of what
+	 * is there, then new output as QEMU writes it, across reboots, until `serial_untail`.
+	 * Calling it again starts over with the backlog.
+	 */
+	serialTail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("serial_tail", { id }, options),
+	/** Stops streaming the VM's serial output. */
+	serialUntail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("serial_untail", { id }, options),
 };
 
 /** Events */
 export const events = {
 	opProgress: makeEvent<OpProgress, OpProgress>("op-progress"),
+	vmSerial: makeEvent<VmSerial, VmSerial>("vm-serial"),
 	vmState: makeEvent<VmStateChanged_Serialize, VmStateChanged_Deserialize>("vm-state"),
 };
 
@@ -655,6 +664,14 @@ export type VmPreset_Serialize = {
 	config: VmConfig_Serialize,
 	/**  Suggested size of the new disk. */
 	disk_gib: number,
+};
+
+/**  New serial output of a VM. Sent to the UI as the `vm-serial` event. */
+export type VmSerial = {
+	id: string,
+	chunk: string,
+	/**  The log started over (the VM booted again): clear what is shown first. */
+	reset: boolean,
 };
 
 /**  Where a VM is in its life cycle. */

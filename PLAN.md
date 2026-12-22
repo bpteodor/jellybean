@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.4.5 |
+| Last completed subtask | M2.4.6 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -305,8 +305,10 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   from other fields needs reading `crates/jellybean-core/src/config/`, which the agent's permission
   rules block (see M2.1.8). Also for review: `rename_vm` and `delete_vm` are not locked yet;
   deleting a running VM's bundle should probably be refused too.
-- [ ] **M2.4.6** Serial tail stream
+- [x] **M2.4.6** Serial tail stream
   `serial_tail(id)` streams new lines of `run/serial.log` as `vm-serial { id, chunk }` events.
+  NOTE: the event also carries `reset: bool` (log truncated by a new boot), and `serial_untail(id)`
+  stops a stream. Chunks include partial lines, so prompts like `login: ` show up at once.
 
 ### M2.5 Headless tests & debug controls
 - [ ] **M2.5.1** Test image fetcher
@@ -789,3 +791,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.4.3 · pause_vm / resume_vm / reset_vm send QMP stop / cont / system_reset; the state changes only from STOP/RESUME events; wrong-state and not-ready calls are refused; fake-QMP and real-QEMU tests
 2026-12-22 · M2.4.4 · vm-state { id, state, accel } event forwarded from the supervisor broadcast (subscribed before adoption; full resend after lag); get_vm_states for the initial load; app start checked with tauri dev
 2026-12-22 · M2.4.5 · edit lock: update_vm refuses any config change (Error::Busy) while the VM's QEMU runs; unchanged saves and stopped/crashed VMs pass
+2026-12-22 · M2.4.6 · serial_tail / serial_untail: SerialTail polls run/serial.log every 100 ms (64 KiB backlog first, partial lines, split UTF-8 kept, truncation → reset), emitted as vm-serial { id, chunk, reset }; real-QEMU test sees UEFI output

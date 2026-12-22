@@ -8,8 +8,8 @@ use std::time::Duration;
 use jellybean_core::config::{preset, NetworkMode};
 use jellybean_core::host::{HostInfo, SearchPaths};
 use jellybean_core::library::{HostLimits, Tools};
-use jellybean_core::qemu::{build_args, pick_accel, LaunchContext};
-use jellybean_core::runner::{LaunchSpec, ShutdownOutcome, Supervisor, VmState};
+use jellybean_core::qemu::{build_args, pick_accel, LaunchContext, SERIAL_LOG};
+use jellybean_core::runner::{LaunchSpec, SerialTail, ShutdownOutcome, Supervisor, VmState};
 use jellybean_core::{Arch, Library, OsKind, QemuImg};
 use uuid::Uuid;
 
@@ -61,6 +61,19 @@ async fn start_pause_resume_adopt_quit() {
     let sup = Supervisor::new();
     sup.start(&bundle, &spec).unwrap();
     wait_for(&sup, id, VmState::Running).await;
+    // The UEFI firmware writes to the serial port, which goes to run/serial.log.
+    let mut tail = SerialTail::new(bundle.dir.join(SERIAL_LOG));
+    let mut serial = String::new();
+    for _ in 0..100 {
+        if let Some(c) = tail.read_new().unwrap() {
+            serial.push_str(&c.text);
+        }
+        if !serial.trim().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(!serial.trim().is_empty(), "no serial output");
     sup.pause(id).await.unwrap();
     wait_for(&sup, id, VmState::Paused).await;
     sup.reset(id).await.unwrap();
