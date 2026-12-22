@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.3.3 |
+| Last completed subtask | M3.3.4 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -370,7 +370,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
 - [x] **M3.3.3** Context menu
   Start, Stop, Pause, Edit, Clone, Show in Finder, Delete — items disabled per state.
   NOTE: Edit and Clone stay disabled until the settings editor and clone exist (M4.4, M4.5.1).
-- [ ] **M3.3.4** Keyboard navigation
+- [x] **M3.3.4** Keyboard navigation
   Arrow keys move selection, Enter starts the VM, ⌫ asks to delete.
 
 ### M3.4 VM detail page
@@ -813,3 +813,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.3.1 · VmListItem (OS mark, name, ARM/x86 colour-coded badge, state text + status dot, selected/hover styles, unreadable bundles marked) in a VmSidebarList fed by the library and runner stores; selection is the route /vm/:id (placeholder VmDetailView until M3.4); library ensureLoaded() shares the first load; tests
 2026-12-22 · M3.3.2 · sidebar search (name, OS family/mark, arch aliases like arm/aarch64/amd64; all words; Esc clears) and sort menu (Name, Last used, Status; persisted); VmEntry.last_used from the newest qemu-*.log name (core logs::last_started), stamped in the UI when a VM starts; reusable MMenu popup (keyboard, radio items, stays in the window); tests
 2026-12-22 · M3.3.3 · right-click context menu on sidebar VMs: Start, Shut Down, Pause/Resume, Edit Settings…, Clone…, Show in Finder, Move to Trash… — enabled per run state (Edit/Clone disabled until M4); delete asks in an MConfirmDialog and leaves the VM page; failures and shutdown timeouts become toasts; tests
+2026-12-22 · M3.3.4 · keyboard navigation in the sidebar list (focusable listbox with aria-activedescendant): ↑/↓/Home/End move the selection over readable VMs, ↓ in the search field enters the list, Enter starts a stopped VM, ⌫/Delete asks to move it to the Trash; test

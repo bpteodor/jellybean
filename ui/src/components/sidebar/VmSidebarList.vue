@@ -11,6 +11,7 @@
           data-test="vm-search"
           @input="setVmQuery(($event.target as HTMLInputElement).value)"
           @keydown.esc="setVmQuery('')"
+          @keydown.down.prevent="focusList"
         />
       </label>
       <MIconButton
@@ -51,7 +52,16 @@
       @confirm="confirmDelete"
       @cancel="deleting = null"
     />
-    <div class="vm-list" role="listbox" aria-label="Virtual machines" data-test="vm-list">
+    <div
+      ref="list"
+      class="vm-list"
+      role="listbox"
+      aria-label="Virtual machines"
+      tabindex="0"
+      :aria-activedescendant="selectedRow ? itemDomId(selectedRow) : undefined"
+      data-test="vm-list"
+      @keydown="onListKeydown"
+    >
       <p v-if="!loaded" class="vm-list__note">Loading…</p>
       <p v-else-if="allRows.length === 0" class="vm-list__note">No VMs yet</p>
       <p v-else-if="rows.length === 0" class="vm-list__note" data-test="vm-no-match">
@@ -59,6 +69,7 @@
       </p>
       <VmListItem
         v-for="row in rows"
+        :id="itemDomId(row)"
         :key="row.key"
         :name="row.name"
         :arch="row.arch"
@@ -145,6 +156,13 @@ export default defineComponent({
     rows(): VmRow[] {
       return filterAndSort(this.allRows, this.vmQuery, this.vmSort)
     },
+    /** Rows that can be selected (readable bundles), in display order. */
+    selectableRows(): VmRow[] {
+      return this.rows.filter((r) => r.id !== null)
+    },
+    selectedRow(): VmRow | null {
+      return this.rows.find((r) => r.id !== null && r.id === this.selectedId) ?? null
+    },
     contextItems(): MenuItem[] {
       return this.contextRow ? vmMenuItems(this.contextRow.state) : []
     },
@@ -164,6 +182,57 @@ export default defineComponent({
     ...mapActions(useRunnerStore, ['start', 'pause', 'resume', 'shutDown']),
     ...mapActions(useLibraryStore, ['remove', 'showInFinder']),
     ...mapActions(useToastsStore, { toast: 'push' }),
+    itemDomId(row: VmRow): string {
+      return `vm-option-${row.id ?? row.key.replace(/[^a-zA-Z0-9_-]/g, '_')}`
+    },
+    focusList() {
+      ;(this.$refs.list as HTMLElement | undefined)?.focus()
+      if (!this.selectedRow && this.selectableRows[0]) this.select(this.selectableRows[0])
+    },
+    /** ↑/↓ (and Home/End) move the selection, Enter starts, ⌫/Delete asks to move to the Trash. */
+    onListKeydown(event: KeyboardEvent) {
+      const list = this.selectableRows
+      if (list.length === 0) return
+      const current = this.selectedRow ? list.indexOf(this.selectedRow) : -1
+      const row = this.selectedRow
+      let next: number | null = null
+      switch (event.key) {
+        case 'ArrowDown':
+          next = current < 0 ? 0 : Math.min(list.length - 1, current + 1)
+          break
+        case 'ArrowUp':
+          next = current < 0 ? list.length - 1 : Math.max(0, current - 1)
+          break
+        case 'Home':
+          next = 0
+          break
+        case 'End':
+          next = list.length - 1
+          break
+        case 'Enter':
+          if (row && (row.state === 'stopped' || row.state === 'crashed')) {
+            void this.runAction('start', row)
+          }
+          break
+        case 'Backspace':
+        case 'Delete':
+          if (row && (row.state === 'stopped' || row.state === 'crashed')) {
+            void this.runAction('delete', row)
+          }
+          break
+        default:
+          return
+      }
+      event.preventDefault()
+      if (next !== null && list[next]) {
+        this.select(list[next])
+        void this.$nextTick(() =>
+          document
+            .getElementById(this.itemDomId(list[next]!))
+            ?.scrollIntoView?.({ block: 'nearest' }),
+        )
+      }
+    },
     openContextMenu(event: MouseEvent, row: VmRow) {
       if (!row.id) return
       this.contextRow = row
@@ -282,6 +351,12 @@ export default defineComponent({
   outline: none;
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
+}
+.vm-list:focus {
+  outline: none;
+}
+.vm-list:focus-visible :deep(.vm-item--selected) {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .vm-list {
   display: flex;

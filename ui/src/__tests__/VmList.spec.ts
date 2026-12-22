@@ -180,4 +180,63 @@ describe('VmSidebarList', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     w.unmount()
   })
+
+  it('moves the selection with arrow keys, starts with Enter and asks to delete with ⌫', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    localStorage.clear()
+    commands.listVms.mockResolvedValue([
+      cfg('a', 'Alpine'),
+      { path: '/l/x', folder_name: 'Broken', error: 'bad', config: null, last_used: null },
+      cfg('c', 'Centos'),
+    ])
+    commands.startVm.mockReset()
+    commands.startVm.mockResolvedValue(null)
+    await useLibraryStore().ensureLoaded()
+    useRunnerStore().apply({ id: 'c', state: { state: 'running' }, accel: null })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<p/>' } },
+        { path: '/vm/:id', component: { template: '<p/>' } },
+      ],
+    })
+    await router.push('/')
+    const w = mount(VmSidebarList, {
+      global: { plugins: [pinia, router] },
+      attachTo: document.body,
+    })
+    const list = w.get('[data-test="vm-list"]')
+    const press = async (key: string) => {
+      await list.trigger('keydown', { key })
+      await flushPromises()
+    }
+
+    // From the search field, ↓ enters the list and selects the first VM.
+    await w.get('[data-test="vm-search"]').trigger('keydown', { key: 'ArrowDown' })
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/vm/a')
+    expect(document.activeElement).toBe(list.element)
+    expect(list.attributes('aria-activedescendant')).toBe('vm-option-a')
+
+    await press('ArrowDown') // skips the unreadable bundle
+    expect(router.currentRoute.value.path).toBe('/vm/c')
+    await press('ArrowDown') // stays on the last
+    expect(router.currentRoute.value.path).toBe('/vm/c')
+
+    await press('Enter') // c is running: nothing to start
+    await press('Backspace') // and it can't be deleted while running
+    expect(commands.startVm).not.toHaveBeenCalled()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    await press('Home')
+    expect(router.currentRoute.value.path).toBe('/vm/a')
+    await press('Enter')
+    expect(commands.startVm).toHaveBeenCalledWith('a')
+    await press('Backspace')
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Move “Alpine” to the Trash?',
+    )
+    w.unmount()
+  })
 })
