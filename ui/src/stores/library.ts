@@ -102,6 +102,28 @@ export const useLibraryStore = defineStore('library', {
         throw apiError
       }
     },
+    /**
+     * Puts `iso` in the VM's first CD drive, adding a drive when it has none
+     * (SATA on x86_64, USB on ARM).
+     */
+    async attachIso(config: VmConfig, iso: string): Promise<VmEntry> {
+      const drives = config.drives.map((d) => ({ ...d }))
+      const cd = drives.find((d) => d.kind === 'cdrom')
+      if (cd) cd.path = iso
+      else {
+        let n = 0
+        while (drives.some((d) => d.id === `cd${n}`)) n++
+        drives.push({
+          id: `cd${n}`,
+          kind: 'cdrom',
+          interface: config.arch === 'x86_64' ? 'sata' : 'usb',
+          path: iso,
+          read_only: true,
+          removable: true,
+        })
+      }
+      return await this.update({ ...config, drives })
+    },
     async showInFinder(id: string) {
       await call(commands.showVmInFinder, id)
     },

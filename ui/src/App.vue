@@ -20,6 +20,7 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { useAppStore } from './stores/app'
 import { useOpsStore } from './stores/ops'
+import { useRunnerStore } from './stores/runner'
 
 export default defineComponent({
   name: 'App',
@@ -29,10 +30,12 @@ export default defineComponent({
   created() {
     void this.loadAppVersion()
     void this.listen()
+    void this.listenRunner()
   },
   methods: {
     ...mapActions(useAppStore, ['loadAppVersion']),
     ...mapActions(useOpsStore, ['listen']),
+    ...mapActions(useRunnerStore, { listenRunner: 'listen' }),
   },
 })
 </script>

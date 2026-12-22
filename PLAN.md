@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.5.3 |
+| Last completed subtask | M2.5.4 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -318,7 +318,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   Ignored-by-default test: boot Alpine aarch64 ISO, assert "login:" in `serial.log` within 120 s, then quit.
 - [x] **M2.5.3** Serial boot test (x86 under TCG)
   Same for x86_64 under TCG with a 300 s timeout. `scripts/e2e.sh` runs both.
-- [ ] **M2.5.4** Debug controls
+- [x] **M2.5.4** Debug controls
   Library page: "Attach ISO…", Start / Pause / Resume / Shut down / Force stop buttons, state badge, accel shown.
 - [ ] **M2.5.5** Live serial panel
   Monospace panel that shows `vm-serial` output live, auto-scrolls, with a Clear button.
@@ -795,3 +795,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.5.1 · scripts/fetch-test-images.sh: reads Alpine latest-releases.yaml (ALPINE_BRANCH, default latest-stable), downloads alpine-virt ISOs for x86_64 and aarch64 into ~/.cache/jellybean-test, verifies SHA-256, links alpine-virt-<arch>.iso; fetched 3.25.1
 2026-12-22 · M2.5.2 · ignored test boot_alpine::alpine_aarch64_boots_to_login: Alpine 3.25.1 aarch64 ISO via the supervisor, "login:" on serial after 11 s (hvf), then force stop
 2026-12-22 · M2.5.3 · ignored test alpine_x86_64_boots_to_login_under_tcg (accel forced to TCG, 300 s limit; login after 11 s here); scripts/e2e.sh fetches the ISOs and runs both boot tests (passes, ~25 s)
+2026-12-22 · M2.5.4 · Library page: State column (badge + Native/Emulated accel with reason), Start / Attach ISO… (stopped), Pause / Resume / Shut down / Force stop (running), Force stop highlighted after a shutdown timeout, edit/import/delete disabled while running; runner Pinia store fed by vm-state + get_vm_states

@@ -4,8 +4,14 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 vi.mock('../bindings', () => ({
-  commands: { appVersion: vi.fn().mockResolvedValue('1.2.3') },
-  events: { opProgress: { listen: vi.fn().mockResolvedValue(() => {}) } },
+  commands: {
+    appVersion: vi.fn().mockResolvedValue('1.2.3'),
+    getVmStates: vi.fn().mockResolvedValue([]),
+  },
+  events: {
+    opProgress: { listen: vi.fn().mockResolvedValue(() => {}) },
+    vmState: { listen: vi.fn().mockResolvedValue(() => {}) },
+  },
 }))
 
 import App from '../App.vue'

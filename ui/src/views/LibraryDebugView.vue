@@ -4,7 +4,8 @@
       <div>
         <h1>Library</h1>
         <p class="muted">
-          Preview page: every VM bundle in your library. The real VM list arrives in M3.
+          Preview page: every VM bundle in your library, with debug run controls. The real VM list
+          arrives in M3.
         </p>
       </div>
       <button class="btn" :disabled="loading" data-test="refresh" @click="refresh">
@@ -31,6 +32,7 @@
             <th class="num">Cores</th>
             <th class="num">Memory</th>
             <th class="num">Disk</th>
+            <th>State</th>
             <th />
           </tr>
         </thead>
@@ -74,6 +76,7 @@
                 MB
               </td>
               <td class="num">{{ diskLabel(vm.config.id) }}</td>
+              <td />
               <td class="actions">
                 <button class="btn small primary" :disabled="busy" data-test="save" @click="save">
                   Save
@@ -90,13 +93,83 @@
               <td class="num">{{ vm.config.system.cores }}</td>
               <td class="num">{{ formatMib(vm.config.system.memory_mib) }}</td>
               <td class="num">{{ diskLabel(vm.config.id) }}</td>
+              <td class="state-cell">
+                <span
+                  class="badge"
+                  :class="runState(vm.config.id)"
+                  :data-test="`state-${vm.config.name}`"
+                  >{{ stateLabel(runState(vm.config.id)) }}</span
+                >
+                <span
+                  v-if="accelOf(vm.config.id)"
+                  class="accel muted"
+                  :title="accelOf(vm.config.id)?.reason"
+                  data-test="accel"
+                  >{{ accelLabel(vm.config.id) }}</span
+                >
+              </td>
               <td class="actions">
-                <button class="btn small" data-test="edit" @click="startEdit(vm.config)">
+                <template v-if="!active(vm.config.id)">
+                  <button
+                    class="btn small primary"
+                    :disabled="pending[vm.config.id]"
+                    data-test="start"
+                    @click="act(vm.config.id, () => start(vm.config!.id))"
+                  >
+                    Start
+                  </button>
+                  <button class="btn small" data-test="attach-iso" @click="chooseIso(vm.config)">
+                    Attach ISO…
+                  </button>
+                </template>
+                <template v-else>
+                  <button
+                    v-if="runState(vm.config.id) === 'running'"
+                    class="btn small"
+                    :disabled="pending[vm.config.id]"
+                    data-test="pause"
+                    @click="act(vm.config.id, () => pause(vm.config!.id))"
+                  >
+                    Pause
+                  </button>
+                  <button
+                    v-if="runState(vm.config.id) === 'paused'"
+                    class="btn small"
+                    :disabled="pending[vm.config.id]"
+                    data-test="resume"
+                    @click="act(vm.config.id, () => resume(vm.config!.id))"
+                  >
+                    Resume
+                  </button>
+                  <button
+                    v-if="runState(vm.config.id) === 'running'"
+                    class="btn small"
+                    :disabled="pending[vm.config.id]"
+                    data-test="shutdown"
+                    @click="shutDownVm(vm.config)"
+                  >
+                    Shut down
+                  </button>
+                  <button
+                    class="btn small"
+                    :class="{ danger: offerForce[vm.config.id] }"
+                    data-test="force-stop"
+                    @click="act(vm.config.id, () => forceStop(vm.config!.id))"
+                  >
+                    Force stop
+                  </button>
+                </template>
+                <button
+                  class="btn small"
+                  :disabled="active(vm.config.id)"
+                  data-test="edit"
+                  @click="startEdit(vm.config)"
+                >
                   Edit
                 </button>
                 <button
                   class="btn small"
-                  :disabled="isImporting(vm.config.id)"
+                  :disabled="isImporting(vm.config.id) || active(vm.config.id)"
                   data-test="import"
                   @click="chooseAndImport(vm.config)"
                 >
@@ -117,6 +190,7 @@
                 <button
                   v-else
                   class="btn small"
+                  :disabled="active(vm.config.id)"
                   data-test="delete"
                   @click="confirmDelete = vm.config.id"
                 >
@@ -129,7 +203,7 @@
               class="op-row"
               :data-test="`import-${vm.config.name}`"
             >
-              <td colspan="7">
+              <td colspan="8">
                 <div class="op">
                   <span class="op-label">{{ importOp(vm.config.id)?.label }}</span>
                   <ProgressBar
@@ -142,7 +216,7 @@
             </tr>
             <tr v-else-if="!vm.config" class="broken" data-test="broken">
               <td class="name">{{ vm.folder_name }}</td>
-              <td colspan="6" class="warn-text">Can't be read: {{ vm.error }}</td>
+              <td colspan="7" class="warn-text">Can't be read: {{ vm.error }}</td>
             </tr>
           </template>
         </tbody>
@@ -158,6 +232,7 @@ import { mapActions, mapState } from 'pinia'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useLibraryStore, type VmConfig } from '../stores/library'
 import { newOpId, useOpsStore, type Op } from '../stores/ops'
+import { isActive, useRunnerStore, type RunState } from '../stores/runner'
 import type { DriveInterface } from '../bindings'
 import CreateVmForm from '../components/CreateVmForm.vue'
 import ProgressBar from '../components/ProgressBar.vue'
@@ -167,6 +242,19 @@ const DISK_FILTERS = [
   { name: 'Disk images', extensions: ['qcow2', 'img', 'raw', 'vmdk', 'vdi', 'vhd', 'vhdx'] },
   { name: 'All files', extensions: ['*'] },
 ]
+/** File types offered by "Attach ISO…". */
+const ISO_FILTERS = [
+  { name: 'Disc images', extensions: ['iso', 'img'] },
+  { name: 'All files', extensions: ['*'] },
+]
+const STATE_LABELS: Record<RunState, string> = {
+  stopped: 'Stopped',
+  starting: 'Starting',
+  running: 'Running',
+  paused: 'Paused',
+  stopping: 'Stopping',
+  crashed: 'Crashed',
+}
 import { toApiError } from '../api'
 import { archLabel, formatBytes, formatMib, osLabel } from '../format'
 
@@ -183,11 +271,16 @@ export default defineComponent({
       confirmDelete: null as string | null,
       /** Running import operation id per VM id. */
       imports: {} as Record<string, string>,
+      /** VM ids with a run command in flight. */
+      pending: {} as Record<string, boolean>,
+      /** VM ids whose guest ignored "Shut down": Force stop is highlighted. */
+      offerForce: {} as Record<string, boolean>,
     }
   },
   computed: {
     ...mapState(useLibraryStore, ['vms', 'loading', 'error', 'diskBytes']),
     ...mapState(useOpsStore, ['ops']),
+    ...mapState(useRunnerStore, ['runOf']),
   },
   mounted() {
     void this.refresh()
@@ -201,7 +294,52 @@ export default defineComponent({
       'remove',
       'importDisk',
     ]),
+    ...mapActions(useLibraryStore, ['attachIso']),
     ...mapActions(useOpsStore, { removeOp: 'remove' }),
+    ...mapActions(useRunnerStore, ['start', 'pause', 'resume', 'shutDown', 'forceStop']),
+    runState(id: string): RunState {
+      return this.runOf(id).state.state
+    },
+    active(id: string): boolean {
+      return isActive(this.runState(id))
+    },
+    stateLabel(state: RunState): string {
+      return STATE_LABELS[state]
+    },
+    accelOf(id: string) {
+      return this.runOf(id).accel
+    },
+    accelLabel(id: string): string {
+      const a = this.accelOf(id)
+      if (!a) return ''
+      return `${a.native ? 'Native' : 'Emulated'} · ${a.accel.toUpperCase()}`
+    },
+    /** Runs a lifecycle command for VM `id`, one at a time per VM. */
+    async act(id: string, action: () => Promise<unknown>): Promise<boolean> {
+      this.pending[id] = true
+      this.offerForce[id] = false
+      try {
+        return await this.run(action)
+      } finally {
+        delete this.pending[id]
+      }
+    },
+    async shutDownVm(config: VmConfig) {
+      let outcome: string | null = null
+      await this.act(config.id, async () => {
+        outcome = await this.shutDown(config.id)
+      })
+      if (outcome === 'timed_out') {
+        this.offerForce[config.id] = true
+        this.actionError = `"${config.name}" did not power off in time. Use Force stop to turn it off.`
+      }
+    },
+    /** Asks for an ISO and puts it in the VM's CD drive. */
+    async chooseIso(config: VmConfig) {
+      const iso = await open({ multiple: false, directory: false, filters: ISO_FILTERS })
+      if (typeof iso !== 'string') return
+      await this.run(() => this.attachIso(config, iso))
+    },
     importOp(id: string): Op | undefined {
       const opId = this.imports[id]
       return opId ? this.ops[opId] : undefined
@@ -426,6 +564,32 @@ th {
 }
 .num-input.wide {
   width: 80px;
+}
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.badge.running {
+  color: var(--ok);
+  border-color: currentColor;
+}
+.badge.paused,
+.badge.starting,
+.badge.stopping {
+  color: var(--warn);
+  border-color: currentColor;
+}
+.badge.crashed {
+  color: var(--danger);
+  border-color: currentColor;
+}
+.accel {
+  margin-left: 8px;
+  font-size: 12px;
 }
 .btn:disabled {
   opacity: 0.6;

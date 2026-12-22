@@ -12,6 +12,11 @@ const commands = vi.hoisted(() => ({
   renameVm: vi.fn(),
   deleteVm: vi.fn(),
   importDisk: vi.fn(),
+  startVm: vi.fn(),
+  pauseVm: vi.fn(),
+  resumeVm: vi.fn(),
+  shutdownVm: vi.fn(),
+  killVm: vi.fn(),
 }))
 vi.mock('../bindings', () => ({
   commands,
@@ -22,6 +27,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 
 import LibraryDebugView from '../views/LibraryDebugView.vue'
 import { useOpsStore } from '../stores/ops'
+import { useRunnerStore } from '../stores/runner'
 
 function vm(name: string, arch: 'aarch64' | 'x86_64', id: string) {
   return {
@@ -298,5 +304,86 @@ describe('LibraryDebugView', () => {
     expect(commands.createVm).toHaveBeenCalledTimes(1)
     expect(commands.createVm.mock.calls[0][0].system.memory_mib).toBe(2048)
     wrapper.unmount()
+  })
+
+  it('shows run state and offers the controls that fit it', async () => {
+    commands.listVms.mockResolvedValue([vm('Alpine', 'aarch64', 'id-r')])
+    const wrapper = mountView()
+    await flushPromises()
+    const runner = useRunnerStore()
+    const row = () => wrapper.get('[data-test="vm-Alpine"]')
+    expect(wrapper.get('[data-test="state-Alpine"]').text()).toBe('Stopped')
+    expect(row().find('[data-test="pause"]').exists()).toBe(false)
+
+    await row().get('[data-test="start"]').trigger('click')
+    await flushPromises()
+    expect(commands.startVm).toHaveBeenCalledWith('id-r')
+
+    const accel = { accel: 'hvf' as const, native: true, reason: 'Runs on the hypervisor.' }
+    runner.apply({ id: 'id-r', state: { state: 'running' }, accel })
+    await flushPromises()
+    expect(wrapper.get('[data-test="state-Alpine"]').text()).toBe('Running')
+    expect(row().get('[data-test="accel"]').text()).toBe('Native · HVF')
+    expect(row().find('[data-test="start"]').exists()).toBe(false)
+    expect(row().get('[data-test="edit"]').attributes('disabled')).toBeDefined()
+    expect(row().get('[data-test="delete"]').attributes('disabled')).toBeDefined()
+
+    await row().get('[data-test="pause"]').trigger('click')
+    expect(commands.pauseVm).toHaveBeenCalledWith('id-r')
+    runner.apply({ id: 'id-r', state: { state: 'paused' }, accel })
+    await flushPromises()
+    await row().get('[data-test="resume"]').trigger('click')
+    expect(commands.resumeVm).toHaveBeenCalledWith('id-r')
+    runner.apply({ id: 'id-r', state: { state: 'running' }, accel })
+    await flushPromises()
+
+    // The guest ignores the power button: Force stop is offered.
+    commands.shutdownVm.mockResolvedValue('timed_out')
+    await row().get('[data-test="shutdown"]').trigger('click')
+    await flushPromises()
+    expect(commands.shutdownVm).toHaveBeenCalledWith('id-r', null)
+    expect(wrapper.get('[data-test="action-error"]').text()).toContain('did not power off')
+    expect(row().get('[data-test="force-stop"]').classes()).toContain('danger')
+    await row().get('[data-test="force-stop"]').trigger('click')
+    await flushPromises()
+    expect(commands.killVm).toHaveBeenCalledWith('id-r')
+    runner.apply({ id: 'id-r', state: { state: 'stopped' }, accel })
+    await flushPromises()
+    expect(row().find('[data-test="start"]').exists()).toBe(true)
+  })
+
+  it('attaches an ISO to the CD drive, adding one when missing', async () => {
+    const x86 = vm('Alpine x86', 'x86_64', 'id-x')
+    commands.listVms.mockResolvedValue([x86])
+    commands.updateVm.mockImplementation(async (config) => ({ ...x86, config }))
+    const wrapper = mountView()
+    await flushPromises()
+    dialogOpen.mockResolvedValue('/isos/alpine.iso')
+    await wrapper.get('[data-test="attach-iso"]').trigger('click')
+    await flushPromises()
+    expect(commands.updateVm.mock.calls[0][0].drives).toEqual([
+      {
+        id: 'cd0',
+        kind: 'cdrom',
+        interface: 'sata',
+        path: '/isos/alpine.iso',
+        read_only: true,
+        removable: true,
+      },
+    ])
+
+    // Now the drive exists: a second ISO replaces the first.
+    dialogOpen.mockResolvedValue('/isos/other.iso')
+    await wrapper.get('[data-test="attach-iso"]').trigger('click')
+    await flushPromises()
+    const drives = commands.updateVm.mock.calls[1][0].drives
+    expect(drives).toHaveLength(1)
+    expect(drives[0].path).toBe('/isos/other.iso')
+
+    // Cancelled dialog: nothing changes.
+    dialogOpen.mockResolvedValue(null)
+    await wrapper.get('[data-test="attach-iso"]').trigger('click')
+    await flushPromises()
+    expect(commands.updateVm).toHaveBeenCalledTimes(2)
   })
 })
