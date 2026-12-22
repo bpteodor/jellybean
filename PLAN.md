@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.1.7 |
+| Last completed subtask | M2.1.8 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -248,8 +248,11 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   `-netdev user,id=net0[,hostfwd=…]` + `-device <nic_model>,netdev=net0,mac=…`; `None` adds nothing.
 - [x] **M2.1.7** Serial to file
   Always add `-serial file:run/serial.log` (truncated per boot) so headless boots are observable.
-- [ ] **M2.1.8** Extra args & golden tests
+- [x] **M2.1.8** Extra args & golden tests
   Append user "advanced" args (parsed with `shlex`). Golden `insta` snapshots for every preset.
+  NOTE: `VmConfig` has no field for these args yet. The builder takes them as
+  `LaunchContext::extra_args`; adding the stored field means editing `crates/jellybean-core/src/config/`,
+  which the agent's permission rules block (they match any `config/` path). Raise at M2 review.
 
 ### M2.2 Process supervisor
 - [ ] **M2.2.1** Spawn
@@ -757,3 +760,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.1.5 · drives → -blockdev (qcow2/raw by extension, CDs read-only) + -device: virtio-blk-pci, nvme, ide-hd/ide-cd on AHCI (q35 built-in, ich9-ahci on ARM), usb-storage, scsi-cd for empty/virtio CDs; disks boot before CDs via bootindex
 2026-12-22 · M2.1.6 · network: -netdev user,id=net0 with hostfwd per port forward (bound to 127.0.0.1) + -device <nic_model>,netdev=net0,mac=…; mode None adds nothing
 2026-12-22 · M2.1.7 · always -serial file:run/serial.log (QEMU truncates it on each start; verified with real QEMU)
+2026-12-22 · M2.1.8 · extra args split with shlex and appended last (LaunchContext::extra_args); insta golden command lines for all 6 presets × native/TCG; integration test starts real QEMU paused with every preset and quits (dropped -name process=, unsupported on macOS)

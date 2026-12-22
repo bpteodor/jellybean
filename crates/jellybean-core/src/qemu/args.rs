@@ -29,6 +29,9 @@ pub struct LaunchContext<'a> {
     pub accel: AccelChoice,
     /// The edk2 firmware of the QEMU installation that will run the VM.
     pub firmware: &'a FirmwareInfo,
+    /// The user's "advanced" QEMU arguments, in shell syntax (`-device foo,bar=1 -s`).
+    /// They are split with shell quoting rules and appended last, never run by a shell.
+    pub extra_args: &'a str,
 }
 
 /// Builds the arguments (without the binary) to start `vm`.
@@ -42,6 +45,7 @@ pub fn build_args(vm: &VmConfig, ctx: &LaunchContext) -> Result<Vec<String>> {
     }
     drives(&mut a, vm)?;
     network(&mut a, vm);
+    a.0.extend(split_extra_args(ctx.extra_args)?);
     Ok(a.0)
 }
 
@@ -63,10 +67,7 @@ impl Args {
 }
 
 fn common(a: &mut Args, vm: &VmConfig) {
-    a.opt(
-        "-name",
-        format!("{},process=jellybean-{}", escape_opt(&vm.name), vm.id),
-    );
+    a.opt("-name", escape_opt(&vm.name));
     a.opt("-uuid", vm.id.to_string());
     a.flag("-nodefaults");
     a.flag("-no-user-config");
@@ -324,6 +325,15 @@ fn uefi_pflash(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
     Ok(())
 }
 
+/// Splits user-supplied arguments with POSIX shell quoting rules.
+pub fn split_extra_args(text: &str) -> Result<Vec<String>> {
+    shlex::split(text).ok_or_else(|| {
+        Error::InvalidConfig(
+            "The extra QEMU arguments have an unclosed quote or a trailing backslash.".into(),
+        )
+    })
+}
+
 /// Escapes a value for QEMU's `key=value,key=value` option syntax (commas are doubled).
 pub(crate) fn escape_opt(value: &str) -> String {
     value.replace(',', ",,")
@@ -370,6 +380,7 @@ pub(crate) mod tests {
                 reason: String::new(),
             },
             firmware: firmware(),
+            extra_args: "",
         }
     }
 
@@ -396,10 +407,7 @@ pub(crate) mod tests {
         v.system.cores = 3;
         v.system.memory_mib = 2048;
         let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
-        assert_eq!(
-            value(&args, "-name"),
-            "Test,, VM,process=jellybean-6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f"
-        );
+        assert_eq!(value(&args, "-name"), "Test,, VM");
         assert_eq!(
             value(&args, "-uuid"),
             "6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f"
@@ -672,5 +680,33 @@ pub(crate) mod tests {
         let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
         assert!(!args.contains(&"-netdev".to_string()));
         assert!(!all(&args, "-device").iter().any(|d| d.contains("net")));
+    }
+
+    #[test]
+    fn extra_args_are_split_and_appended() {
+        let v = vm(Arch::Aarch64, OsKind::Linux);
+        let mut c = ctx(Accel::Hvf);
+        c.extra_args = r#"-device "virtio-rng-pci,id=rng 0" -s"#;
+        let args = build_args(&v, &c).unwrap();
+        assert_eq!(
+            args[args.len() - 3..],
+            ["-device", "virtio-rng-pci,id=rng 0", "-s"]
+        );
+        c.extra_args = "-device 'oops";
+        assert!(matches!(build_args(&v, &c), Err(Error::InvalidConfig(_))));
+    }
+
+    /// Golden command lines for every preset, native and emulated.
+    #[test]
+    fn presets_golden() {
+        for arch in Arch::ALL {
+            for os in [OsKind::Linux, OsKind::Windows, OsKind::Other] {
+                for accel in [Accel::Hvf, Accel::Tcg] {
+                    let args = build_args(&vm(arch, os), &ctx(accel)).unwrap();
+                    let name = format!("{arch:?}_{os:?}_{}", accel.qemu_name()).to_lowercase();
+                    insta::assert_snapshot!(name, args.join("\n"));
+                }
+            }
+        }
     }
 }
