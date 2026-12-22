@@ -91,8 +91,7 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { ArrowDownUp, Search as SearchIcon } from 'lucide-vue-next'
 import { useLayoutStore } from '../../stores/layout'
-import { useLibraryStore } from '../../stores/library'
-import { useRunnerStore } from '../../stores/runner'
+import { useVmsStore } from '../../stores/vms'
 import MIconButton from '../ui/MIconButton.vue'
 import MConfirmDialog from '../ui/MConfirmDialog.vue'
 import MMenu, { type MenuItem } from '../ui/MMenu.vue'
@@ -117,13 +116,8 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useLibraryStore, ['vms', 'loaded']),
-    ...mapState(useRunnerStore, ['runOf']),
+    ...mapState(useVmsStore, ['vms', 'loaded', 'runOf', 'selectedId']),
     ...mapState(useLayoutStore, ['vmSort', 'vmQuery']),
-    selectedId(): string | null {
-      const id = this.$route.params.id
-      return typeof id === 'string' ? id : null
-    },
     allRows(): VmRow[] {
       return this.vms.map((entry): VmRow => {
         const c = entry.config
@@ -179,8 +173,7 @@ export default defineComponent({
     select(row: VmRow) {
       if (row.id && row.id !== this.selectedId) void this.$router.push(`/vm/${row.id}`)
     },
-    ...mapActions(useRunnerStore, ['start', 'pause', 'resume', 'shutDown']),
-    ...mapActions(useLibraryStore, ['remove', 'showInFinder']),
+    ...mapActions(useVmsStore, ['start', 'pause', 'resume', 'stop', 'remove', 'showInFinder']),
     ...mapActions(useToastsStore, { toast: 'push' }),
     itemDomId(row: VmRow): string {
       return `vm-option-${row.id ?? row.key.replace(/[^a-zA-Z0-9_-]/g, '_')}`
@@ -251,7 +244,7 @@ export default defineComponent({
             await this.start(id)
             break
           case 'stop': {
-            const outcome = await this.shutDown(id)
+            const outcome = await this.stop(id)
             if (outcome === 'timed_out') {
               this.toast({
                 kind: 'warning',
@@ -289,8 +282,9 @@ export default defineComponent({
       if (!row?.id) return
       this.deleteBusy = true
       try {
+        const wasSelected = this.selectedId === row.id
         await this.remove(row.id)
-        if (this.selectedId === row.id) void this.$router.push('/')
+        if (wasSelected) void this.$router.push('/')
         this.toast({ kind: 'success', title: `Moved “${row.name}” to the Trash` })
       } catch (error) {
         this.toast({

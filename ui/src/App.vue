@@ -69,12 +69,11 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { useAppStore } from './stores/app'
 import { useOpsStore } from './stores/ops'
-import { useRunnerStore } from './stores/runner'
 import AppMark from './components/art/AppMark.vue'
 import AppToolbar from './components/shell/AppToolbar.vue'
 import SidebarResizer from './components/shell/SidebarResizer.vue'
 import VmSidebarList from './components/sidebar/VmSidebarList.vue'
-import { useLibraryStore } from './stores/library'
+import { useVmsStore } from './stores/vms'
 import MIconButton from './components/ui/MIconButton.vue'
 import { PanelLeft } from 'lucide-vue-next'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
@@ -116,15 +115,9 @@ export default defineComponent({
   computed: {
     ...mapState(useAppStore, ['versionLabel']),
     ...mapState(useLayoutStore, ['sidebarWidth', 'narrow', 'overlayOpen', 'sidebarVisible']),
-    ...mapState(useLibraryStore, ['vms']),
-    ...mapState(useRunnerStore, ['runOf']),
-    selectedId(): string | null {
-      const id = this.$route.params.id
-      return this.$route.name === 'vm' && typeof id === 'string' ? id : null
-    },
+    ...mapState(useVmsStore, ['runOf', 'selectedId', 'selected']),
     selectedName(): string | null {
-      const id = this.selectedId
-      return id ? (this.vms.find((v) => v.config?.id === id)?.config?.name ?? null) : null
+      return this.selected?.config?.name ?? null
     },
     selectedState(): DotState | null {
       return this.selectedName && this.selectedId ? this.runOf(this.selectedId).state.state : null
@@ -135,8 +128,11 @@ export default defineComponent({
     },
   },
   watch: {
-    $route() {
-      this.toggleOverlay(false)
+    $route: {
+      immediate: true,
+      handler() {
+        this.toggleOverlay(false)
+      },
     },
   },
   created() {
@@ -145,7 +141,7 @@ export default defineComponent({
     void this.loadAppVersion()
     void this.ensureLibrary()
     void this.listen()
-    void this.listenRunner()
+    void this.subscribeVms()
   },
   unmounted() {
     window.removeEventListener('resize', this.onResize)
@@ -153,14 +149,14 @@ export default defineComponent({
   methods: {
     ...mapActions(useAppStore, ['loadAppVersion']),
     ...mapActions(useOpsStore, ['listen']),
-    ...mapActions(useRunnerStore, { listenRunner: 'listen' }),
-    ...mapActions(useLibraryStore, { ensureLibrary: 'ensureLoaded' }),
+    ...mapActions(useVmsStore, { subscribeVms: 'subscribe' }),
+    ...mapActions(useVmsStore, { ensureLibrary: 'ensureLoaded' }),
     ...mapActions(useLayoutStore, ['setSidebarWidth', 'setWindowWidth', 'toggleOverlay']),
     onResize() {
       this.setWindowWidth(window.innerWidth)
     },
     isStoppedState,
-    ...mapActions(useRunnerStore, { runStart: 'start', runShutDown: 'shutDown' }),
+    ...mapActions(useVmsStore, { runStart: 'start', runShutDown: 'stop' }),
     ...mapActions(useToastsStore, { toast: 'push' }),
     async startSelected() {
       const id = this.selectedId

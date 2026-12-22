@@ -15,8 +15,8 @@ vi.mock('../bindings', () => ({ commands }))
 
 import VmListItem from '../components/sidebar/VmListItem.vue'
 import VmSidebarList from '../components/sidebar/VmSidebarList.vue'
-import { useLibraryStore } from '../stores/library'
-import { useRunnerStore } from '../stores/runner'
+import { useVmsStore } from '../stores/vms'
+import { syncSelection } from '../router'
 import { useToastsStore } from '../stores/toasts'
 
 describe('VmListItem', () => {
@@ -63,15 +63,16 @@ describe('VmSidebarList', () => {
       cfg('b', 'Debian'),
       { path: '/l/x', folder_name: 'Broken', error: 'bad', config: null, last_used: null },
     ])
-    await useLibraryStore().ensureLoaded()
-    useRunnerStore().apply({ id: 'b', state: { state: 'paused' }, accel: null })
+    await useVmsStore().ensureLoaded()
+    useVmsStore().applyState({ id: 'b', state: { state: 'paused' }, accel: null })
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', component: { template: '<p/>' } },
-        { path: '/vm/:id', component: { template: '<p/>' } },
+        { path: '/vm/:id', name: 'vm', component: { template: '<p/>' } },
       ],
     })
+    syncSelection(router)
     await router.push('/vm/a')
     const w = mount(VmSidebarList, { global: { plugins: [pinia, router] } })
     expect(w.findAll('.vm-item').map((i) => i.get('.vm-item__name').text())).toEqual([
@@ -94,7 +95,7 @@ describe('VmSidebarList', () => {
     setActivePinia(createPinia())
     commands.listVms.mockClear()
     commands.listVms.mockResolvedValue([])
-    const store = useLibraryStore()
+    const store = useVmsStore()
     await Promise.all([store.ensureLoaded(), store.ensureLoaded()])
     await store.ensureLoaded()
     expect(commands.listVms).toHaveBeenCalledTimes(1)
@@ -106,8 +107,8 @@ describe('VmSidebarList', () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     commands.listVms.mockResolvedValue([cfg('a', 'Alpine', 'aarch64'), cfg('b', 'Debian')])
-    await useLibraryStore().ensureLoaded()
-    useRunnerStore().apply({ id: 'b', state: { state: 'starting' }, accel: null })
+    await useVmsStore().ensureLoaded()
+    useVmsStore().applyState({ id: 'b', state: { state: 'starting' }, accel: null })
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/', component: { template: '<p/>' } }],
@@ -139,14 +140,15 @@ describe('VmSidebarList', () => {
     commands.listVms.mockResolvedValue([cfg('a', 'Alpine'), cfg('b', 'Debian')])
     commands.startVm.mockRejectedValue({ kind: 'Qemu', message: 'qemu-system-x86_64 not found' })
     commands.deleteVm.mockResolvedValue(null)
-    await useLibraryStore().ensureLoaded()
+    await useVmsStore().ensureLoaded()
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', component: { template: '<p/>' } },
-        { path: '/vm/:id', component: { template: '<p/>' } },
+        { path: '/vm/:id', name: 'vm', component: { template: '<p/>' } },
       ],
     })
+    syncSelection(router)
     await router.push('/vm/a')
     const w = mount(VmSidebarList, {
       global: { plugins: [pinia, router] },
@@ -192,15 +194,16 @@ describe('VmSidebarList', () => {
     ])
     commands.startVm.mockReset()
     commands.startVm.mockResolvedValue(null)
-    await useLibraryStore().ensureLoaded()
-    useRunnerStore().apply({ id: 'c', state: { state: 'running' }, accel: null })
+    await useVmsStore().ensureLoaded()
+    useVmsStore().applyState({ id: 'c', state: { state: 'running' }, accel: null })
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', component: { template: '<p/>' } },
-        { path: '/vm/:id', component: { template: '<p/>' } },
+        { path: '/vm/:id', name: 'vm', component: { template: '<p/>' } },
       ],
     })
+    syncSelection(router)
     await router.push('/')
     const w = mount(VmSidebarList, {
       global: { plugins: [pinia, router] },

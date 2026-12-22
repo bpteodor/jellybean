@@ -1,0 +1,274 @@
+import { defineStore } from 'pinia'
+import { call, toApiError, type ApiError } from '../api'
+import {
+  commands,
+  events,
+  type AccelChoice,
+  type DriveInterface,
+  type DriveStatus_Serialize,
+  type HostInfo_Serialize,
+  type NewDiskSpec,
+  type ShutdownOutcome,
+  type VmConfig_Serialize,
+  type VmEntry_Serialize,
+  type VmState_Serialize,
+  type VmStateChanged_Serialize,
+} from '../bindings'
+import { useOpsStore } from './ops'
+
+export type VmEntry = VmEntry_Serialize
+export type VmConfig = VmConfig_Serialize
+export type DriveStatus = DriveStatus_Serialize
+export type HostInfo = HostInfo_Serialize
+export type VmState = VmState_Serialize
+export type RunState = VmState['state']
+
+/** What the UI knows about one VM's run state. */
+export interface VmRun {
+  state: VmState
+  accel: AccelChoice | null
+}
+
+const STOPPED: VmRun = { state: { state: 'stopped' }, accel: null }
+
+/** True while a QEMU process exists for the VM. */
+export function isActive(state: RunState): boolean {
+  return state !== 'stopped' && state !== 'crashed'
+}
+
+let libraryLoad: Promise<void> | null = null
+let unlistenStates: (() => void) | null = null
+let hostLoad: Promise<void> | null = null
+
+/**
+ * Everything the main window shows about VMs: the library (`vms`, their `drives`), run states
+ * kept current from backend events (`states`), the selected VM and the host detection result.
+ * Every backend call for VMs goes through an action here.
+ */
+export const useVmsStore = defineStore('vms', {
+  state: () => ({
+    vms: [] as VmEntry[],
+    /** Drive images per VM id, filled after each load. */
+    drives: {} as Record<string, DriveStatus[]>,
+    /** Run state per VM id (absent = stopped). */
+    states: {} as Record<string, VmRun>,
+    /** The VM shown in the main pane (mirrors the `/vm/:id` route). */
+    selectedId: null as string | null,
+    hostInfo: null as HostInfo | null,
+    loading: false,
+    /** True after the first library load finished (successfully or not). */
+    loaded: false,
+    error: null as ApiError | null,
+    hostLoading: false,
+    hostError: null as ApiError | null,
+  }),
+  getters: {
+    /** The VM's run state (Stopped when the backend never reported one). */
+    runOf(state) {
+      return (id: string): VmRun => state.states[id] ?? STOPPED
+    },
+    entryOf(state) {
+      return (id: string): VmEntry | undefined => state.vms.find((v) => v.config?.id === id)
+    },
+    selected(state): VmEntry | null {
+      const id = state.selectedId
+      return id ? (state.vms.find((v) => v.config?.id === id) ?? null) : null
+    },
+    /** Total virtual size of a VM's disk images in bytes, or null if unknown. */
+    diskBytes(state) {
+      return (id: string): number | null => {
+        const list = state.drives[id]
+        if (!list) return null
+        const disks = list.filter((d) => d.kind === 'disk' && d.info)
+        return disks.length ? disks.reduce((sum, d) => sum + (d.info?.virtual_size ?? 0), 0) : null
+      }
+    },
+    hostVersionLabel(state): string {
+      const v = state.hostInfo?.version
+      return v ? `${v.major}.${v.minor}.${v.patch}` : ''
+    },
+  },
+  actions: {
+    // ---- library ----
+
+    /** Reloads the VM list, then the drive sizes of each readable VM. */
+    async load() {
+      this.loading = true
+      this.error = null
+      try {
+        this.vms = await call(commands.listVms)
+        await Promise.all(
+          this.vms.map(async (vm) => {
+            if (!vm.config) return
+            const id = vm.config.id
+            try {
+              this.drives[id] = await call(commands.vmDrives, id)
+            } catch {
+              delete this.drives[id]
+            }
+          }),
+        )
+      } catch (error) {
+        this.error = toApiError(error)
+      } finally {
+        this.loading = false
+        this.loaded = true
+      }
+    },
+    /** Loads the list once; later calls share the first load. */
+    ensureLoaded(): Promise<void> {
+      if (this.loaded) return Promise.resolve()
+      libraryLoad ??= this.load().finally(() => (libraryLoad = null))
+      return libraryLoad
+    },
+    /** Replaces (or adds) one entry after a change. */
+    upsert(entry: VmEntry) {
+      const id = entry.config?.id
+      const i = this.vms.findIndex((v) => v.config?.id === id)
+      if (i >= 0) this.vms[i] = entry
+      else this.vms.push(entry)
+    },
+    /** Records that a VM just started (for "Last used" sorting without a reload). */
+    touch(id: string, when = new Date()) {
+      const entry = this.entryOf(id)
+      if (entry) entry.last_used = when.toISOString().replace(/\.\d{3}Z$/, 'Z')
+    },
+    setSelected(id: string | null) {
+      this.selectedId = id
+    },
+    async create(config: VmConfig, newDisk: NewDiskSpec | null): Promise<VmEntry> {
+      const entry = await call(commands.createVm, config, newDisk)
+      await this.load()
+      return entry
+    },
+    async update(config: VmConfig): Promise<VmEntry> {
+      const entry = await call(commands.updateVm, config)
+      this.upsert(entry)
+      return entry
+    },
+    /** Saves the VM's notes (allowed while it runs). */
+    async saveNotes(id: string, notes: string): Promise<VmEntry> {
+      const entry = await call(commands.setVmNotes, id, notes)
+      this.upsert(entry)
+      return entry
+    },
+    async rename(id: string, name: string): Promise<VmEntry> {
+      await call(commands.renameVm, id, name)
+      await this.load()
+      return this.entryOf(id) as VmEntry
+    },
+    /** Moves the VM to the Trash. */
+    async remove(id: string) {
+      await call(commands.deleteVm, id)
+      this.vms = this.vms.filter((v) => v.config?.id !== id)
+      delete this.drives[id]
+      delete this.states[id]
+      if (this.selectedId === id) this.selectedId = null
+    },
+    /**
+     * Imports a disk image into the VM, tracked as operation `opId` in the ops store
+     * (which receives the backend's `op-progress` events).
+     */
+    async importDisk(id: string, source: string, iface: DriveInterface, opId: string) {
+      const ops = useOpsStore()
+      ops.start(`Importing ${source.split(/[\\/]/).pop()}`, opId)
+      try {
+        const entry = await call(commands.importDisk, opId, id, source, iface)
+        ops.finish(opId)
+        this.upsert(entry)
+        this.drives[id] = await call(commands.vmDrives, id)
+      } catch (error) {
+        const apiError = toApiError(error)
+        ops.fail(opId, apiError.message)
+        throw apiError
+      }
+    },
+    /**
+     * Puts `iso` in the VM's first CD drive, adding a drive when it has none
+     * (SATA on x86_64, USB on ARM).
+     */
+    async attachIso(config: VmConfig, iso: string): Promise<VmEntry> {
+      const drives = config.drives.map((d) => ({ ...d }))
+      const cd = drives.find((d) => d.kind === 'cdrom')
+      if (cd) cd.path = iso
+      else {
+        let n = 0
+        while (drives.some((d) => d.id === `cd${n}`)) n++
+        drives.push({
+          id: `cd${n}`,
+          kind: 'cdrom',
+          interface: config.arch === 'x86_64' ? 'sata' : 'usb',
+          path: iso,
+          read_only: true,
+          removable: true,
+        })
+      }
+      return await this.update({ ...config, drives })
+    },
+    async showInFinder(id: string) {
+      await call(commands.showVmInFinder, id)
+    },
+    async openLog(id: string) {
+      await call(commands.openVmLog, id)
+    },
+
+    // ---- run state ----
+
+    applyState(event: VmStateChanged_Serialize) {
+      const before = this.states[event.id]?.state.state
+      this.states[event.id] = { state: event.state, accel: event.accel ?? null }
+      if (event.state.state === 'starting' && before !== 'starting') this.touch(event.id)
+    },
+    /** Follows `vm-state` events, then loads the current states. Idempotent. */
+    async subscribe() {
+      if (unlistenStates) return
+      unlistenStates = () => {}
+      unlistenStates = await events.vmState.listen((event) => this.applyState(event.payload))
+      await this.loadStates()
+    },
+    /** Loads the current run states (after subscribing to `vm-state`). */
+    async loadStates() {
+      for (const s of await call(commands.getVmStates)) this.applyState(s)
+    },
+    async start(id: string) {
+      await call(commands.startVm, id)
+    },
+    /** Asks the guest to power off; `timed_out` means it is still running. */
+    async stop(id: string): Promise<ShutdownOutcome> {
+      return await call(commands.shutdownVm, id, null)
+    },
+    async pause(id: string) {
+      await call(commands.pauseVm, id)
+    },
+    async resume(id: string) {
+      await call(commands.resumeVm, id)
+    },
+    async reset(id: string) {
+      await call(commands.resetVm, id)
+    },
+    async forceStop(id: string) {
+      await call(commands.killVm, id)
+    },
+
+    // ---- host ----
+
+    /** Runs host detection again (spawns QEMU a few times, so it takes a moment). */
+    async loadHost() {
+      this.hostLoading = true
+      this.hostError = null
+      try {
+        this.hostInfo = await call(commands.hostInfo)
+      } catch (error) {
+        this.hostError = toApiError(error)
+      } finally {
+        this.hostLoading = false
+      }
+    },
+    /** Detects the host once; later calls share it. */
+    ensureHost(): Promise<void> {
+      if (this.hostInfo) return Promise.resolve()
+      hostLoad ??= this.loadHost().finally(() => (hostLoad = null))
+      return hostLoad
+    },
+  },
+})

@@ -259,9 +259,8 @@
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { open } from '@tauri-apps/plugin-dialog'
-import { useLibraryStore, type VmConfig } from '../stores/library'
 import { newOpId, useOpsStore, type Op } from '../stores/ops'
-import { isActive, useRunnerStore, type RunState } from '../stores/runner'
+import { isActive, useVmsStore, type RunState, type VmConfig } from '../stores/vms'
 import type { DriveInterface } from '../bindings'
 import CreateVmForm from '../components/CreateVmForm.vue'
 import ProgressBar from '../components/ProgressBar.vue'
@@ -310,9 +309,9 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useLibraryStore, ['vms', 'loading', 'error', 'diskBytes']),
+    ...mapState(useVmsStore, ['vms', 'loading', 'error', 'diskBytes']),
     ...mapState(useOpsStore, ['ops']),
-    ...mapState(useRunnerStore, ['runOf']),
+    ...mapState(useVmsStore, ['runOf']),
     serialVm(): { id: string; name: string } | null {
       const config = this.vms.find((v) => v.config?.id === this.serialFor)?.config
       return config ? { id: config.id, name: config.name } : null
@@ -322,17 +321,14 @@ export default defineComponent({
     void this.refresh()
   },
   methods: {
-    ...mapActions(useLibraryStore, [
-      'refresh',
-      'showInFinder',
-      'update',
-      'rename',
-      'remove',
-      'importDisk',
-    ]),
-    ...mapActions(useLibraryStore, ['attachIso']),
+    ...mapActions(useVmsStore, {
+      refresh: 'load',
+      shutDown: 'stop',
+    }),
+    ...mapActions(useVmsStore, ['showInFinder', 'update', 'rename', 'remove', 'importDisk']),
+    ...mapActions(useVmsStore, ['attachIso']),
     ...mapActions(useOpsStore, { removeOp: 'remove' }),
-    ...mapActions(useRunnerStore, ['start', 'pause', 'resume', 'shutDown', 'forceStop']),
+    ...mapActions(useVmsStore, ['start', 'pause', 'resume', 'forceStop']),
     runState(id: string): RunState {
       return this.runOf(id).state.state
     },

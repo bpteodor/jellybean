@@ -55,7 +55,7 @@ import { mapActions } from 'pinia'
 import NumberField from './NumberField.vue'
 import { call, toApiError } from '../api'
 import { commands, type Arch, type OsKind, type VmPreset_Serialize } from '../bindings'
-import { useLibraryStore } from '../stores/library'
+import { useVmsStore } from '../stores/vms'
 
 /** Creates a VM from the preset for the chosen architecture and OS. */
 export default defineComponent({
@@ -79,7 +79,7 @@ export default defineComponent({
     void this.loadPreset()
   },
   methods: {
-    ...mapActions(useLibraryStore, ['create']),
+    ...mapActions(useVmsStore, ['create']),
     /** Loads the preset for arch + OS and resets cores, memory and disk size to it. */
     async loadPreset() {
       try {

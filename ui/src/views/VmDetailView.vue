@@ -28,7 +28,7 @@
         :name="config.name"
         :code="crash.code"
         :lines="crash.last_log_lines"
-        @open-log="openLog"
+        @open-log="openFullLog"
       />
       <MTabs v-model="tab" :tabs="tabs" aria-label="VM sections">
         <template #overview>
@@ -62,17 +62,13 @@ import SerialPanel from '../components/SerialPanel.vue'
 import VmCrashPanel from '../components/detail/VmCrashPanel.vue'
 import VmHero from '../components/detail/VmHero.vue'
 import MTabs from '../components/ui/MTabs.vue'
-import { call } from '../api'
-import { commands } from '../bindings'
 import VmNotes from '../components/detail/VmNotes.vue'
 import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
 import { vmSpeed, type Speed } from '../components/detail/speed'
-import { useHostStore } from '../stores/host'
 import MConfirmDialog from '../components/ui/MConfirmDialog.vue'
 import MEmptyState from '../components/ui/MEmptyState.vue'
 import type { DotState } from '../components/ui/MStatusDot.vue'
-import { useLibraryStore, type VmConfig, type VmEntry } from '../stores/library'
-import { useRunnerStore } from '../stores/runner'
+import { useVmsStore, type VmConfig, type VmEntry } from '../stores/vms'
 import { useToastsStore } from '../stores/toasts'
 import { isStoppedState } from '../vmState'
 
@@ -116,11 +112,9 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useLibraryStore, ['vms', 'loaded', 'drives']),
-    ...mapState(useHostStore, { hostInfo: 'info' }),
-    ...mapState(useRunnerStore, ['runOf']),
+    ...mapState(useVmsStore, ['loaded', 'drives', 'hostInfo', 'runOf', 'entryOf']),
     entry(): VmEntry | undefined {
-      return this.vms.find((v) => v.config?.id === this.id)
+      return this.entryOf(this.id)
     },
     config(): VmConfig | null {
       return this.entry?.config ?? null
@@ -169,9 +163,9 @@ export default defineComponent({
     void this.ensureHost()
   },
   methods: {
-    async openLog() {
+    async openFullLog() {
       try {
-        await call(commands.openVmLog, this.id)
+        await this.openLog(this.id)
       } catch (error) {
         this.toast({
           kind: 'error',
@@ -180,9 +174,18 @@ export default defineComponent({
         })
       }
     },
-    ...mapActions(useLibraryStore, ['ensureLoaded', 'saveNotes']),
-    ...mapActions(useHostStore, { ensureHost: 'ensureLoaded' }),
-    ...mapActions(useRunnerStore, ['start', 'shutDown', 'pause', 'resume', 'reset', 'forceStop']),
+    ...mapActions(useVmsStore, [
+      'ensureLoaded',
+      'ensureHost',
+      'saveNotes',
+      'start',
+      'stop',
+      'pause',
+      'resume',
+      'reset',
+      'forceStop',
+      'openLog',
+    ]),
     ...mapActions(useToastsStore, { toast: 'push' }),
     onConfirm() {
       const action = this.confirming
@@ -200,7 +203,7 @@ export default defineComponent({
             await this.start(id)
             break
           case 'stop':
-            if ((await this.shutDown(id)) === 'timed_out') {
+            if ((await this.stop(id)) === 'timed_out') {
               this.shutdownTimedOut = true
               this.toast({
                 kind: 'warning',

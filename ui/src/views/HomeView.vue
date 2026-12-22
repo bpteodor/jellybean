@@ -27,8 +27,7 @@ import { mapActions, mapState } from 'pinia'
 import LibraryEmptyState from '../components/shell/LibraryEmptyState.vue'
 import MEmptyState from '../components/ui/MEmptyState.vue'
 import { emptyKind, type EmptyKind } from '../components/shell/emptyKind'
-import { useHostStore } from '../stores/host'
-import { useLibraryStore } from '../stores/library'
+import { useVmsStore } from '../stores/vms'
 
 export default defineComponent({
   name: 'HomeView',
@@ -37,12 +36,13 @@ export default defineComponent({
     return { loaded: false }
   },
   computed: {
-    ...mapState(useHostStore, {
-      hostInfo: 'info',
-      hostLoading: 'loading',
-      hostVersion: 'versionLabel',
+    ...mapState(useVmsStore, {
+      hostInfo: 'hostInfo',
+      hostLoading: 'hostLoading',
+      hostVersion: 'hostVersionLabel',
+      vms: 'vms',
+      libraryLoading: 'loading',
     }),
-    ...mapState(useLibraryStore, { vms: 'vms', libraryLoading: 'loading' }),
     vmCount(): number {
       return this.vms.length
     },
@@ -65,8 +65,11 @@ export default defineComponent({
     this.loaded = true
   },
   methods: {
-    ...mapActions(useHostStore, { refreshHost: 'refresh', ensureHost: 'ensureLoaded' }),
-    ...mapActions(useLibraryStore, { ensureLibrary: 'ensureLoaded' }),
+    ...mapActions(useVmsStore, {
+      refreshHost: 'loadHost',
+      ensureHost: 'ensureHost',
+      ensureLibrary: 'ensureLoaded',
+    }),
     create() {
       // The create wizard arrives in M4; until then the Library page holds the create form.
       void this.$router.push('/library')

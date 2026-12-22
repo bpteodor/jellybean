@@ -131,7 +131,7 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
-import { useHostStore } from '../stores/host'
+import { useVmsStore } from '../stores/vms'
 import { archLabel, copyText, formatMib } from '../format'
 import PathValue from '../components/PathValue.vue'
 
@@ -142,7 +142,12 @@ export default defineComponent({
     return { copied: false }
   },
   computed: {
-    ...mapState(useHostStore, ['info', 'loading', 'error', 'versionLabel']),
+    ...mapState(useVmsStore, {
+      info: 'hostInfo',
+      loading: 'hostLoading',
+      error: 'hostError',
+      versionLabel: 'hostVersionLabel',
+    }),
     minVersion(): string {
       const v = this.info?.min_version
       return v ? `${v.major}.${v.minor}` : ''
@@ -152,7 +157,7 @@ export default defineComponent({
     if (!this.info) void this.refresh()
   },
   methods: {
-    ...mapActions(useHostStore, ['refresh']),
+    ...mapActions(useVmsStore, { refresh: 'loadHost' }),
     archLabel,
     formatMib,
     async copyHint() {

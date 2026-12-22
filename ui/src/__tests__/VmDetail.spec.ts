@@ -25,8 +25,7 @@ vi.mock('../bindings', () => ({ commands, events: { vmSerial: { listen: serialLi
 import VmHero from '../components/detail/VmHero.vue'
 import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
 import VmDetailView from '../views/VmDetailView.vue'
-import { useLibraryStore } from '../stores/library'
-import { useRunnerStore } from '../stores/runner'
+import { useVmsStore } from '../stores/vms'
 import { useToastsStore } from '../stores/toasts'
 
 describe('VmHero', () => {
@@ -101,7 +100,7 @@ async function mountDetail(id = 'a') {
   const pinia = createPinia()
   setActivePinia(pinia)
   commands.listVms.mockResolvedValue([cfg('a', 'Debian')])
-  await useLibraryStore().ensureLoaded()
+  await useVmsStore().ensureLoaded()
   const w = mount(VmDetailView, {
     props: { id },
     global: { plugins: [pinia] },
@@ -133,7 +132,7 @@ describe('VmDetailView', () => {
 
   it('suggests force stop after a shutdown timeout and asks before force stopping', async () => {
     const w = await mountDetail()
-    useRunnerStore().apply({
+    useVmsStore().applyState({
       id: 'a',
       state: { state: 'running' },
       accel: { accel: 'tcg', native: false, reason: 'x86 on ARM' },
@@ -190,7 +189,7 @@ describe('VmDetailView', () => {
   it('shows the crash panel with exit code and log, and opens the full log', async () => {
     const w = await mountDetail()
     expect(w.find('[data-test="crash-panel"]').exists()).toBe(false)
-    useRunnerStore().apply({
+    useVmsStore().applyState({
       id: 'a',
       state: { state: 'crashed', code: 1, last_log_lines: ['qemu: bad drive', 'bye'] },
       accel: null,
@@ -201,7 +200,7 @@ describe('VmDetailView', () => {
     await w.get('[data-test="crash-open-log"]').trigger('click')
     expect(commands.openVmLog).toHaveBeenCalledWith('a')
 
-    useRunnerStore().apply({
+    useVmsStore().applyState({
       id: 'a',
       state: { state: 'crashed', code: null, last_log_lines: [] },
       accel: null,
@@ -209,7 +208,7 @@ describe('VmDetailView', () => {
     await flushPromises()
     expect(w.get('[data-test="crash-summary"]').text()).toContain('killed by a signal')
 
-    useRunnerStore().apply({ id: 'a', state: { state: 'starting' }, accel: null })
+    useVmsStore().applyState({ id: 'a', state: { state: 'starting' }, accel: null })
     await flushPromises()
     expect(w.find('[data-test="crash-panel"]').exists()).toBe(false)
     w.unmount()

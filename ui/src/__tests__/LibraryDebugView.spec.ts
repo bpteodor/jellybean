@@ -32,7 +32,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 
 import LibraryDebugView from '../views/LibraryDebugView.vue'
 import { useOpsStore } from '../stores/ops'
-import { useRunnerStore } from '../stores/runner'
+import { useVmsStore } from '../stores/vms'
 
 function vm(name: string, arch: 'aarch64' | 'x86_64', id: string) {
   return {
@@ -315,7 +315,7 @@ describe('LibraryDebugView', () => {
     commands.listVms.mockResolvedValue([vm('Alpine', 'aarch64', 'id-r')])
     const wrapper = mountView()
     await flushPromises()
-    const runner = useRunnerStore()
+    const runner = useVmsStore()
     const row = () => wrapper.get('[data-test="vm-Alpine"]')
     expect(wrapper.get('[data-test="state-Alpine"]').text()).toBe('Stopped')
     expect(row().find('[data-test="pause"]').exists()).toBe(false)
@@ -325,7 +325,7 @@ describe('LibraryDebugView', () => {
     expect(commands.startVm).toHaveBeenCalledWith('id-r')
 
     const accel = { accel: 'hvf' as const, native: true, reason: 'Runs on the hypervisor.' }
-    runner.apply({ id: 'id-r', state: { state: 'running' }, accel })
+    runner.applyState({ id: 'id-r', state: { state: 'running' }, accel })
     await flushPromises()
     expect(wrapper.get('[data-test="state-Alpine"]').text()).toBe('Running')
     expect(row().get('[data-test="accel"]').text()).toBe('Native · HVF')
@@ -335,11 +335,11 @@ describe('LibraryDebugView', () => {
 
     await row().get('[data-test="pause"]').trigger('click')
     expect(commands.pauseVm).toHaveBeenCalledWith('id-r')
-    runner.apply({ id: 'id-r', state: { state: 'paused' }, accel })
+    runner.applyState({ id: 'id-r', state: { state: 'paused' }, accel })
     await flushPromises()
     await row().get('[data-test="resume"]').trigger('click')
     expect(commands.resumeVm).toHaveBeenCalledWith('id-r')
-    runner.apply({ id: 'id-r', state: { state: 'running' }, accel })
+    runner.applyState({ id: 'id-r', state: { state: 'running' }, accel })
     await flushPromises()
 
     // The guest ignores the power button: Force stop is offered.
@@ -352,7 +352,7 @@ describe('LibraryDebugView', () => {
     await row().get('[data-test="force-stop"]').trigger('click')
     await flushPromises()
     expect(commands.killVm).toHaveBeenCalledWith('id-r')
-    runner.apply({ id: 'id-r', state: { state: 'stopped' }, accel })
+    runner.applyState({ id: 'id-r', state: { state: 'stopped' }, accel })
     await flushPromises()
     expect(row().find('[data-test="start"]').exists()).toBe(true)
   })
@@ -413,9 +413,9 @@ describe('LibraryDebugView', () => {
     commands.listVms.mockResolvedValue([vm('Alpine', 'aarch64', 'id-c')])
     const wrapper = mountView()
     await flushPromises()
-    const runner = useRunnerStore()
+    const runner = useVmsStore()
     expect(wrapper.find('[data-test="crash-Alpine"]').exists()).toBe(false)
-    runner.apply({
+    runner.applyState({
       id: 'id-c',
       state: { state: 'crashed', code: null, last_log_lines: ['qemu: terminating on signal 9'] },
       accel: null,
@@ -427,14 +427,14 @@ describe('LibraryDebugView', () => {
     expect(wrapper.get('[data-test="state-Alpine"]').text()).toBe('Crashed')
     expect(wrapper.find('[data-test="start"]').exists()).toBe(true)
 
-    runner.apply({
+    runner.applyState({
       id: 'id-c',
       state: { state: 'crashed', code: 1, last_log_lines: [] },
       accel: null,
     })
     await flushPromises()
     expect(wrapper.get('[data-test="crash-Alpine"]').text()).toContain('exit code 1')
-    runner.apply({ id: 'id-c', state: { state: 'starting' }, accel: null })
+    runner.applyState({ id: 'id-c', state: { state: 'starting' }, accel: null })
     await flushPromises()
     expect(wrapper.find('[data-test="crash-Alpine"]').exists()).toBe(false)
   })
