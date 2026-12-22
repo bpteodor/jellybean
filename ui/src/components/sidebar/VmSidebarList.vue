@@ -31,6 +31,26 @@
       @select="setVmSort($event as VmSort)"
       @close="sortMenu.open = false"
     />
+    <MMenu
+      :open="contextMenu.open"
+      :x="contextMenu.x"
+      :y="contextMenu.y"
+      :items="contextItems"
+      :aria-label="contextRow ? `Actions for ${contextRow.name}` : undefined"
+      data-test="vm-context-menu"
+      @select="onContextSelect"
+      @close="contextMenu.open = false"
+    />
+    <MConfirmDialog
+      :open="deleting !== null"
+      :title="deleting ? `Move “${deleting.name}” to the Trash?` : ''"
+      message="The VM and its disks go to the Trash. You can put them back from there."
+      confirm-label="Move to Trash"
+      danger
+      :busy="deleteBusy"
+      @confirm="confirmDelete"
+      @cancel="deleting = null"
+    />
     <div class="vm-list" role="listbox" aria-label="Virtual machines" data-test="vm-list">
       <p v-if="!loaded" class="vm-list__note">Loading…</p>
       <p v-else-if="allRows.length === 0" class="vm-list__note">No VMs yet</p>
@@ -49,6 +69,7 @@
         :selected="row.id !== null && row.id === selectedId"
         :data-test="`vm-item-${row.key}`"
         @click="select(row)"
+        @contextmenu.prevent="openContextMenu($event, row)"
       />
     </div>
   </div>
@@ -62,18 +83,26 @@ import { useLayoutStore } from '../../stores/layout'
 import { useLibraryStore } from '../../stores/library'
 import { useRunnerStore } from '../../stores/runner'
 import MIconButton from '../ui/MIconButton.vue'
+import MConfirmDialog from '../ui/MConfirmDialog.vue'
 import MMenu, { type MenuItem } from '../ui/MMenu.vue'
+import { toApiError } from '../../api'
+import { useToastsStore } from '../../stores/toasts'
+import { ACTION_VERB, vmMenuItems, type VmAction } from './vmMenu'
 import VmListItem from './VmListItem.vue'
 import { SORT_LABELS, filterAndSort, type VmRow, type VmSort } from './vmListModel'
 
 /** The sidebar's VM list with search and sort. The selected VM is the one in the route (`/vm/:id`). */
 export default defineComponent({
   name: 'VmSidebarList',
-  components: { ArrowDownUp, MIconButton, MMenu, SearchIcon, VmListItem },
+  components: { ArrowDownUp, MConfirmDialog, MIconButton, MMenu, SearchIcon, VmListItem },
   data() {
     return {
       sortLabels: SORT_LABELS,
       sortMenu: { open: false, x: 0, y: 0 },
+      contextMenu: { open: false, x: 0, y: 0 },
+      contextRow: null as VmRow | null,
+      deleting: null as VmRow | null,
+      deleteBusy: false,
     }
   },
   computed: {
@@ -116,6 +145,9 @@ export default defineComponent({
     rows(): VmRow[] {
       return filterAndSort(this.allRows, this.vmQuery, this.vmSort)
     },
+    contextItems(): MenuItem[] {
+      return this.contextRow ? vmMenuItems(this.contextRow.state) : []
+    },
     sortItems(): MenuItem[] {
       return (Object.keys(SORT_LABELS) as VmSort[]).map((id) => ({
         id,
@@ -128,6 +160,79 @@ export default defineComponent({
     ...mapActions(useLayoutStore, ['setVmSort', 'setVmQuery']),
     select(row: VmRow) {
       if (row.id && row.id !== this.selectedId) void this.$router.push(`/vm/${row.id}`)
+    },
+    ...mapActions(useRunnerStore, ['start', 'pause', 'resume', 'shutDown']),
+    ...mapActions(useLibraryStore, ['remove', 'showInFinder']),
+    ...mapActions(useToastsStore, { toast: 'push' }),
+    openContextMenu(event: MouseEvent, row: VmRow) {
+      if (!row.id) return
+      this.contextRow = row
+      this.contextMenu = { open: true, x: event.clientX, y: event.clientY }
+    },
+    onContextSelect(id: string) {
+      if (this.contextRow) void this.runAction(id as VmAction, this.contextRow)
+    },
+    /** Runs a VM action from the context menu or the keyboard; failures become toasts. */
+    async runAction(action: VmAction, row: VmRow) {
+      const id = row.id
+      if (!id) return
+      try {
+        switch (action) {
+          case 'start':
+            await this.start(id)
+            break
+          case 'stop': {
+            const outcome = await this.shutDown(id)
+            if (outcome === 'timed_out') {
+              this.toast({
+                kind: 'warning',
+                title: `${row.name} did not shut down`,
+                message: 'The guest ignored the request. Use Force stop on its page.',
+              })
+            }
+            break
+          }
+          case 'pause':
+            await this.pause(id)
+            break
+          case 'resume':
+            await this.resume(id)
+            break
+          case 'finder':
+            await this.showInFinder(id)
+            break
+          case 'delete':
+            this.deleting = row
+            break
+          default:
+            break
+        }
+      } catch (error) {
+        this.toast({
+          kind: 'error',
+          title: `Could not ${ACTION_VERB[action]} ${row.name}`,
+          message: toApiError(error).message,
+        })
+      }
+    },
+    async confirmDelete() {
+      const row = this.deleting
+      if (!row?.id) return
+      this.deleteBusy = true
+      try {
+        await this.remove(row.id)
+        if (this.selectedId === row.id) void this.$router.push('/')
+        this.toast({ kind: 'success', title: `Moved “${row.name}” to the Trash` })
+      } catch (error) {
+        this.toast({
+          kind: 'error',
+          title: `Could not delete ${row.name}`,
+          message: toApiError(error).message,
+        })
+      } finally {
+        this.deleteBusy = false
+        this.deleting = null
+      }
     },
     openSortMenu(event: MouseEvent) {
       const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()

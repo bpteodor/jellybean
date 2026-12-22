@@ -3,13 +3,21 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-const commands = vi.hoisted(() => ({ listVms: vi.fn(), vmDrives: vi.fn().mockResolvedValue([]) }))
+const commands = vi.hoisted(() => ({
+  listVms: vi.fn(),
+  vmDrives: vi.fn().mockResolvedValue([]),
+  startVm: vi.fn(),
+  pauseVm: vi.fn(),
+  deleteVm: vi.fn(),
+  showVmInFinder: vi.fn(),
+}))
 vi.mock('../bindings', () => ({ commands }))
 
 import VmListItem from '../components/sidebar/VmListItem.vue'
 import VmSidebarList from '../components/sidebar/VmSidebarList.vue'
 import { useLibraryStore } from '../stores/library'
 import { useRunnerStore } from '../stores/runner'
+import { useToastsStore } from '../stores/toasts'
 
 describe('VmListItem', () => {
   it('shows name, OS mark, colour-coded arch badge and state dot', () => {
@@ -122,6 +130,54 @@ describe('VmSidebarList', () => {
     await w.vm.$nextTick()
     expect(names()).toEqual(['Debian', 'Alpine'])
     expect(localStorage.getItem('jellybean.vmSort')).toBe('lastUsed')
+    w.unmount()
+  })
+
+  it('runs actions from the context menu and confirms deletion', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    commands.listVms.mockResolvedValue([cfg('a', 'Alpine'), cfg('b', 'Debian')])
+    commands.startVm.mockRejectedValue({ kind: 'Qemu', message: 'qemu-system-x86_64 not found' })
+    commands.deleteVm.mockResolvedValue(null)
+    await useLibraryStore().ensureLoaded()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<p/>' } },
+        { path: '/vm/:id', component: { template: '<p/>' } },
+      ],
+    })
+    await router.push('/vm/a')
+    const w = mount(VmSidebarList, {
+      global: { plugins: [pinia, router] },
+      attachTo: document.body,
+    })
+    const menuItem = (id: string) =>
+      document.querySelector(`[data-test="menu-${id}"]`) as HTMLButtonElement
+
+    await w.get('[data-test="vm-item-a"]').trigger('contextmenu', { clientX: 20, clientY: 30 })
+    expect(menuItem('pause').disabled).toBe(true)
+    menuItem('start').click()
+    await flushPromises()
+    expect(commands.startVm).toHaveBeenCalledWith('a')
+    const toasts = useToastsStore()
+    expect(toasts.items[0]).toMatchObject({ kind: 'error', title: 'Could not start Alpine' })
+
+    await w.get('[data-test="vm-item-a"]').trigger('contextmenu', { clientX: 20, clientY: 30 })
+    menuItem('delete').click()
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Move “Alpine” to the Trash?',
+    )
+    const confirm = Array.from(document.querySelectorAll('.m-dialog__footer button')).find((b) =>
+      b.textContent?.includes('Move to Trash'),
+    ) as HTMLButtonElement
+    confirm.click()
+    await flushPromises()
+    expect(commands.deleteVm).toHaveBeenCalledWith('a')
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(w.findAll('.vm-item__name').map((n) => n.text())).toEqual(['Debian'])
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
     w.unmount()
   })
 })
