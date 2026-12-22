@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.3.1 |
+| Last completed subtask | M2.3.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -275,7 +275,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
 ### M2.3 QMP client (`jellybean-qmp`)
 - [x] **M2.3.1** Connect & handshake
   Async unix-socket client: read greeting, send `qmp_capabilities`; retry connect for 5 s while QEMU starts.
-- [ ] **M2.3.2** Request/response
+- [x] **M2.3.2** Request/response
   `execute(cmd, args) -> Result<Value>` with `id` matching so concurrent calls work; QMP errors become typed errors.
 - [ ] **M2.3.3** Event stream
   Broadcast channel of QMP events (`STOP`, `RESUME`, `SHUTDOWN`, `RESET`, `DEVICE_TRAY_MOVED`, …).
@@ -768,3 +768,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.2.3 · exit watcher task: exit 0 (or an app-requested stop) → Stopped, otherwise Crashed with code and last 30 log lines; Supervisor tracks state per VM, broadcasts VmStateEvent, set_state enforces transitions
 2026-12-22 · M2.2.4 · single-instance lock: start refuses (Busy) when run/qemu.pid names a live QEMU (checked via sysinfo name/cmd); stale pid file and QMP socket are removed
 2026-12-22 · M2.3.1 · jellybean-qmp: async unix-socket connect retrying for 5 s, greeting parsed, qmp_capabilities negotiated; long socket paths reached via a short temp symlink; tests against a fake server
+2026-12-22 · M2.3.2 · Qmp::execute(cmd, args) → return value; reader task matches replies by id so concurrent calls work; QMP errors → QmpError::Command { class, desc }; disconnect fails pending and later calls

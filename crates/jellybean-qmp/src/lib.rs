@@ -3,13 +3,17 @@
 //! QMP is newline-delimited JSON. On connect QEMU sends a greeting; the client must
 //! answer with `qmp_capabilities` before any other command.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::UnixStream;
+use tokio::sync::oneshot;
 
 /// How long [`Qmp::connect`] keeps retrying while QEMU starts.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -44,12 +48,22 @@ pub struct Greeting {
     pub micro: u64,
 }
 
-/// A connected QMP session (capabilities negotiated).
-#[derive(Debug)]
+type Pending = Arc<Mutex<Option<HashMap<u64, oneshot::Sender<Result<Value>>>>>>;
+
+/// A connected QMP session (capabilities negotiated). Cheap to clone; clones share
+/// the connection. Commands may be sent concurrently: replies are matched by `id`.
+#[derive(Debug, Clone)]
 pub struct Qmp {
+    inner: Arc<Inner>,
+}
+
+#[derive(Debug)]
+struct Inner {
     greeting: Greeting,
-    lines: Lines<BufReader<OwnedReadHalf>>,
-    writer: OwnedWriteHalf,
+    writer: tokio::sync::Mutex<OwnedWriteHalf>,
+    /// Replies we wait for, by id. `None` once the connection is gone.
+    pending: Pending,
+    next_id: AtomicU64,
 }
 
 impl Qmp {
@@ -57,38 +71,94 @@ impl Qmp {
     /// reads the greeting and enters command mode.
     pub async fn connect(path: &Path, timeout: Duration) -> Result<Qmp> {
         let stream = connect_retrying(path, timeout).await?;
-        let (read, writer) = stream.into_split();
+        let (read, mut writer) = stream.into_split();
         let mut lines = BufReader::new(read).lines();
         let greeting = parse_greeting(&next_json(&mut lines).await?)?;
-        let mut qmp = Qmp {
-            greeting,
-            lines,
-            writer,
-        };
-        qmp.send(&json!({ "execute": "qmp_capabilities" })).await?;
+        send(&mut writer, &json!({ "execute": "qmp_capabilities" })).await?;
         loop {
-            let msg = next_json(&mut qmp.lines).await?;
-            if msg.get("event").is_some() {
-                continue;
+            let msg = next_json(&mut lines).await?;
+            if msg.get("event").is_none() {
+                reply(msg)?;
+                break;
             }
-            return match reply(msg) {
-                Ok(_) => Ok(qmp),
-                Err(e) => Err(e),
-            };
         }
+        let pending: Pending = Arc::new(Mutex::new(Some(HashMap::new())));
+        tokio::spawn(read_loop(lines, pending.clone()));
+        Ok(Qmp {
+            inner: Arc::new(Inner {
+                greeting,
+                writer: tokio::sync::Mutex::new(writer),
+                pending,
+                next_id: AtomicU64::new(1),
+            }),
+        })
     }
 
     /// QEMU's version.
     pub fn greeting(&self) -> &Greeting {
-        &self.greeting
+        &self.inner.greeting
     }
 
-    async fn send(&mut self, msg: &Value) -> Result<()> {
-        let mut line = msg.to_string();
-        line.push('\n');
-        self.writer.write_all(line.as_bytes()).await?;
-        Ok(())
+    /// Runs `command` with optional `arguments` and returns its `return` value.
+    /// A QMP error reply becomes [`QmpError::Command`].
+    pub async fn execute(&self, command: &str, arguments: Option<Value>) -> Result<Value> {
+        let id = self.inner.next_id.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = oneshot::channel();
+        lock(&self.inner.pending)
+            .as_mut()
+            .ok_or(QmpError::Disconnected)?
+            .insert(id, tx);
+        let mut msg = json!({ "execute": command, "id": id });
+        if let Some(args) = arguments {
+            msg["arguments"] = args;
+        }
+        let sent = send(&mut *self.inner.writer.lock().await, &msg).await;
+        if let Err(e) = sent {
+            if let Some(p) = lock(&self.inner.pending).as_mut() {
+                p.remove(&id);
+            }
+            return Err(e);
+        }
+        rx.await.map_err(|_| QmpError::Disconnected)?
     }
+
+    /// True once QEMU has closed the connection.
+    pub fn is_closed(&self) -> bool {
+        lock(&self.inner.pending).is_none()
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+async fn send(writer: &mut OwnedWriteHalf, msg: &Value) -> Result<()> {
+    let mut line = msg.to_string();
+    line.push('\n');
+    writer.write_all(line.as_bytes()).await?;
+    Ok(())
+}
+
+/// Reads every message: replies go to their waiting `execute`. When the socket
+/// closes, every waiting call fails with [`QmpError::Disconnected`].
+async fn read_loop(mut lines: Lines<BufReader<OwnedReadHalf>>, pending: Pending) {
+    while let Ok(Some(line)) = lines.next_line().await {
+        let Ok(msg) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        if msg.get("event").is_some() {
+            continue;
+        }
+        let Some(id) = msg.get("id").and_then(Value::as_u64) else {
+            continue;
+        };
+        let waiter = lock(&pending).as_mut().and_then(|p| p.remove(&id));
+        if let Some(tx) = waiter {
+            let _ = tx.send(reply(msg));
+        }
+    }
+    // Dropping the senders wakes every waiter with Disconnected.
+    lock(&pending).take();
 }
 
 /// Connects, retrying every 50 ms until `timeout`. Paths too long for a unix socket
@@ -272,5 +342,85 @@ pub(crate) mod tests {
         .await;
         let err = Qmp::connect(&path, CONNECT_TIMEOUT).await.unwrap_err();
         assert!(matches!(err, QmpError::Command { ref class, .. } if class == "CommandNotFound"));
+    }
+
+    /// A fake that answers capabilities, then hands over the connection.
+    async fn ready<F, Fut>(dir: &Path, script: F) -> Qmp
+    where
+        F: FnOnce(Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf) -> Fut + Send + 'static,
+        Fut: std::future::Future<Output = ()> + Send,
+    {
+        let path = fake(dir, |mut lines, mut w| async move {
+            expect(&mut lines).await;
+            w.write_all(b"{\"return\": {}}\n").await.unwrap();
+            script(lines, w).await;
+        })
+        .await;
+        Qmp::connect(&path, CONNECT_TIMEOUT).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn concurrent_calls_get_their_own_replies() {
+        let tmp = tempfile::tempdir().unwrap();
+        let qmp = ready(tmp.path(), |mut lines, mut w| async move {
+            let a = expect(&mut lines).await;
+            let b = expect(&mut lines).await;
+            // Answer in reverse order, with an event in between.
+            for cmd in [b, a] {
+                let reply = json!({ "return": { "echo": cmd["execute"], "args": cmd["arguments"] }, "id": cmd["id"] });
+                w.write_all(format!("{reply}\n{{\"event\": \"STOP\", \"timestamp\": {{}}}}\n").as_bytes())
+                    .await
+                    .unwrap();
+            }
+            let _ = lines.next_line().await;
+        })
+        .await;
+        let (x, y) = tokio::join!(
+            qmp.execute("query-status", None),
+            qmp.execute(
+                "human-monitor-command",
+                Some(json!({ "command-line": "info" }))
+            )
+        );
+        assert_eq!(x.unwrap()["echo"], "query-status");
+        let y = y.unwrap();
+        assert_eq!(y["echo"], "human-monitor-command");
+        assert_eq!(y["args"]["command-line"], "info");
+    }
+
+    #[tokio::test]
+    async fn errors_are_typed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let qmp = ready(tmp.path(), |mut lines, mut w| async move {
+            let cmd = expect(&mut lines).await;
+            let reply = json!({ "error": { "class": "GenericError", "desc": "No such device" }, "id": cmd["id"] });
+            w.write_all(format!("{reply}\n").as_bytes()).await.unwrap();
+            let _ = lines.next_line().await;
+        })
+        .await;
+        let err = qmp.execute("eject", None).await.unwrap_err();
+        assert!(
+            matches!(&err, QmpError::Command { class, desc } if class == "GenericError" && desc == "No such device"),
+            "{err:?}"
+        );
+        assert_eq!(err.to_string(), "No such device");
+    }
+
+    #[tokio::test]
+    async fn disconnect_fails_waiting_and_later_calls() {
+        let tmp = tempfile::tempdir().unwrap();
+        let qmp = ready(tmp.path(), |mut lines, w| async move {
+            expect(&mut lines).await;
+            drop(w);
+            drop(lines);
+        })
+        .await;
+        let err = qmp.execute("quit", None).await.unwrap_err();
+        assert!(matches!(err, QmpError::Disconnected), "{err:?}");
+        assert!(qmp.is_closed());
+        assert!(matches!(
+            qmp.execute("query-status", None).await,
+            Err(QmpError::Disconnected)
+        ));
     }
 }
