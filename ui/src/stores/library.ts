@@ -90,6 +90,12 @@ export const useLibraryStore = defineStore('library', {
       this.upsert(entry)
       return entry
     },
+    /** Saves the VM's notes (allowed while it runs). */
+    async saveNotes(id: string, notes: string): Promise<VmEntry> {
+      const entry = await call(commands.setVmNotes, id, notes)
+      this.upsert(entry)
+      return entry
+    },
     async rename(id: string, name: string): Promise<VmEntry> {
       await call(commands.renameVm, id, name)
       await this.refresh()

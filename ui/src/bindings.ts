@@ -22,6 +22,8 @@ export const commands = {
 	createVm: (config: VmConfig_Deserialize, newDisk: NewDiskSpec | null, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("create_vm", { config, newDisk }, options),
 	/** Saves edited settings (not the name: see `rename_vm`). Refused while the VM runs. */
 	updateVm: (config: VmConfig_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("update_vm", { config }, options),
+	/** Saves the VM's notes. Allowed while it runs: notes don't change the hardware. */
+	setVmNotes: (id: string, notes: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("set_vm_notes", { id, notes }, options),
 	renameVm: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("rename_vm", { id, name }, options),
 	/** Moves the VM's bundle to the Trash. */
 	deleteVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_vm", { id }, options),

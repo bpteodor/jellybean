@@ -24,6 +24,7 @@
         @force-stop="confirming = 'force-stop'"
       />
       <VmSpecGrid :config="config" :drives="drives[id] ?? null" :speed="speed" />
+      <VmNotes :vm-id="id" :notes="config.notes" :save="saveNotes" />
     </template>
     <MConfirmDialog
       :open="confirming !== null"
@@ -42,6 +43,7 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { toApiError } from '../api'
 import VmHero from '../components/detail/VmHero.vue'
+import VmNotes from '../components/detail/VmNotes.vue'
 import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
 import { vmSpeed, type Speed } from '../components/detail/speed'
 import { useHostStore } from '../stores/host'
@@ -67,7 +69,7 @@ const VERB: Record<Action, string> = {
 /** The selected VM's page (route `/vm/:id`). */
 export default defineComponent({
   name: 'VmDetailView',
-  components: { MConfirmDialog, MEmptyState, VmHero, VmSpecGrid },
+  components: { MConfirmDialog, MEmptyState, VmHero, VmNotes, VmSpecGrid },
   props: {
     id: { type: String, required: true },
   },
@@ -126,7 +128,7 @@ export default defineComponent({
     void this.ensureHost()
   },
   methods: {
-    ...mapActions(useLibraryStore, ['ensureLoaded']),
+    ...mapActions(useLibraryStore, ['ensureLoaded', 'saveNotes']),
     ...mapActions(useHostStore, { ensureHost: 'ensureLoaded' }),
     ...mapActions(useRunnerStore, ['start', 'shutDown', 'pause', 'resume', 'reset', 'forceStop']),
     ...mapActions(useToastsStore, { toast: 'push' }),

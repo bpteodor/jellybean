@@ -105,6 +105,24 @@ impl Library {
         Ok(entry(bundle))
     }
 
+    /// Replaces the VM's free-text notes. Notes don't affect QEMU, so this is allowed while
+    /// the VM runs (unlike [`Library::update_vm`]).
+    pub fn set_notes(&self, id: Uuid, notes: &str) -> Result<VmEntry> {
+        const MAX_NOTES: usize = 64 * 1024;
+        if notes.len() > MAX_NOTES {
+            return Err(Error::InvalidConfig(format!(
+                "Notes are limited to {} KB.",
+                MAX_NOTES / 1024
+            )));
+        }
+        let mut bundle = self.find(id)?;
+        if bundle.config.notes != notes {
+            bundle.config.notes = notes.to_owned();
+            bundle.save()?;
+        }
+        Ok(entry(bundle))
+    }
+
     /// Renames the VM and its bundle folder.
     pub fn rename_vm(&self, id: Uuid, name: &str) -> Result<VmEntry> {
         if name.trim().is_empty() {
@@ -259,6 +277,36 @@ mod tests {
 
     fn lib(tmp: &std::path::Path) -> Library {
         Library::open(tmp.join("VMs")).unwrap()
+    }
+
+    #[test]
+    fn set_notes_saves_only_the_notes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = lib(tmp.path());
+        let cfg = lib
+            .create_vm(&bios_vm("Notes"), None, &no_tools(), LIMITS)
+            .unwrap()
+            .config
+            .unwrap();
+        let e = lib
+            .set_notes(cfg.id, "root password: hunter2\nline two")
+            .unwrap();
+        let saved = lib.get(cfg.id).unwrap().config.unwrap();
+        assert_eq!(saved.notes, "root password: hunter2\nline two");
+        assert_eq!(e.config.unwrap(), saved);
+        let mut rest = saved.clone();
+        rest.notes = cfg.notes.clone();
+        assert_eq!(rest, cfg, "nothing else changed");
+
+        let big = "x".repeat(64 * 1024 + 1);
+        assert!(matches!(
+            lib.set_notes(cfg.id, &big),
+            Err(Error::InvalidConfig(_))
+        ));
+        assert!(matches!(
+            lib.set_notes(Uuid::new_v4(), "x"),
+            Err(Error::NotFound(_))
+        ));
     }
 
     #[test]

@@ -96,6 +96,12 @@ pub(crate) fn edit_allowed(sup: &Supervisor, lib: &Library, config: &VmConfig) -
     }
 }
 
+/// Saves the VM's notes. Allowed while it runs: notes don't change the hardware.
+#[tauri::command]
+pub async fn set_vm_notes(state: State<'_, AppState>, id: Uuid, notes: String) -> Result<VmEntry> {
+    state.run(move |lib| lib.set_notes(id, &notes)).await
+}
+
 #[tauri::command]
 pub async fn rename_vm(state: State<'_, AppState>, id: Uuid, name: String) -> Result<VmEntry> {
     state.run(move |lib| lib.rename_vm(id, &name)).await
