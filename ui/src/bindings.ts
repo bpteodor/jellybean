@@ -13,6 +13,18 @@ export const commands = {
 	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
 	/** Detects QEMU, accelerators, firmware and host resources. */
 	hostInfo: (options?: InvokeOptions) => __TAURI_INVOKE<HostInfo_Serialize>("host_info", undefined, options),
+	/** Every VM in the library, sorted by name. Broken bundles are included with an error. */
+	listVms: (options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize[]>("list_vms", undefined, options),
+	getVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("get_vm", { id }, options),
+	/** The preset for `arch` and `os`, to fill the create form. */
+	vmPreset: (arch: Arch, os: OsKind, options?: InvokeOptions) => __TAURI_INVOKE<VmPreset_Serialize>("vm_preset", { arch, os }, options),
+	/** Creates a VM; `new_disk` creates the images for its new disk drives. */
+	createVm: (config: VmConfig_Deserialize, newDisk: NewDiskSpec | null, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("create_vm", { config, newDisk }, options),
+	/** Saves edited settings (not the name: see `rename_vm`). */
+	updateVm: (config: VmConfig_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("update_vm", { config }, options),
+	renameVm: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("rename_vm", { id, name }, options),
+	/** Moves the VM's bundle to the Trash. */
+	deleteVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_vm", { id }, options),
 };
 
 /** Built-in Tauri events */
@@ -63,6 +75,15 @@ export type Accel =
 /**  QEMU's portable emulator (always slow, always works). */
 "tcg";
 
+/**  Which accelerator to ask QEMU for. */
+export type AccelPref = 
+/**  The hypervisor when the guest can use it, else TCG. */
+"auto" | 
+/**  Require the hypervisor; refuse to start without it. */
+"native" | 
+/**  Always emulate with TCG. */
+"tcg";
+
 /**  The wire form of an [`Error`]: `{ kind, message }`. */
 export type AppError = {
 	kind: ErrorKind,
@@ -72,8 +93,64 @@ export type AppError = {
 /**  A guest (or host) CPU architecture. */
 export type Arch = "x86_64" | "aarch64";
 
+/**  The `[display]` section. */
+export type DisplayConfig = {
+	/**  QEMU display device, e.g. `virtio-gpu-pci`, `virtio-vga` or `ramfb`. */
+	device: string,
+	/**  Expose the screen over VNC (needed for the console in M5). Off = headless. */
+	vnc: boolean,
+};
+
+/**  One `[[drives]]` entry of `vm.toml`. */
+export type Drive = Drive_Serialize | Drive_Deserialize;
+
+/**  How the drive is attached to the guest. */
+export type DriveInterface = "virtio" | "nvme" | "sata" | "usb";
+
+/**  What a drive is. */
+export type DriveKind = "disk" | "cdrom";
+
+/**  One `[[drives]]` entry of `vm.toml`. */
+export type Drive_Deserialize = {
+	/**  Unique within the VM, e.g. `disk0` or `cd0`. Also used as the QEMU node name. */
+	id: string,
+	kind: DriveKind,
+	interface: DriveInterface,
+	/**
+	 *  The image. Relative paths are relative to the bundle folder (`disks/disk0.qcow2`);
+	 *  files outside the bundle (an ISO in Downloads) stay absolute. `None` = empty drive.
+	 */
+	path?: string | null,
+	read_only?: boolean,
+	/**  Media can be changed while the VM runs (CD-ROMs, USB sticks). */
+	removable?: boolean,
+};
+
+/**  One `[[drives]]` entry of `vm.toml`. */
+export type Drive_Serialize = {
+	/**  Unique within the VM, e.g. `disk0` or `cd0`. Also used as the QEMU node name. */
+	id: string,
+	kind: DriveKind,
+	interface: DriveInterface,
+	/**
+	 *  The image. Relative paths are relative to the bundle folder (`disks/disk0.qcow2`);
+	 *  files outside the bundle (an ISO in Downloads) stay absolute. `None` = empty drive.
+	 */
+	path: string | null,
+	read_only: boolean,
+	/**  Media can be changed while the VM runs (CD-ROMs, USB sticks). */
+	removable: boolean,
+};
+
 /**  The category of an [`Error`], as seen by the UI. */
 export type ErrorKind = "NotFound" | "InvalidConfig" | "Qemu" | "Io" | "Busy";
+
+/**  Boot firmware. */
+export type Firmware = 
+/**  edk2 UEFI (both arches). */
+"uefi" | 
+/**  SeaBIOS (x86 only). */
+"bios";
 
 /**  One firmware file Matryoshka looks for. */
 export type FirmwareFile = FirmwareFile_Serialize | FirmwareFile_Deserialize;
@@ -229,6 +306,63 @@ export type HostResources_Serialize = {
 	disk_free_mib: number | null,
 };
 
+/**  The `[network]` section. */
+export type NetworkConfig = NetworkConfig_Serialize | NetworkConfig_Deserialize;
+
+/**  The `[network]` section. */
+export type NetworkConfig_Deserialize = {
+	mode?: NetworkMode,
+	/**  QEMU NIC device, e.g. `virtio-net-pci` or `e1000e`. */
+	nic_model: string,
+	/**  `52:54:00:xx:xx:xx`. Kept stable so the guest keeps its DHCP lease. */
+	mac: string,
+	port_forwards?: PortForward_Deserialize[],
+};
+
+/**  The `[network]` section. */
+export type NetworkConfig_Serialize = {
+	mode: NetworkMode,
+	/**  QEMU NIC device, e.g. `virtio-net-pci` or `e1000e`. */
+	nic_model: string,
+	/**  `52:54:00:xx:xx:xx`. Kept stable so the guest keeps its DHCP lease. */
+	mac: string,
+	port_forwards: PortForward_Serialize[],
+};
+
+/**  How the guest reaches the network. */
+export type NetworkMode = 
+/**  QEMU user-mode NAT (slirp): no host setup needed. */
+"user" | 
+/**  No network card. */
+"none";
+
+/**  A new disk to create with a VM. */
+export type NewDiskSpec = {
+	size_gib: number,
+};
+
+/**  The guest operating system family. Picks presets and a few device defaults. */
+export type OsKind = "linux" | "windows" | "other";
+
+/**  Forward `host_port` on the host to `guest_port` in the guest (user mode only). */
+export type PortForward = PortForward_Serialize | PortForward_Deserialize;
+
+/**  Forward `host_port` on the host to `guest_port` in the guest (user mode only). */
+export type PortForward_Deserialize = {
+	protocol?: Protocol,
+	host_port: number,
+	guest_port: number,
+};
+
+/**  Forward `host_port` on the host to `guest_port` in the guest (user mode only). */
+export type PortForward_Serialize = {
+	protocol: Protocol,
+	host_port: number,
+	guest_port: number,
+};
+
+export type Protocol = "tcp" | "udp";
+
 /**  Paths of the QEMU executables that were found. */
 export type QemuBinaries = QemuBinaries_Serialize | QemuBinaries_Deserialize;
 
@@ -251,6 +385,138 @@ export type QemuVersion = {
 	major: number,
 	minor: number,
 	patch: number,
+};
+
+/**  A host folder shared with the guest (virtio-9p / virtiofs, M6). */
+export type SharedDir = SharedDir_Serialize | SharedDir_Deserialize;
+
+/**  A host folder shared with the guest (virtio-9p / virtiofs, M6). */
+export type SharedDir_Deserialize = {
+	host_path: string,
+	/**  Mount tag the guest uses. */
+	tag: string,
+	read_only?: boolean,
+};
+
+/**  A host folder shared with the guest (virtio-9p / virtiofs, M6). */
+export type SharedDir_Serialize = {
+	host_path: string,
+	/**  Mount tag the guest uses. */
+	tag: string,
+	read_only: boolean,
+};
+
+/**  The `[system]` section of `vm.toml`. */
+export type SystemConfig = SystemConfig_Serialize | SystemConfig_Deserialize;
+
+/**  The `[system]` section of `vm.toml`. */
+export type SystemConfig_Deserialize = {
+	/**  QEMU `-machine` type, e.g. `virt` or `q35`. */
+	machine: string,
+	/**  QEMU `-cpu` model, e.g. `host`, `max` or `cortex-a72`. */
+	cpu_model: string,
+	cores: number,
+	memory_mib: number,
+	firmware: Firmware,
+	accel_pref?: AccelPref,
+};
+
+/**  The `[system]` section of `vm.toml`. */
+export type SystemConfig_Serialize = {
+	/**  QEMU `-machine` type, e.g. `virt` or `q35`. */
+	machine: string,
+	/**  QEMU `-cpu` model, e.g. `host`, `max` or `cortex-a72`. */
+	cpu_model: string,
+	cores: number,
+	memory_mib: number,
+	firmware: Firmware,
+	accel_pref: AccelPref,
+};
+
+/**  One virtual machine. */
+export type VmConfig = VmConfig_Serialize | VmConfig_Deserialize;
+
+/**  One virtual machine. */
+export type VmConfig_Deserialize = {
+	schema_version: number,
+	id: string,
+	name: string,
+	arch: Arch,
+	os: OsKind,
+	notes?: string,
+	/**  Name of a built-in icon; `None` means the default for `os`. */
+	icon?: string | null,
+	system: SystemConfig_Deserialize,
+	drives?: Drive_Deserialize[],
+	display?: DisplayConfig,
+	network?: NetworkConfig_Deserialize,
+	shared_dirs?: SharedDir_Deserialize[],
+};
+
+/**  One virtual machine. */
+export type VmConfig_Serialize = {
+	schema_version: number,
+	id: string,
+	name: string,
+	arch: Arch,
+	os: OsKind,
+	notes: string,
+	/**  Name of a built-in icon; `None` means the default for `os`. */
+	icon: string | null,
+	system: SystemConfig_Serialize,
+	drives: Drive_Serialize[],
+	display: DisplayConfig,
+	network: NetworkConfig_Serialize,
+	shared_dirs: SharedDir_Serialize[],
+};
+
+/**
+ *  One bundle found by [`Library::list`]. A bundle that can't be read has no
+ *  `config` and says why in `error`.
+ */
+export type VmEntry = VmEntry_Serialize | VmEntry_Deserialize;
+
+/**
+ *  One bundle found by [`Library::list`]. A bundle that can't be read has no
+ *  `config` and says why in `error`.
+ */
+export type VmEntry_Deserialize = {
+	/**  The bundle folder. */
+	path: string,
+	/**  Folder name without `.matryoshka`; shown when `config` is missing. */
+	folder_name: string,
+	config?: VmConfig_Deserialize | null,
+	error?: string | null,
+};
+
+/**
+ *  One bundle found by [`Library::list`]. A bundle that can't be read has no
+ *  `config` and says why in `error`.
+ */
+export type VmEntry_Serialize = {
+	/**  The bundle folder. */
+	path: string,
+	/**  Folder name without `.matryoshka`; shown when `config` is missing. */
+	folder_name: string,
+	config: VmConfig_Serialize | null,
+	error: string | null,
+};
+
+/**  A starting configuration for the create form. */
+export type VmPreset = VmPreset_Serialize | VmPreset_Deserialize;
+
+/**  A starting configuration for the create form. */
+export type VmPreset_Deserialize = {
+	config: VmConfig_Deserialize,
+	/**  Suggested size of the new disk. */
+	disk_gib: number,
+};
+
+/**  A starting configuration for the create form. */
+export type VmPreset_Serialize = {
+	config: VmConfig_Serialize,
+	/**  Suggested size of the new disk. */
+	disk_gib: number,
 };
 
 /* Tauri Specta runtime */

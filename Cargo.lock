@@ -1692,6 +1692,8 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-specta",
+ "tempfile",
+ "uuid",
 ]
 
 [[package]]

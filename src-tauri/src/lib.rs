@@ -1,6 +1,7 @@
 //! Matryoshka Tauri application: window setup and IPC commands.
 
 pub mod commands;
+pub mod vms;
 
 use specta_typescript::Typescript;
 use tauri_specta::{collect_commands, Builder};
@@ -13,7 +14,14 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
             commands::app_version,
-            commands::host_info
+            commands::host_info,
+            vms::list_vms,
+            vms::get_vm,
+            vms::vm_preset,
+            vms::create_vm,
+            vms::update_vm,
+            vms::rename_vm,
+            vms::delete_vm,
         ])
         .typ::<matryoshka_core::error::ErrorPayload>()
 }

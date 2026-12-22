@@ -1,0 +1,313 @@
+//! Create, read, update, rename and delete VMs by id.
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use uuid::Uuid;
+
+use super::{Bundle, Library, VmEntry};
+use crate::config::{validate_with, DriveKind, Severity, VmConfig};
+use crate::disk::QemuImg;
+use crate::host::FirmwareInfo;
+use crate::{Error, Result};
+
+/// A new disk to create with a VM.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct NewDiskSpec {
+    pub size_gib: u32,
+}
+
+/// The QEMU pieces creating a VM may need.
+#[derive(Debug, Clone)]
+pub struct Tools {
+    pub qemu_img: Option<QemuImg>,
+    pub firmware: FirmwareInfo,
+}
+
+/// Host numbers validation checks against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HostLimits {
+    pub cpus: u32,
+    pub memory_mib: u32,
+}
+
+impl Library {
+    /// The bundle of the VM with `id`.
+    pub fn find(&self, id: Uuid) -> Result<Bundle> {
+        self.list()?
+            .into_iter()
+            .find(|e| e.config.as_ref().is_some_and(|c| c.id == id))
+            .map(|e| Bundle {
+                dir: e.path,
+                config: e.config.expect("checked above"),
+            })
+            .ok_or_else(|| Error::NotFound(format!("No VM with id {id}.")))
+    }
+
+    /// The list entry of the VM with `id`.
+    pub fn get(&self, id: Uuid) -> Result<VmEntry> {
+        Ok(entry(self.find(id)?))
+    }
+
+    /// Creates a VM bundle from `config`.
+    ///
+    /// Disk drives that point into the bundle but have no file yet get a new qcow2 image
+    /// of `new_disk.size_gib`; without `new_disk` such drives are dropped. UEFI VMs get
+    /// their `efi/vars.qcow2`. On failure the half-made bundle is removed.
+    pub fn create_vm(
+        &self,
+        config: &VmConfig,
+        new_disk: Option<NewDiskSpec>,
+        tools: &Tools,
+        limits: HostLimits,
+    ) -> Result<VmEntry> {
+        let mut config = config.clone();
+        config.id = Uuid::new_v4();
+        config.schema_version = crate::config::SCHEMA_VERSION;
+        check(&config, limits)?;
+
+        let mut bundle = Bundle::create(&self.root, &config)?;
+        match fill_bundle(&mut bundle, new_disk, tools) {
+            Ok(()) => Ok(entry(bundle)),
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&bundle.dir);
+                Err(e)
+            }
+        }
+    }
+
+    /// Saves changed settings. The name is kept (use [`Library::rename_vm`]) and the
+    /// architecture cannot change, because disks and firmware belong to it.
+    pub fn update_vm(&self, config: &VmConfig, limits: HostLimits) -> Result<VmEntry> {
+        let mut bundle = self.find(config.id)?;
+        if config.arch != bundle.config.arch {
+            return Err(Error::InvalidConfig(
+                "The architecture of an existing VM cannot be changed.".into(),
+            ));
+        }
+        let mut updated = config.clone();
+        updated.name = bundle.config.name.clone();
+        updated.schema_version = bundle.config.schema_version;
+        check(&updated, limits)?;
+        bundle.config = updated;
+        bundle.save()?;
+        Ok(entry(bundle))
+    }
+
+    /// Renames the VM and its bundle folder.
+    pub fn rename_vm(&self, id: Uuid, name: &str) -> Result<VmEntry> {
+        if name.trim().is_empty() {
+            return Err(Error::InvalidConfig("The name must not be empty.".into()));
+        }
+        let mut bundle = self.find(id)?;
+        bundle.rename(name)?;
+        Ok(entry(bundle))
+    }
+
+    /// Moves the VM's bundle to the Trash.
+    pub fn delete_vm(&self, id: Uuid) -> Result<()> {
+        self.find(id)?.delete_to_trash()
+    }
+}
+
+fn fill_bundle(bundle: &mut Bundle, new_disk: Option<NewDiskSpec>, tools: &Tools) -> Result<()> {
+    let dir = bundle.dir.clone();
+    let missing = |d: &crate::config::Drive| {
+        d.kind == DriveKind::Disk
+            && d.path.as_ref().is_some_and(|p| p.is_relative())
+            && d.resolve(&dir).is_some_and(|p| !p.exists())
+    };
+    match new_disk {
+        Some(spec) => {
+            let to_create: Vec<_> = bundle
+                .config
+                .drives
+                .iter()
+                .filter(|d| missing(d))
+                .cloned()
+                .collect();
+            if !to_create.is_empty() {
+                let img = tools.qemu_img.as_ref().ok_or_else(|| {
+                    Error::NotFound("qemu-img was not found: install QEMU to create disks.".into())
+                })?;
+                for d in to_create {
+                    img.create_qcow2(&d.resolve(&dir).expect("has a path"), spec.size_gib)?;
+                }
+            }
+        }
+        None => bundle.config.drives.retain(|d| !missing(d)),
+    }
+    if let Some(img) = &tools.qemu_img {
+        bundle.create_efi_vars(img, &tools.firmware)?;
+    } else if bundle.config.system.firmware == crate::config::Firmware::Uefi {
+        return Err(Error::NotFound(
+            "qemu-img was not found: install QEMU to create UEFI VMs.".into(),
+        ));
+    }
+    bundle.save()
+}
+
+/// Turns validation errors into one [`Error::InvalidConfig`].
+fn check(config: &VmConfig, limits: HostLimits) -> Result<()> {
+    let errors: Vec<String> = validate_with(config, limits.cpus, limits.memory_mib)
+        .into_iter()
+        .filter(|i| i.severity == Severity::Error)
+        .map(|i| i.message)
+        .collect();
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::InvalidConfig(errors.join(" ")))
+    }
+}
+
+fn entry(bundle: Bundle) -> VmEntry {
+    let folder_name = bundle
+        .dir
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    VmEntry {
+        path: bundle.dir,
+        folder_name,
+        config: Some(bundle.config),
+        error: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{preset, Firmware, OsKind};
+    use crate::host::firmware::locate_firmware;
+    use crate::Arch;
+
+    const LIMITS: HostLimits = HostLimits {
+        cpus: 8,
+        memory_mib: 16384,
+    };
+
+    fn no_tools() -> Tools {
+        Tools {
+            qemu_img: None,
+            firmware: locate_firmware(&[]),
+        }
+    }
+
+    fn real_tools(tmp: &std::path::Path) -> Option<Tools> {
+        let img = crate::disk::tests::real_qemu_img()?;
+        let share = tmp.join("share");
+        std::fs::create_dir_all(&share).unwrap();
+        for name in ["edk2-arm-vars.fd", "edk2-i386-vars.fd"] {
+            std::fs::write(share.join(name), vec![0u8; 64 * 1024]).unwrap();
+        }
+        Some(Tools {
+            qemu_img: Some(img),
+            firmware: locate_firmware(&[share]),
+        })
+    }
+
+    fn bios_vm(name: &str) -> VmConfig {
+        let mut vm = VmConfig::new(name, Arch::X86_64, OsKind::Linux);
+        vm.system.firmware = Firmware::Bios;
+        vm
+    }
+
+    fn lib(tmp: &std::path::Path) -> Library {
+        Library::open(tmp.join("VMs")).unwrap()
+    }
+
+    #[test]
+    fn create_without_disk_drops_dangling_drives() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = lib(tmp.path());
+        let mut vm = preset(Arch::X86_64, OsKind::Linux);
+        vm.system.firmware = Firmware::Bios;
+        let e = lib.create_vm(&vm, None, &no_tools(), LIMITS).unwrap();
+        let cfg = e.config.unwrap();
+        assert_ne!(cfg.id, vm.id, "a fresh id is assigned");
+        assert_eq!(cfg.drives.len(), 1, "only the CD-ROM is left");
+        assert_eq!(lib.get(cfg.id).unwrap().config.unwrap(), cfg);
+    }
+
+    #[test]
+    fn create_rejects_invalid_config_and_leaves_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = lib(tmp.path());
+        let mut vm = bios_vm("Big");
+        vm.system.cores = 64;
+        let e = lib.create_vm(&vm, None, &no_tools(), LIMITS).unwrap_err();
+        assert!(matches!(e, Error::InvalidConfig(_)), "{e:?}");
+        assert!(lib.list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn create_uefi_without_qemu_img_fails_cleanly() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = lib(tmp.path());
+        let vm = VmConfig::new("U", Arch::Aarch64, OsKind::Linux);
+        let e = lib.create_vm(&vm, None, &no_tools(), LIMITS).unwrap_err();
+        assert!(matches!(e, Error::NotFound(_)), "{e:?}");
+        assert!(lib.list().unwrap().is_empty(), "bundle removed");
+    }
+
+    #[test]
+    fn create_with_disk_and_efi_vars() {
+        let tmp = tempfile::tempdir().unwrap();
+        let Some(tools) = real_tools(tmp.path()) else {
+            return;
+        };
+        let lib = lib(tmp.path());
+        let vm = preset(Arch::Aarch64, OsKind::Linux);
+        let e = lib
+            .create_vm(&vm, Some(NewDiskSpec { size_gib: 1 }), &tools, LIMITS)
+            .unwrap();
+        assert!(e.path.join("disks/disk0.qcow2").is_file());
+        assert!(e.path.join("efi/vars.qcow2").is_file());
+        assert_eq!(e.config.unwrap().drives.len(), 2);
+    }
+
+    #[test]
+    fn update_keeps_name_and_arch() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = lib(tmp.path());
+        let created = lib
+            .create_vm(&bios_vm("Keep"), None, &no_tools(), LIMITS)
+            .unwrap();
+        let mut cfg = created.config.unwrap();
+        cfg.system.cores = 4;
+        cfg.system.memory_mib = 4096;
+        cfg.name = "Sneaky".into();
+        let updated = lib.update_vm(&cfg, LIMITS).unwrap().config.unwrap();
+        assert_eq!((updated.system.cores, updated.system.memory_mib), (4, 4096));
+        assert_eq!(updated.name, "Keep");
+
+        cfg.arch = Arch::Aarch64;
+        assert!(lib.update_vm(&cfg, LIMITS).is_err());
+        cfg.arch = Arch::X86_64;
+        cfg.system.memory_mib = 1 << 20;
+        assert!(lib.update_vm(&cfg, LIMITS).is_err());
+        assert_eq!(
+            lib.get(cfg.id).unwrap().config.unwrap().system.memory_mib,
+            4096
+        );
+    }
+
+    #[test]
+    fn rename_and_unknown_ids() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = lib(tmp.path());
+        let id = lib
+            .create_vm(&bios_vm("A"), None, &no_tools(), LIMITS)
+            .unwrap()
+            .config
+            .unwrap()
+            .id;
+        let e = lib.rename_vm(id, "B").unwrap();
+        assert_eq!(e.folder_name, "B");
+        assert_eq!(e.config.unwrap().name, "B");
+        assert!(lib.rename_vm(id, " ").is_err());
+        let unknown = Uuid::new_v4();
+        assert!(matches!(lib.get(unknown), Err(Error::NotFound(_))));
+        assert!(matches!(lib.delete_vm(unknown), Err(Error::NotFound(_))));
+    }
+}

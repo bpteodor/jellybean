@@ -10,11 +10,13 @@ use crate::Result;
 
 mod bundle;
 mod migrate;
+mod ops;
 
 pub use bundle::{
     bundle_dir, from_toml, sanitize_name, to_toml, Bundle, BUNDLE_EXT, CONFIG_FILE, SUBDIRS,
 };
 pub use migrate::migrate;
+pub use ops::{HostLimits, NewDiskSpec, Tools};
 
 /// One bundle found by [`Library::list`]. A bundle that can't be read has no
 /// `config` and says why in `error`.

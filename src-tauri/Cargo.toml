@@ -20,3 +20,7 @@ tauri = { version = "2.13", features = [] }
 specta.workspace = true
 specta-typescript.workspace = true
 tauri-specta.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

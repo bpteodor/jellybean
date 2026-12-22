@@ -24,11 +24,15 @@ pub async fn host_info() -> Result<HostInfo> {
 }
 
 fn detect_host() -> HostInfo {
+    let library = paths::default_library_dir().unwrap_or_else(std::env::temp_dir);
+    HostInfo::detect(&search_paths(), &library)
+}
+
+/// Where to look for QEMU: `$MATRYOSHKA_QEMU_DIR`, then `PATH` and Homebrew.
+pub(crate) fn search_paths() -> SearchPaths {
     let user_override = std::env::var_os(QEMU_DIR_ENV).map(PathBuf::from);
     // Bundled QEMU is decided in M9; until then there is none.
-    let search = SearchPaths::from_env(user_override, None);
-    let library = paths::default_library_dir().unwrap_or_else(std::env::temp_dir);
-    HostInfo::detect(&search, &library)
+    SearchPaths::from_env(user_override, None)
 }
 
 #[cfg(test)]
