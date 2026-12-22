@@ -53,6 +53,20 @@ impl Bundle {
         Ok(bundle)
     }
 
+    /// Reads the bundle at `dir`.
+    pub fn load(dir: &Path) -> Result<Bundle> {
+        let path = dir.join(CONFIG_FILE);
+        let text = std::fs::read_to_string(&path).map_err(|e| match e.kind() {
+            IoKind::NotFound => Error::NotFound(format!("{} is missing.", path.display())),
+            _ => Error::Io(e),
+        })?;
+        let config = from_toml(&text)?;
+        Ok(Bundle {
+            dir: dir.to_path_buf(),
+            config,
+        })
+    }
+
     /// Path of `vm.toml`.
     pub fn config_path(&self) -> PathBuf {
         self.dir.join(CONFIG_FILE)
@@ -74,6 +88,11 @@ pub fn bundle_dir(root: &Path, name: &str) -> PathBuf {
 pub fn to_toml(config: &VmConfig) -> Result<String> {
     toml::to_string_pretty(config)
         .map_err(|e| Error::InvalidConfig(format!("Cannot write the VM configuration: {e}")))
+}
+
+/// Parses `vm.toml` text.
+pub fn from_toml(text: &str) -> Result<VmConfig> {
+    toml::from_str(text).map_err(|e| Error::InvalidConfig(format!("vm.toml is not valid: {e}")))
 }
 
 /// Turns a VM name into a safe folder name: no path separators, colons or control
@@ -148,6 +167,25 @@ mod tests {
         assert_eq!(b.config.name, "Win 2");
         assert_eq!(c.config.name, "Win 3");
         assert_eq!(c.dir, tmp.path().join("Win 3.matryoshka"));
+    }
+
+    #[test]
+    fn load_reads_back_what_create_wrote() {
+        let tmp = tempfile::tempdir().unwrap();
+        let b = Bundle::create(tmp.path(), &vm("A")).unwrap();
+        assert_eq!(Bundle::load(&b.dir).unwrap(), b);
+    }
+
+    #[test]
+    fn load_errors() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("X.matryoshka");
+        std::fs::create_dir(&dir).unwrap();
+        let e = Bundle::load(&dir).unwrap_err();
+        assert!(matches!(e, Error::NotFound(_)), "{e:?}");
+        std::fs::write(dir.join("vm.toml"), "name = 3").unwrap();
+        let e = Bundle::load(&dir).unwrap_err();
+        assert!(matches!(e, Error::InvalidConfig(_)), "{e:?}");
     }
 
     #[test]
