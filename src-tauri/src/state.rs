@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use jellybean_core::runner::Supervisor;
 use jellybean_core::{paths, Error, Library, Result};
 
 /// State shared by all commands. Cheap to clone (it is an `Arc`).
@@ -12,6 +13,8 @@ pub struct AppState {
     library: Arc<Mutex<Option<Library>>>,
     /// Library folder to use instead of the default (tests).
     root: Option<PathBuf>,
+    /// Runs QEMU and tracks every VM's state.
+    pub supervisor: Supervisor,
 }
 
 impl AppState {

@@ -1,10 +1,12 @@
 //! Jellybean Tauri application: window setup and IPC commands.
 
 pub mod commands;
+pub mod runner;
 pub mod state;
 pub mod vms;
 
 use specta_typescript::Typescript;
+use tauri::Manager;
 use tauri_specta::{collect_commands, collect_events, Builder};
 
 /// Where the generated TypeScript bindings live, relative to `src-tauri/`.
@@ -56,6 +58,13 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app)?;
+            // VMs whose QEMU kept running while the app was closed show as running again.
+            let state = app.state::<state::AppState>().inner().clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = runner::adopt_orphans(&state).await {
+                    eprintln!("Could not re-attach running VMs: {e}");
+                }
+            });
             Ok(())
         })
         .run(tauri::generate_context!())

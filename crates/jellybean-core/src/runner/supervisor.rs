@@ -6,6 +6,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
+use jellybean_qmp::{Qmp, CONNECT_TIMEOUT};
 use serde::Serialize;
 use specta::Type;
 use tokio::sync::broadcast;
@@ -14,7 +15,7 @@ use uuid::Uuid;
 use super::{lock, logs, VmState};
 use crate::host::{Accel, FirmwareInfo, HostInfo};
 use crate::library::Bundle;
-use crate::qemu::{build_args, pick_accel, AccelChoice, LaunchContext};
+use crate::qemu::{build_args, pick_accel, AccelChoice, LaunchContext, QMP_SOCKET};
 use crate::{Arch, Error, Result};
 
 /// What starting a VM needs to know about the host.
@@ -80,9 +81,25 @@ struct Entry {
     log: Option<PathBuf>,
     /// The app asked QEMU to go away, so an unclean exit is not a crash.
     stop_requested: bool,
+    /// The QMP connection, once established.
+    qmp: Option<Qmp>,
+    /// Counts starts, so tasks of an earlier run leave a new run alone.
+    run: u64,
 }
 
 impl Entry {
+    fn stopped() -> Entry {
+        Entry {
+            state: VmState::Stopped,
+            pid: None,
+            accel: None,
+            log: None,
+            stop_requested: false,
+            qmp: None,
+            run: 0,
+        }
+    }
+
     fn event(&self, id: Uuid) -> VmStateEvent {
         VmStateEvent {
             id,
@@ -164,51 +181,184 @@ impl Supervisor {
             .spawn()
             .map_err(|e| Error::Qemu(format!("Could not start {}: {e}", spec.binary.display())))?;
         let pid = child.id().unwrap_or_default();
-        let entry = vms.entry(vm.id).or_insert(Entry {
-            state: VmState::Stopped,
-            pid: None,
-            accel: None,
-            log: None,
-            stop_requested: false,
-        });
+        let entry = vms.entry(vm.id).or_insert_with(Entry::stopped);
         entry.state.transition(VmState::Starting)?;
         entry.pid = Some(pid);
         entry.accel = Some(accel.clone());
         entry.log = Some(log.clone());
         entry.stop_requested = false;
+        entry.qmp = None;
+        entry.run += 1;
+        let run = entry.run;
         let _ = self.events.send(entry.event(vm.id));
         drop(vms);
-        tokio::spawn(self.clone().watch(vm.id, child));
+        tokio::spawn(self.clone().watch(vm.id, run, child));
+        tokio::spawn(
+            self.clone()
+                .monitor(vm.id, run, bundle.dir.join(QMP_SOCKET), false),
+        );
         Ok(Started { pid, accel, log })
     }
 
-    /// Waits for QEMU to exit and records how it ended.
-    async fn watch(self, id: Uuid, mut child: tokio::process::Child) {
-        let code = match child.wait().await {
-            Ok(status) => status.code(),
-            Err(_) => None,
+    /// Re-attaches to a QEMU left running by an earlier session of the app (its pid
+    /// file names a live QEMU). Returns false when there is nothing to adopt.
+    ///
+    /// Such a VM starts as Starting and becomes Running or Paused once QMP answers.
+    /// The app is not its parent, so the end of the QMP connection is taken as its exit.
+    pub fn adopt(&self, bundle: &Bundle, accel: Option<AccelChoice>) -> bool {
+        let id = bundle.config.id;
+        let Some(pid) = lock::live_qemu_pid(&bundle.dir) else {
+            return false;
         };
+        let mut vms = self.lock();
+        let entry = vms.entry(id).or_insert_with(Entry::stopped);
+        if entry.state.is_active() || entry.state.transition(VmState::Starting).is_err() {
+            return false;
+        }
+        entry.pid = Some(pid);
+        entry.accel = accel;
+        entry.log = newest_log(&bundle.dir.join("logs"));
+        entry.stop_requested = false;
+        entry.qmp = None;
+        entry.run += 1;
+        let run = entry.run;
+        let _ = self.events.send(entry.event(id));
+        drop(vms);
+        tokio::spawn(
+            self.clone()
+                .monitor(id, run, bundle.dir.join(QMP_SOCKET), true),
+        );
+        true
+    }
+
+    /// Connects QMP, reads the initial run state, then follows QEMU's events:
+    /// STOP → Paused, RESUME → Running, SHUTDOWN → Stopping. For an adopted VM the
+    /// end of the connection means QEMU exited.
+    async fn monitor(self, id: Uuid, run: u64, socket: PathBuf, adopted: bool) {
+        let qmp = match Qmp::connect(&socket, CONNECT_TIMEOUT).await {
+            Ok(q) => q,
+            Err(_) => {
+                // A started VM's exit is seen by its watcher; an adopted one is gone.
+                if adopted {
+                    self.ended(id, run, VmState::Stopped);
+                }
+                return;
+            }
+        };
+        let mut events = qmp.events();
+        {
+            let mut vms = self.lock();
+            match vms.get_mut(&id) {
+                Some(e) if e.run == run && e.state.is_active() => e.qmp = Some(qmp.clone()),
+                _ => return,
+            }
+        }
+        if let Ok(status) = qmp.query_status().await {
+            let state = if status.running {
+                VmState::Running
+            } else {
+                VmState::Paused
+            };
+            self.update(id, run, state);
+        }
+        loop {
+            match events.recv().await {
+                Ok(ev) => match ev.name.as_str() {
+                    "STOP" => self.update(id, run, VmState::Paused),
+                    "RESUME" => self.update(id, run, VmState::Running),
+                    "SHUTDOWN" => self.update(id, run, VmState::Stopping),
+                    _ => {}
+                },
+                Err(broadcast::error::RecvError::Lagged(_)) => {
+                    if let Ok(s) = qmp.query_status().await {
+                        let state = if s.running {
+                            VmState::Running
+                        } else {
+                            VmState::Paused
+                        };
+                        self.update(id, run, state);
+                    }
+                }
+                Err(broadcast::error::RecvError::Closed) => break,
+            }
+        }
+        if adopted {
+            // Give the process a moment to finish exiting.
+            for _ in 0..50 {
+                match self.pid(id) {
+                    Some(pid) if lock::is_qemu(pid) => {
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await
+                    }
+                    _ => break,
+                }
+            }
+            self.ended(id, run, VmState::Stopped);
+        }
+    }
+
+    /// Applies a state change for run `run`, ignoring stale runs and illegal moves.
+    fn update(&self, id: Uuid, run: u64, state: VmState) {
         let mut vms = self.lock();
         let Some(entry) = vms.get_mut(&id) else {
             return;
         };
-        let next = if code == Some(0) || entry.stop_requested {
-            VmState::Stopped
-        } else {
-            VmState::Crashed {
-                code,
-                last_log_lines: entry
-                    .log
-                    .as_deref()
-                    .map(|l| logs::tail_lines(l, CRASH_LOG_LINES))
-                    .unwrap_or_default(),
-            }
-        };
-        entry.pid = None;
-        entry.stop_requested = false;
-        if entry.state.transition(next).is_ok() {
+        if entry.run != run || entry.state == state {
+            return;
+        }
+        // Once the app asked QEMU to stop, a pause or resume on the way out is noise.
+        if entry.state == VmState::Stopping && entry.stop_requested {
+            return;
+        }
+        if entry.state.transition(state).is_ok() {
             let _ = self.events.send(entry.event(id));
         }
+    }
+
+    /// Records the end of run `run`.
+    fn ended(&self, id: Uuid, run: u64, state: VmState) {
+        let mut vms = self.lock();
+        let Some(entry) = vms.get_mut(&id) else {
+            return;
+        };
+        if entry.run != run || !entry.state.is_active() {
+            return;
+        }
+        entry.pid = None;
+        entry.qmp = None;
+        entry.stop_requested = false;
+        if entry.state.transition(state).is_ok() {
+            let _ = self.events.send(entry.event(id));
+        }
+    }
+
+    /// The VM's QMP connection, while it runs and QMP is up.
+    pub fn qmp(&self, id: Uuid) -> Option<Qmp> {
+        self.lock().get(&id).and_then(|e| e.qmp.clone())
+    }
+
+    /// Waits for QEMU to exit and records how it ended.
+    async fn watch(self, id: Uuid, run: u64, mut child: tokio::process::Child) {
+        let code = match child.wait().await {
+            Ok(status) => status.code(),
+            Err(_) => None,
+        };
+        let next = {
+            let vms = self.lock();
+            let Some(entry) = vms.get(&id) else { return };
+            if code == Some(0) || entry.stop_requested {
+                VmState::Stopped
+            } else {
+                VmState::Crashed {
+                    code,
+                    last_log_lines: entry
+                        .log
+                        .as_deref()
+                        .map(|l| logs::tail_lines(l, CRASH_LOG_LINES))
+                        .unwrap_or_default(),
+                }
+            }
+        };
+        self.ended(id, run, next);
     }
 
     /// Records a state reported by QEMU (QMP) or the app. Illegal moves are refused.
@@ -252,6 +402,19 @@ impl Supervisor {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, Entry>> {
         self.vms.lock().unwrap_or_else(|p| p.into_inner())
     }
+}
+
+/// The newest `qemu-*.log` in `logs_dir`.
+fn newest_log(logs_dir: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(logs_dir)
+        .ok()?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("qemu-") && n.ends_with(".log"))
+        })
+        .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
 }
 
 fn log_header(binary: &Path, args: &[String], dir: &Path, accel: &AccelChoice) -> String {

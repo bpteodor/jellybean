@@ -23,7 +23,7 @@ pub async fn host_info() -> Result<HostInfo> {
         .map_err(|e| Error::Qemu(format!("host detection failed: {e}")))
 }
 
-fn detect_host() -> HostInfo {
+pub(crate) fn detect_host() -> HostInfo {
     let library = paths::default_library_dir().unwrap_or_else(std::env::temp_dir);
     HostInfo::detect(&search_paths(), &library)
 }

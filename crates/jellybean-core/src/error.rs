@@ -29,6 +29,12 @@ pub enum Error {
     Busy(String),
 }
 
+impl From<jellybean_qmp::QmpError> for Error {
+    fn from(e: jellybean_qmp::QmpError) -> Self {
+        Error::Qemu(e.to_string())
+    }
+}
+
 /// The category of an [`Error`], as seen by the UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 pub enum ErrorKind {

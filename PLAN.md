@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.3.5 |
+| Last completed subtask | M2.2.5 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -265,9 +265,11 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   A tokio task waits on the child; exit code 0 → Stopped, else Crashed with the last 30 log lines.
 - [x] **M2.2.4** Single-instance lock
   Refuse to start a VM whose `run/qemu.pid` points to a live QEMU process; clean stale pid/socket files.
-- [ ] **M2.2.5** Orphan recovery
+- [x] **M2.2.5** Orphan recovery
   On app start, VMs with a live pid are re-attached via QMP and shown as Running.
   NOTE: needs the QMP client (M2.3), so it is done right after M2.3.
+  NOTE: QEMU's QMP socket serves one client at a time. If another client holds it, adoption
+  times out after 5 s and the VM shows Stopped while the pid lock still refuses a new start.
 - [ ] **M2.2.6** App quit behaviour
   On quit: if VMs run, ask "Shut down / Keep running / Cancel" (default: shut down gracefully).
   NOTE: needs graceful shutdown over QMP (M2.3, M2.4.2), so it is done right after M2.4.2.
@@ -772,3 +774,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.3.3 · Qmp::events() broadcast stream of Event { name, data, timestamp_us }; closes when the connection ends; slow subscribers lag instead of blocking
 2026-12-22 · M2.3.4 · typed helpers query_status → Status { running, status }, stop, cont, system_powerdown, system_reset, quit (a close before the reply counts as success)
 2026-12-22 · M2.3.5 · QMP tests: mock-socket unit tests (handshake, retry, long paths, ids, errors, events, disconnect, helpers) + integration test with real qemu-system-aarch64 -machine none (skipped without QEMU)
+2026-12-22 · M2.2.5 · orphan recovery: Supervisor::adopt re-attaches a live QEMU from its pid file via QMP (state from query-status + STOP/RESUME/SHUTDOWN events, closed connection = exit); app holds a Supervisor and adopts on start; real-QEMU test of start/pause/resume and adoption
