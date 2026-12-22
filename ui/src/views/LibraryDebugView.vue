@@ -22,6 +22,14 @@
       <CreateVmForm />
     </div>
 
+    <SerialPanel
+      v-if="serialVm"
+      :vm-id="serialVm.id"
+      :title="serialVm.name"
+      data-test="serial-panel"
+      @close="serialFor = null"
+    />
+
     <div class="card table-card">
       <table v-if="vms.length" class="vms">
         <thead>
@@ -175,6 +183,14 @@
                 >
                   Import disk…
                 </button>
+                <button
+                  class="btn small"
+                  :class="{ primary: serialFor === vm.config.id }"
+                  data-test="serial"
+                  @click="toggleSerial(vm.config.id)"
+                >
+                  Serial
+                </button>
                 <button class="btn small" data-test="reveal" @click="reveal(vm.config.id)">
                   Show in Finder
                 </button>
@@ -236,6 +252,7 @@ import { isActive, useRunnerStore, type RunState } from '../stores/runner'
 import type { DriveInterface } from '../bindings'
 import CreateVmForm from '../components/CreateVmForm.vue'
 import ProgressBar from '../components/ProgressBar.vue'
+import SerialPanel from '../components/SerialPanel.vue'
 
 /** File types offered by "Import disk…". */
 const DISK_FILTERS = [
@@ -260,7 +277,7 @@ import { archLabel, formatBytes, formatMib, osLabel } from '../format'
 
 export default defineComponent({
   name: 'LibraryDebugView',
-  components: { CreateVmForm, ProgressBar },
+  components: { CreateVmForm, ProgressBar, SerialPanel },
   data() {
     return {
       actionError: null as string | null,
@@ -273,6 +290,8 @@ export default defineComponent({
       imports: {} as Record<string, string>,
       /** VM ids with a run command in flight. */
       pending: {} as Record<string, boolean>,
+      /** The VM whose serial console is shown. */
+      serialFor: null as string | null,
       /** VM ids whose guest ignored "Shut down": Force stop is highlighted. */
       offerForce: {} as Record<string, boolean>,
     }
@@ -281,6 +300,10 @@ export default defineComponent({
     ...mapState(useLibraryStore, ['vms', 'loading', 'error', 'diskBytes']),
     ...mapState(useOpsStore, ['ops']),
     ...mapState(useRunnerStore, ['runOf']),
+    serialVm(): { id: string; name: string } | null {
+      const config = this.vms.find((v) => v.config?.id === this.serialFor)?.config
+      return config ? { id: config.id, name: config.name } : null
+    },
   },
   mounted() {
     void this.refresh()
@@ -333,6 +356,9 @@ export default defineComponent({
         this.offerForce[config.id] = true
         this.actionError = `"${config.name}" did not power off in time. Use Force stop to turn it off.`
       }
+    },
+    toggleSerial(id: string) {
+      this.serialFor = this.serialFor === id ? null : id
     },
     /** Asks for an ISO and puts it in the VM's CD drive. */
     async chooseIso(config: VmConfig) {

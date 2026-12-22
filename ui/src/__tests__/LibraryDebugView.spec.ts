@@ -17,10 +17,15 @@ const commands = vi.hoisted(() => ({
   resumeVm: vi.fn(),
   shutdownVm: vi.fn(),
   killVm: vi.fn(),
+  serialTail: vi.fn(),
+  serialUntail: vi.fn(),
 }))
 vi.mock('../bindings', () => ({
   commands,
-  events: { opProgress: { listen: vi.fn().mockResolvedValue(() => {}) } },
+  events: {
+    opProgress: { listen: vi.fn().mockResolvedValue(() => {}) },
+    vmSerial: { listen: vi.fn().mockResolvedValue(() => {}) },
+  },
 }))
 const dialogOpen = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
@@ -385,5 +390,22 @@ describe('LibraryDebugView', () => {
     await wrapper.get('[data-test="attach-iso"]').trigger('click')
     await flushPromises()
     expect(commands.updateVm).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens and closes the serial panel of a VM', async () => {
+    commands.listVms.mockResolvedValue([vm('Alpine', 'aarch64', 'id-s')])
+    commands.serialTail.mockResolvedValue(null)
+    commands.serialUntail.mockResolvedValue(undefined)
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.find('[data-test="serial-panel"]').exists()).toBe(false)
+    await wrapper.get('[data-test="serial"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="serial-panel"]').text()).toContain('Serial · Alpine')
+    expect(commands.serialTail).toHaveBeenCalledWith('id-s')
+    await wrapper.get('[data-test="serial-close"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="serial-panel"]').exists()).toBe(false)
+    expect(commands.serialUntail).toHaveBeenCalledWith('id-s')
   })
 })
