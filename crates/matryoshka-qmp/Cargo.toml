@@ -1,0 +1,8 @@
+[package]
+name = "matryoshka-qmp"
+description = "Async QMP (QEMU Machine Protocol) client for Matryoshka"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M0** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M0.1.1 |
+| Last completed subtask | M0.1.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -85,7 +85,7 @@ Goal: an empty Tauri + Vue app that builds, has checks and tests running, and re
 - [x] **M0.1.1** Initialise git
   `git init`, `.gitignore` for Rust, Node, macOS (`target/`, `node_modules/`, `dist/`, `.DS_Store`).
   First commit holds PLAN.md, CLAUDE.md and README.md.
-- [ ] **M0.1.2** Cargo workspace
+- [x] **M0.1.2** Cargo workspace
   Root `Cargo.toml` workspace with members `crates/matryoshka-core`, `crates/matryoshka-qmp`, `src-tauri`.
   Both crates compile as empty libs with one placeholder test each.
 - [ ] **M0.1.3** Tauri 2 + Vue scaffold
@@ -699,4 +699,6 @@ Test: install the DMG on a clean user account; create and run a VM by following 
 
 Agents append one line per completed subtask: `YYYY-MM-DD · <ID> · <one-line summary>`.
 Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting review — see docs/reviews/M<n>.md`.
+
 2026-12-22 · M0.1.1 · add .gitignore (repo and first commit already existed)
+2026-12-22 · M0.1.2 · Cargo workspace with matryoshka-core, matryoshka-qmp and src-tauri stub
