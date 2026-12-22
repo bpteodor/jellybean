@@ -13,7 +13,8 @@ mod migrate;
 mod ops;
 
 pub use bundle::{
-    bundle_dir, from_toml, sanitize_name, to_toml, Bundle, BUNDLE_EXT, CONFIG_FILE, SUBDIRS,
+    bundle_dir, from_toml, sanitize_name, to_toml, Bundle, BUNDLE_EXT, CONFIG_FILE, EFI_VARS_FILE,
+    SUBDIRS,
 };
 pub use migrate::migrate;
 pub use ops::{DriveStatus, HostLimits, NewDiskSpec, Tools};

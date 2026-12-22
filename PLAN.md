@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.1.2 |
+| Last completed subtask | M2.1.3 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -235,7 +235,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
 - [x] **M2.1.2** Accelerator selection
   `pick_accel(guest_arch, host, pref)`: native arch + hvf/kvm/whpx → that; otherwise `tcg,thread=multi`.
   Return the choice + reason so the UI can show "Native" or "Emulated". Table-driven tests.
-- [ ] **M2.1.3** x86_64 machine
+- [x] **M2.1.3** x86_64 machine
   `-machine q35`, CPU `host` under a hypervisor else `max`; UEFI via two `-drive if=pflash`
   (code read-only + VM vars) or SeaBIOS default for BIOS.
 - [ ] **M2.1.4** AArch64 machine
@@ -752,3 +752,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · rename · project renamed Matryoshka → Jellybean (crates, app id, env var, bundle extension, docs)
 2026-12-22 · M2.1.1 · qemu::args: common args (-name, -uuid, -smp, -m, -nodefaults, -no-user-config, QMP socket, pidfile, -display none) as a Vec; bundle-relative paths
 2026-12-22 · M2.1.2 · qemu::accel::pick_accel(guest, host_arch, available, pref) → AccelChoice { accel, native, reason }; native hypervisor else tcg,thread=multi; Native pref without hypervisor is an error; table tests
+2026-12-22 · M2.1.3 · x86_64 args: -machine q35 (from config), CPU host on a hypervisor else max, UEFI as two pflash drives (read-only edk2 code + efi/vars.qcow2), SeaBIOS default for BIOS

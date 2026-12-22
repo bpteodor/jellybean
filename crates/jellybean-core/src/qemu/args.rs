@@ -8,7 +8,10 @@
 use std::path::Path;
 
 use super::AccelChoice;
-use crate::{Result, VmConfig};
+use crate::config::Firmware;
+use crate::host::{FirmwareInfo, FirmwareRole};
+use crate::library::EFI_VARS_FILE;
+use crate::{Arch, Error, Result, VmConfig};
 
 /// QMP socket, relative to the bundle.
 pub const QMP_SOCKET: &str = "run/qmp.sock";
@@ -24,6 +27,8 @@ pub struct LaunchContext<'a> {
     pub bundle_dir: &'a Path,
     /// From [`pick_accel`](super::pick_accel).
     pub accel: AccelChoice,
+    /// The edk2 firmware of the QEMU installation that will run the VM.
+    pub firmware: &'a FirmwareInfo,
 }
 
 /// Builds the arguments (without the binary) to start `vm`.
@@ -31,6 +36,10 @@ pub fn build_args(vm: &VmConfig, ctx: &LaunchContext) -> Result<Vec<String>> {
     let mut a = Args::default();
     common(&mut a, vm);
     a.opt("-accel", ctx.accel.qemu_arg());
+    match vm.arch {
+        Arch::X86_64 => x86_64_machine(&mut a, vm, ctx)?,
+        Arch::Aarch64 => {}
+    }
     Ok(a.0)
 }
 
@@ -66,6 +75,60 @@ fn common(a: &mut Args, vm: &VmConfig) {
     a.opt("-display", "none");
 }
 
+/// The `-cpu` model: `host` and `max` mean "the best available", which is `host`
+/// on a hypervisor and `max` under TCG (where `host` does not exist).
+fn cpu_model(vm: &VmConfig, ctx: &LaunchContext) -> String {
+    match vm.system.cpu_model.trim() {
+        "" | "host" | "max" if ctx.accel.native => "host".to_owned(),
+        "" | "host" | "max" => "max".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+/// The machine type from the config, or `default` when it is empty.
+fn machine_type<'v>(vm: &'v VmConfig, default: &'v str) -> &'v str {
+    match vm.system.machine.trim() {
+        "" => default,
+        m => m,
+    }
+}
+
+fn x86_64_machine(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
+    a.opt("-machine", machine_type(vm, "q35"));
+    a.opt("-cpu", cpu_model(vm, ctx));
+    match vm.system.firmware {
+        Firmware::Uefi => uefi_pflash(a, vm, ctx),
+        // SeaBIOS is QEMU's default x86 firmware: nothing to add.
+        Firmware::Bios => Ok(()),
+    }
+}
+
+/// edk2 as two pflash drives: the shared code image (read-only) and the VM's own
+/// variable store (`efi/vars.qcow2`, created with the VM).
+fn uefi_pflash(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
+    let code = ctx
+        .firmware
+        .get(vm.arch, FirmwareRole::Code)
+        .ok_or_else(|| {
+            Error::NotFound(format!(
+                "The UEFI firmware for {} guests was not found in QEMU's share folder.",
+                vm.arch.qemu_system_binary()
+            ))
+        })?;
+    a.opt(
+        "-drive",
+        format!(
+            "if=pflash,unit=0,format=raw,readonly=on,file={}",
+            escape_opt(&code.to_string_lossy())
+        ),
+    );
+    a.opt(
+        "-drive",
+        format!("if=pflash,unit=1,format=qcow2,file={EFI_VARS_FILE}"),
+    );
+    Ok(())
+}
+
 /// Escapes a value for QEMU's `key=value,key=value` option syntax (commas are doubled).
 pub(crate) fn escape_opt(value: &str) -> String {
     value.replace(',', ",,")
@@ -85,6 +148,23 @@ pub(crate) mod tests {
         vm
     }
 
+    pub(crate) fn firmware() -> &'static FirmwareInfo {
+        use crate::host::firmware::{FirmwareFile, FIRMWARE_FILES};
+        static FW: std::sync::OnceLock<FirmwareInfo> = std::sync::OnceLock::new();
+        FW.get_or_init(|| FirmwareInfo {
+            share_dir: Some("/qemu/share".into()),
+            files: FIRMWARE_FILES
+                .iter()
+                .map(|(arch, role, name)| FirmwareFile {
+                    arch: *arch,
+                    role: *role,
+                    file_name: (*name).to_owned(),
+                    path: Some(Path::new("/qemu/share").join(name)),
+                })
+                .collect(),
+        })
+    }
+
     pub(crate) fn ctx(accel: Accel) -> LaunchContext<'static> {
         LaunchContext {
             bundle_dir: Path::new("/vms/Test.jellybean"),
@@ -93,7 +173,15 @@ pub(crate) mod tests {
                 native: accel.is_hypervisor(),
                 reason: String::new(),
             },
+            firmware: firmware(),
         }
+    }
+
+    fn all(args: &[String], flag: &str) -> Vec<String> {
+        args.windows(2)
+            .filter(|w| w[0] == flag)
+            .map(|w| w[1].clone())
+            .collect()
     }
 
     fn pos(args: &[String], flag: &str) -> usize {
@@ -128,5 +216,50 @@ pub(crate) mod tests {
         assert_eq!(value(&args, "-accel"), "hvf");
         assert!(args.contains(&"-nodefaults".to_string()));
         assert!(args.contains(&"-no-user-config".to_string()));
+    }
+
+    #[test]
+    fn x86_64_uefi_under_tcg() {
+        let v = vm(Arch::X86_64, OsKind::Linux);
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert_eq!(value(&args, "-machine"), "q35");
+        assert_eq!(value(&args, "-cpu"), "max");
+        assert_eq!(value(&args, "-accel"), "tcg,thread=multi");
+        assert_eq!(
+            all(&args, "-drive")[..2],
+            [
+                "if=pflash,unit=0,format=raw,readonly=on,file=/qemu/share/edk2-x86_64-code.fd",
+                "if=pflash,unit=1,format=qcow2,file=efi/vars.qcow2",
+            ]
+        );
+    }
+
+    #[test]
+    fn x86_64_bios_on_a_hypervisor() {
+        let mut v = vm(Arch::X86_64, OsKind::Linux);
+        v.system.firmware = Firmware::Bios;
+        let args = build_args(&v, &ctx(Accel::Kvm)).unwrap();
+        assert_eq!(value(&args, "-cpu"), "host");
+        assert!(!args.iter().any(|a| a.contains("pflash")));
+    }
+
+    #[test]
+    fn explicit_cpu_model_is_kept() {
+        let mut v = vm(Arch::X86_64, OsKind::Linux);
+        v.system.cpu_model = "Skylake-Client".into();
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert_eq!(value(&args, "-cpu"), "Skylake-Client");
+    }
+
+    #[test]
+    fn missing_uefi_code_is_not_found() {
+        let v = vm(Arch::X86_64, OsKind::Linux);
+        let empty = FirmwareInfo {
+            share_dir: None,
+            files: vec![],
+        };
+        let mut c = ctx(Accel::Tcg);
+        c.firmware = &empty;
+        assert!(matches!(build_args(&v, &c), Err(Error::NotFound(_))));
     }
 }
