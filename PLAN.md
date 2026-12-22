@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.5.5 |
+| Last completed subtask | M2.5.6 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -322,7 +322,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   Library page: "Attach ISO…", Start / Pause / Resume / Shut down / Force stop buttons, state badge, accel shown.
 - [x] **M2.5.5** Live serial panel
   Monospace panel that shows `vm-serial` output live, auto-scrolls, with a Clear button.
-- [ ] **M2.5.6** Crash view & README
+- [x] **M2.5.6** Crash view & README
   Show Crashed state with exit code and log excerpt. README "Starting and stopping VMs (preview)" incl. test ISOs.
 
 ### M2 REVIEW (user)
@@ -797,3 +797,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.5.3 · ignored test alpine_x86_64_boots_to_login_under_tcg (accel forced to TCG, 300 s limit; login after 11 s here); scripts/e2e.sh fetches the ISOs and runs both boot tests (passes, ~25 s)
 2026-12-22 · M2.5.4 · Library page: State column (badge + Native/Emulated accel with reason), Start / Attach ISO… (stopped), Pause / Resume / Shut down / Force stop (running), Force stop highlighted after a shutdown timeout, edit/import/delete disabled while running; runner Pinia store fed by vm-state + get_vm_states
 2026-12-22 · M2.5.5 · SerialPanel: monospace live view of vm-serial (serial_tail on open, serial_untail on close), ANSI/control chars stripped, 200k-char cap, auto-scroll unless scrolled up, Clear, reset on reboot; "Serial" button per VM on the Library page
+2026-12-22 · M2.5.6 · crash view under the VM row (exit code or "killed", last log lines; cleared by Start); README "Starting and stopping VMs (preview)" with quit behaviour, test ISOs and scripts/e2e.sh; bundle tree updated

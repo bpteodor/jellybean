@@ -408,4 +408,34 @@ describe('LibraryDebugView', () => {
     expect(wrapper.find('[data-test="serial-panel"]').exists()).toBe(false)
     expect(commands.serialUntail).toHaveBeenCalledWith('id-s')
   })
+
+  it('shows why a VM crashed until it starts again', async () => {
+    commands.listVms.mockResolvedValue([vm('Alpine', 'aarch64', 'id-c')])
+    const wrapper = mountView()
+    await flushPromises()
+    const runner = useRunnerStore()
+    expect(wrapper.find('[data-test="crash-Alpine"]').exists()).toBe(false)
+    runner.apply({
+      id: 'id-c',
+      state: { state: 'crashed', code: null, last_log_lines: ['qemu: terminating on signal 9'] },
+      accel: null,
+    })
+    await flushPromises()
+    const crash = wrapper.get('[data-test="crash-Alpine"]')
+    expect(crash.text()).toContain('killed')
+    expect(crash.text()).toContain('terminating on signal 9')
+    expect(wrapper.get('[data-test="state-Alpine"]').text()).toBe('Crashed')
+    expect(wrapper.find('[data-test="start"]').exists()).toBe(true)
+
+    runner.apply({
+      id: 'id-c',
+      state: { state: 'crashed', code: 1, last_log_lines: [] },
+      accel: null,
+    })
+    await flushPromises()
+    expect(wrapper.get('[data-test="crash-Alpine"]').text()).toContain('exit code 1')
+    runner.apply({ id: 'id-c', state: { state: 'starting' }, accel: null })
+    await flushPromises()
+    expect(wrapper.find('[data-test="crash-Alpine"]').exists()).toBe(false)
+  })
 })

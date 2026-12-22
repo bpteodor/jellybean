@@ -17,6 +17,7 @@ near-native speed with Apple's Hypervisor framework, and x86 guests run under em
 4. [Using Jellybean](#using-jellybean)
    - [Check your host](#check-your-host)
    - [Managing VMs (preview)](#managing-vms-preview)
+   - [Starting and stopping VMs (preview)](#starting-and-stopping-vms-preview)
    - [The main window](#the-main-window)
    - [Creating a VM](#creating-a-vm)
    - [Starting, pausing and stopping a VM](#starting-pausing-and-stopping-a-vm)
@@ -125,7 +126,57 @@ preview page, but everything on it works on real VM bundles:
 - **Delete** — click it, then **Move to Trash?** to confirm. The bundle goes to the Trash, so you can
   still get it back from there.
 
-VMs can't be started yet; that comes in M2.
+VMs can be started from this page too: see the next section.
+
+### Starting and stopping VMs (preview)
+
+The **Library** page also has debug controls for running VMs. The real controls arrive with the
+main window (M3). VMs run *headless* for now: there is no screen yet (M5), but you can watch the
+guest's serial console.
+
+1. **Attach ISO…** — choose an installer or live ISO. It goes into the VM's CD drive (a drive is
+   added if the VM has none). Only possible while the VM is stopped.
+2. **Start** — launches QEMU. The **State** column goes *Starting* → *Running*, and shows how
+   the VM runs: **Native · HVF** (hypervisor, fast) or **Emulated · TCG** (slower). Hover over it
+   to see why.
+3. **Serial** — opens a live view of the guest's serial console above the table. It follows new
+   output and stops following when you scroll up. **Clear** empties it. **Close** hides it.
+   A Linux live ISO shows its boot messages there and ends with a `login:` prompt.
+4. **Pause** / **Resume** — freezes the VM in memory and continues it.
+5. **Shut down** — presses the guest's virtual power button and waits up to 60 seconds. If the
+   guest doesn't power off in time, a message says so and **Force stop** turns red.
+6. **Force stop** — ends QEMU at once (it's asked to quit and killed if it is still there after
+   5 seconds). Unsaved data in the guest is lost.
+
+While a VM runs, **Edit**, **Import disk…** and **Delete** are disabled, and its settings can't be
+changed.
+
+If QEMU ends on its own with an error, or is killed (for example from Activity Monitor), the VM shows
+**Crashed**, with the exit code and the last 30 lines of the QEMU log under its row. **Start** runs it
+again.
+
+**Quitting with VMs running** asks what to do:
+- **Shut Down** — shuts every VM down as above (each is force-stopped if it isn't off after 60 s),
+  then quits.
+- **Keep Running** — quits and leaves the VMs running in the background. The next time Jellybean
+  opens, it reconnects to them and shows them as running.
+- **Cancel** — stays open.
+
+#### Test ISOs
+
+To try it with a small Linux, download the Alpine Linux "virt" ISOs (about 180 MB in total):
+
+```sh
+scripts/fetch-test-images.sh
+```
+
+They go to `~/.cache/jellybean-test/` (checksums verified), linked as `alpine-virt-aarch64.iso` and
+`alpine-virt-x86_64.iso`. Create a Linux VM of either architecture, **Attach ISO…** the matching file,
+**Start**, and open **Serial**: Alpine prints `localhost login:` after a few seconds (log in as
+`root`, no password; typing in the serial panel comes later).
+
+`scripts/e2e.sh` boots both ISOs headless without the UI and checks that `login:` appears on the serial
+console (ARM on the hypervisor, x86_64 under TCG; it takes under a minute on an Apple Silicon Mac).
 
 ### The main window
 
@@ -277,8 +328,8 @@ My Debian.jellybean/
 ├── vm.toml          # VM configuration (readable text)
 ├── disks/           # disk images (qcow2), e.g. disk0.qcow2
 ├── efi/vars.qcow2   # UEFI variables (boot entries) for UEFI VMs
-├── logs/            # QEMU logs (used once VMs can run, M2)
-└── run/             # runtime files while the VM is running (M2)
+├── logs/            # QEMU output, one qemu-<date>-<time>.log per start (newest 5 kept)
+└── run/             # qemu.pid and qmp.sock while it runs; serial.log of the last boot
 ```
 
 - The folder name is the VM's name. Characters that can't be in a file name (`/`, `:` and similar)

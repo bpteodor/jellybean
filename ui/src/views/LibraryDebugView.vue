@@ -215,6 +215,19 @@
               </td>
             </tr>
             <tr
+              v-if="vm.config && crashOf(vm.config.id)"
+              class="crash-row"
+              :data-test="`crash-${vm.config.name}`"
+            >
+              <td colspan="8">
+                <p class="crash-title">{{ crashOf(vm.config.id)?.summary }}</p>
+                <pre v-if="crashOf(vm.config.id)?.lines.length" class="crash-log">{{
+                  crashOf(vm.config.id)?.lines.join('\n')
+                }}</pre>
+                <p v-else class="muted">The QEMU log was empty.</p>
+              </td>
+            </tr>
+            <tr
               v-if="vm.config && importOp(vm.config.id)"
               class="op-row"
               :data-test="`import-${vm.config.name}`"
@@ -325,6 +338,16 @@ export default defineComponent({
     },
     active(id: string): boolean {
       return isActive(this.runState(id))
+    },
+    /** Why the VM crashed, while its state is Crashed. */
+    crashOf(id: string): { summary: string; lines: string[] } | null {
+      const state = this.runOf(id).state
+      if (state.state !== 'crashed') return null
+      const summary =
+        state.code === null || state.code === undefined
+          ? 'QEMU was killed (by a signal, e.g. from Activity Monitor). Last lines of its log:'
+          : `QEMU stopped with exit code ${state.code}. Last lines of its log:`
+      return { summary, lines: state.last_log_lines }
     },
     stateLabel(state: RunState): string {
       return STATE_LABELS[state]
@@ -616,6 +639,24 @@ th {
 .accel {
   margin-left: 8px;
   font-size: 12px;
+}
+.crash-row td {
+  background: var(--bg);
+  white-space: normal;
+}
+.crash-title {
+  margin: 0 0 6px;
+  color: var(--danger);
+  font-weight: 600;
+}
+.crash-log {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 .btn:disabled {
   opacity: 0.6;
