@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use super::AccelChoice;
-use crate::config::Firmware;
+use crate::config::{Drive, DriveInterface, DriveKind, Firmware};
 use crate::host::{FirmwareInfo, FirmwareRole};
 use crate::library::EFI_VARS_FILE;
 use crate::{Arch, Error, Result, VmConfig};
@@ -40,6 +40,7 @@ pub fn build_args(vm: &VmConfig, ctx: &LaunchContext) -> Result<Vec<String>> {
         Arch::X86_64 => x86_64_machine(&mut a, vm, ctx)?,
         Arch::Aarch64 => aarch64_machine(&mut a, vm, ctx)?,
     }
+    drives(&mut a, vm)?;
     Ok(a.0)
 }
 
@@ -121,6 +122,146 @@ fn aarch64_machine(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<(
     a.opt("-device", "qemu-xhci,id=usb");
     a.opt("-device", "usb-kbd,bus=usb.0");
     a.opt("-device", "usb-tablet,bus=usb.0");
+    Ok(())
+}
+
+/// Controllers added on demand while attaching drives.
+#[derive(Debug, Default)]
+struct Buses {
+    /// `qemu-xhci,id=usb` exists (always on AArch64).
+    usb: bool,
+    /// The AHCI controller exists (built into q35; `ich9-ahci,id=ahci` elsewhere).
+    ahci: Option<&'static str>,
+    /// Next free AHCI port (q35 and ich9-ahci both have six).
+    ahci_port: usize,
+    /// `virtio-scsi-pci,id=scsi` exists.
+    scsi: bool,
+}
+
+const AHCI_PORTS: usize = 6;
+
+impl Buses {
+    fn new(vm: &VmConfig) -> Buses {
+        Buses {
+            usb: vm.arch == Arch::Aarch64,
+            ahci: (vm.arch == Arch::X86_64 && machine_type(vm, "q35").starts_with("q35"))
+                .then_some("ide"),
+            ..Buses::default()
+        }
+    }
+
+    fn usb(&mut self, a: &mut Args) -> &'static str {
+        if !self.usb {
+            a.opt("-device", "qemu-xhci,id=usb");
+            self.usb = true;
+        }
+        "usb.0"
+    }
+
+    fn ahci(&mut self, a: &mut Args, drive: &Drive) -> Result<String> {
+        let name = match self.ahci {
+            Some(name) => name,
+            None => {
+                a.opt("-device", "ich9-ahci,id=ahci");
+                *self.ahci.insert("ahci")
+            }
+        };
+        if self.ahci_port >= AHCI_PORTS {
+            return Err(Error::InvalidConfig(format!(
+                "Drive \"{}\": at most {AHCI_PORTS} SATA drives fit on one controller.",
+                drive.id
+            )));
+        }
+        self.ahci_port += 1;
+        Ok(format!("{name}.{}", self.ahci_port - 1))
+    }
+
+    fn scsi(&mut self, a: &mut Args) -> &'static str {
+        if !self.scsi {
+            a.opt("-device", "virtio-scsi-pci,id=scsi");
+            self.scsi = true;
+        }
+        "scsi.0"
+    }
+}
+
+/// The image format, from the file extension: qcow2 or raw (ISOs, `.img`).
+fn image_format(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some(e) if e.eq_ignore_ascii_case("qcow2") => "qcow2",
+        _ => "raw",
+    }
+}
+
+/// Every drive as a `-blockdev` (the image) plus a `-device` (the controller the
+/// guest sees). Disks boot before CD-ROMs, each in config order, so an empty new
+/// disk falls through to the installer ISO and an installed disk wins afterwards.
+///
+/// The block node is named after the drive id; the device is `dev-<id>`. Disks
+/// without an image are skipped. Empty CD-ROMs get a device with no medium.
+fn drives(a: &mut Args, vm: &VmConfig) -> Result<()> {
+    let mut buses = Buses::new(vm);
+    let ordered = vm
+        .drives
+        .iter()
+        .filter(|d| d.kind == DriveKind::Disk)
+        .chain(vm.drives.iter().filter(|d| d.kind == DriveKind::Cdrom));
+    let mut boot = 0;
+    for d in ordered {
+        let cd = d.kind == DriveKind::Cdrom;
+        if let Some(path) = &d.path {
+            let ro = if cd || d.read_only {
+                ",read-only=on"
+            } else {
+                ""
+            };
+            a.opt(
+                "-blockdev",
+                format!(
+                    "driver={},node-name={}{ro},file.driver=file,file.filename={}",
+                    image_format(path),
+                    d.id,
+                    escape_opt(&path.to_string_lossy()),
+                ),
+            );
+        } else if !cd {
+            continue;
+        }
+        let has_medium = d.path.is_some();
+        let device = match (d.kind, d.interface) {
+            (DriveKind::Disk, DriveInterface::Virtio) => "virtio-blk-pci".to_owned(),
+            (DriveKind::Disk, DriveInterface::Nvme) => format!("nvme,serial={}", d.id),
+            (DriveKind::Disk, DriveInterface::Sata) => {
+                format!("ide-hd,bus={}", buses.ahci(a, d)?)
+            }
+            (DriveKind::Cdrom, DriveInterface::Sata) => {
+                format!("ide-cd,bus={}", buses.ahci(a, d)?)
+            }
+            (DriveKind::Disk, DriveInterface::Usb) => {
+                format!("usb-storage,bus={}", buses.usb(a))
+            }
+            // usb-storage needs a medium; an empty USB CD-ROM becomes a SCSI one.
+            (DriveKind::Cdrom, DriveInterface::Usb) if has_medium => {
+                format!("usb-storage,bus={},removable=on", buses.usb(a))
+            }
+            (DriveKind::Cdrom, _) => format!("scsi-cd,bus={}", buses.scsi(a)),
+        };
+        let drive = if has_medium {
+            format!(",drive={}", d.id)
+        } else {
+            String::new()
+        };
+        let bootindex = if has_medium {
+            boot += 1;
+            format!(",bootindex={}", boot - 1)
+        } else {
+            String::new()
+        };
+        a.opt(
+            "-device",
+            format!("{device},id=dev-{}{drive}{bootindex}", d.id),
+        );
+    }
     Ok(())
 }
 
@@ -342,5 +483,118 @@ pub(crate) mod tests {
         c.firmware = &fw;
         let args = build_args(&vm(Arch::Aarch64, OsKind::Linux), &c).unwrap();
         assert!(all(&args, "-drive")[0].ends_with("file=/odd,,dir/edk2-aarch64-code.fd"));
+    }
+
+    fn drive(id: &str, kind: DriveKind, iface: DriveInterface, path: Option<&str>) -> Drive {
+        let mut d = vm(Arch::X86_64, OsKind::Linux).drives[0].clone();
+        d.id = id.into();
+        d.kind = kind;
+        d.interface = iface;
+        d.path = path.map(Into::into);
+        d.read_only = false;
+        d.removable = kind == DriveKind::Cdrom;
+        d
+    }
+
+    #[test]
+    fn x86_64_disk_and_iso() {
+        use DriveInterface::*;
+        use DriveKind::*;
+        let mut v = vm(Arch::X86_64, OsKind::Linux);
+        v.drives = vec![
+            drive("cd0", Cdrom, Sata, Some("/Users/me/Down,loads/alpine.iso")),
+            drive("disk0", Disk, Virtio, Some("disks/disk0.qcow2")),
+        ];
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert_eq!(
+            all(&args, "-blockdev"),
+            [
+                "driver=qcow2,node-name=disk0,file.driver=file,file.filename=disks/disk0.qcow2",
+                "driver=raw,node-name=cd0,read-only=on,file.driver=file,\
+                 file.filename=/Users/me/Down,,loads/alpine.iso",
+            ]
+        );
+        assert_eq!(
+            all(&args, "-device"),
+            [
+                "virtio-blk-pci,id=dev-disk0,drive=disk0,bootindex=0",
+                "ide-cd,bus=ide.0,id=dev-cd0,drive=cd0,bootindex=1",
+            ]
+        );
+    }
+
+    #[test]
+    fn every_interface() {
+        use DriveInterface::*;
+        use DriveKind::*;
+        let mut v = vm(Arch::X86_64, OsKind::Other);
+        v.drives = vec![
+            drive("disk0", Disk, Nvme, Some("disks/disk0.qcow2")),
+            drive("disk1", Disk, Sata, Some("disks/disk1.img")),
+            drive("disk2", Disk, Usb, Some("disks/disk2.qcow2")),
+            drive("disk3", Disk, Virtio, None),
+            drive("cd0", Cdrom, Usb, Some("a.iso")),
+            drive("cd1", Cdrom, Sata, None),
+            drive("cd2", Cdrom, Virtio, Some("b.iso")),
+        ];
+        v.drives[1].read_only = true;
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert_eq!(all(&args, "-blockdev").len(), 5, "disk3 has no image");
+        assert!(all(&args, "-blockdev")[1].starts_with("driver=raw,node-name=disk1,read-only=on,"));
+        assert_eq!(
+            all(&args, "-device"),
+            [
+                "nvme,serial=disk0,id=dev-disk0,drive=disk0,bootindex=0",
+                "ide-hd,bus=ide.0,id=dev-disk1,drive=disk1,bootindex=1",
+                "qemu-xhci,id=usb",
+                "usb-storage,bus=usb.0,id=dev-disk2,drive=disk2,bootindex=2",
+                "usb-storage,bus=usb.0,removable=on,id=dev-cd0,drive=cd0,bootindex=3",
+                "ide-cd,bus=ide.1,id=dev-cd1",
+                "virtio-scsi-pci,id=scsi",
+                "scsi-cd,bus=scsi.0,id=dev-cd2,drive=cd2,bootindex=4",
+            ]
+        );
+    }
+
+    #[test]
+    fn aarch64_cdroms() {
+        use DriveInterface::*;
+        use DriveKind::*;
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.drives = vec![
+            drive("disk0", Disk, Sata, Some("disks/disk0.qcow2")),
+            drive("cd0", Cdrom, Usb, None),
+            drive("cd1", Cdrom, Usb, Some("x.iso")),
+        ];
+        let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        assert_eq!(
+            all(&args, "-device")[3..],
+            [
+                "ich9-ahci,id=ahci",
+                "ide-hd,bus=ahci.0,id=dev-disk0,drive=disk0,bootindex=0",
+                "virtio-scsi-pci,id=scsi",
+                "scsi-cd,bus=scsi.0,id=dev-cd0",
+                "usb-storage,bus=usb.0,removable=on,id=dev-cd1,drive=cd1,bootindex=1",
+            ]
+        );
+    }
+
+    #[test]
+    fn too_many_sata_drives() {
+        let mut v = vm(Arch::X86_64, OsKind::Linux);
+        v.drives = (0..7)
+            .map(|i| {
+                drive(
+                    &format!("cd{i}"),
+                    DriveKind::Cdrom,
+                    DriveInterface::Sata,
+                    None,
+                )
+            })
+            .collect();
+        assert!(matches!(
+            build_args(&v, &ctx(Accel::Tcg)),
+            Err(Error::InvalidConfig(_))
+        ));
     }
 }

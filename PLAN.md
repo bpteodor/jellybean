@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.1.4 |
+| Last completed subtask | M2.1.5 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -241,7 +241,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
 - [x] **M2.1.4** AArch64 machine
   `-machine virt` (+`highmem=on` when hvf allows), CPU `host` under hvf else `max`,
   edk2 pflash, `qemu-xhci` + `usb-kbd` + `usb-tablet`.
-- [ ] **M2.1.5** Drives
+- [x] **M2.1.5** Drives
   Map each `Drive` to `-blockdev` + `-device` (virtio-blk-pci / nvme / ide-hd on ahci / usb-storage);
   CD-ROMs as `ide-cd` (x86) or `usb-storage`/`scsi-cd` (ARM). Boot order via `bootindex`.
 - [ ] **M2.1.6** Network
@@ -754,3 +754,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.1.2 · qemu::accel::pick_accel(guest, host_arch, available, pref) → AccelChoice { accel, native, reason }; native hypervisor else tcg,thread=multi; Native pref without hypervisor is an error; table tests
 2026-12-22 · M2.1.3 · x86_64 args: -machine q35 (from config), CPU host on a hypervisor else max, UEFI as two pflash drives (read-only edk2 code + efi/vars.qcow2), SeaBIOS default for BIOS
 2026-12-22 · M2.1.4 · AArch64 args: -machine virt,highmem=on (QEMU fits it to the hvf IPA size), CPU host under hvf else max, edk2 pflash, qemu-xhci + usb-kbd + usb-tablet; BIOS rejected
+2026-12-22 · M2.1.5 · drives → -blockdev (qcow2/raw by extension, CDs read-only) + -device: virtio-blk-pci, nvme, ide-hd/ide-cd on AHCI (q35 built-in, ich9-ahci on ARM), usb-storage, scsi-cd for empty/virtio CDs; disks boot before CDs via bootindex
