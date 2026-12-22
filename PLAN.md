@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M0** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M0.1.5 |
+| Last completed subtask | M0.1.6 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -96,7 +96,7 @@ Goal: an empty Tauri + Vue app that builds, has checks and tests running, and re
 - [x] **M0.1.5** Lint & format
   rustfmt + clippy (deny warnings); ESLint with `eslint-plugin-vue` incl. `vue/component-api-style: options`,
   Prettier, `vue-tsc --noEmit`. npm scripts `lint`, `format`, `typecheck`.
-- [ ] **M0.1.6** One check script
+- [x] **M0.1.6** One check script
   `scripts/check.sh` runs fmt-check, clippy, `cargo test`, ESLint, `vue-tsc`, `vitest run`.
   Exits non-zero on any failure; agents run it before checking off any subtask.
 
@@ -705,3 +705,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M0.1.3 · Tauri 2 app in src-tauri and Vue 3 + TS + Vite frontend in ui/ (Options API App.vue)
 2026-12-22 · M0.1.4 · vue-router (/ and /host) and Pinia with options-style useAppStore
 2026-12-22 · M0.1.5 · rustfmt, clippy -D warnings, ESLint with vue/component-api-style options, Prettier, vue-tsc; npm lint/format/typecheck scripts
+2026-12-22 · M0.1.6 · scripts/check.sh runs fmt, clippy, cargo test, eslint+prettier, vue-tsc, vitest; first store test
