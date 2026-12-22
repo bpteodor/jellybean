@@ -1,16 +1,19 @@
 //! IPC commands for the VM library.
 
-use matryoshka_core::config::{default_disk_gib, preset, OsKind, VmConfig};
+use std::path::PathBuf;
+
+use matryoshka_core::config::{default_disk_gib, preset, DriveInterface, OsKind, VmConfig};
 use matryoshka_core::host::firmware::{locate_firmware, share_dirs_for};
 use matryoshka_core::host::resources::host_resources;
 use matryoshka_core::host::QemuBinaries;
 use matryoshka_core::library::{HostLimits, NewDiskSpec, Tools, VmEntry};
-use matryoshka_core::{Arch, Library, QemuImg, Result};
-use serde::Serialize;
+use matryoshka_core::{Arch, Error, Library, QemuImg, Result};
+use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
 
-use tauri::State;
+use tauri::{AppHandle, State};
+use tauri_specta::Event;
 
 use crate::commands::search_paths;
 use crate::state::AppState;
@@ -21,6 +24,14 @@ pub struct VmPreset {
     pub config: VmConfig,
     /// Suggested size of the new disk.
     pub disk_gib: u32,
+}
+
+/// Progress of a long operation started by the UI, which chose `op_id`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
+pub struct OpProgress {
+    pub op_id: String,
+    /// 0–100.
+    pub percent: f32,
 }
 
 /// Every VM in the library, sorted by name. Broken bundles are included with an error.
@@ -75,6 +86,70 @@ pub async fn delete_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
 }
 
 /// `qemu-img` and the edk2 firmware of the QEMU install.
+/// Imports a disk image (raw, qcow2, vmdk, vdi, …) into the VM's bundle as a new
+/// qcow2 disk, emitting `op-progress` events for `op_id` while it converts.
+///
+/// The library lock is held only to reserve the file and to attach the drive, so
+/// other commands keep working during a long conversion.
+#[tauri::command]
+pub async fn import_disk(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    vm_id: Uuid,
+    source: PathBuf,
+    interface: DriveInterface,
+) -> Result<VmEntry> {
+    let (dir, drive) = state
+        .run(move |lib| {
+            let bundle = lib.find(vm_id)?;
+            let drive = bundle.reserve_disk(interface)?;
+            Ok((bundle.dir, drive))
+        })
+        .await?;
+    let dst = drive.resolve(&dir).expect("new disks have a path");
+
+    let convert = {
+        let dst = dst.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let Some(img) = tools().qemu_img else {
+                let mut part = dst.into_os_string();
+                part.push(".part");
+                let _ = std::fs::remove_file(part);
+                return Err(Error::NotFound(
+                    "qemu-img was not found: install QEMU to import disks.".into(),
+                ));
+            };
+            let mut last = -1.0_f32;
+            img.convert_to_qcow2(&source, &dst, |percent| {
+                // Every whole percent at most, plus the final 100.
+                if percent >= last + 1.0 || percent >= 100.0 {
+                    last = percent;
+                    let _ = OpProgress {
+                        op_id: op_id.clone(),
+                        percent,
+                    }
+                    .emit(&app);
+                }
+            })
+        })
+    };
+    convert
+        .await
+        .map_err(|e| Error::Busy(format!("The import task failed: {e}")))??;
+
+    state
+        .run(move |lib| {
+            let mut bundle = lib.find(vm_id)?;
+            if let Err(e) = bundle.attach_drive(drive) {
+                let _ = std::fs::remove_file(&dst);
+                return Err(e);
+            }
+            lib.get(vm_id)
+        })
+        .await
+}
+
 pub(crate) fn tools() -> Tools {
     let bins = QemuBinaries::find(&search_paths());
     let dirs: Vec<_> = Arch::ALL

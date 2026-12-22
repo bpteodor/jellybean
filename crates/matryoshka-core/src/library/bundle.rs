@@ -124,6 +124,53 @@ impl Bundle {
             .expect("unbounded range")
     }
 
+    /// Reserves a new disk drive: picks the first `diskN` id that is free in the
+    /// config and on disk, and creates an empty `disks/diskN.qcow2.part` placeholder so
+    /// a concurrent import can't pick the same file. The drive is not added yet
+    /// (see [`Bundle::attach_drive`]).
+    pub fn reserve_disk(&self, interface: DriveInterface) -> Result<Drive> {
+        std::fs::create_dir_all(self.dir.join("disks"))?;
+        for n in 0.. {
+            let id = format!("disk{n}");
+            if self.config.drives.iter().any(|d| d.id == id) {
+                continue;
+            }
+            let drive = Drive::new_disk(id, interface);
+            let path = drive.resolve(&self.dir).expect("new disks have a path");
+            if path.exists() {
+                continue;
+            }
+            let mut part = path.into_os_string();
+            part.push(".part");
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&part)
+            {
+                Ok(_) => return Ok(drive),
+                Err(e) if e.kind() == IoKind::AlreadyExists => continue,
+                Err(e) => return Err(e.into()),
+            }
+        }
+        unreachable!("unbounded range")
+    }
+
+    /// Adds a drive and saves.
+    pub fn attach_drive(&mut self, drive: Drive) -> Result<()> {
+        if self.config.drives.iter().any(|d| d.id == drive.id) {
+            return Err(Error::InvalidConfig(format!(
+                "Drive id \"{}\" is used twice.",
+                drive.id
+            )));
+        }
+        self.config.drives.push(drive);
+        if let Err(e) = self.save() {
+            self.config.drives.pop();
+            return Err(e);
+        }
+        Ok(())
+    }
+
     /// Imports a disk image into `disks/<id>.qcow2`, adds it as a drive and saves.
     pub fn import_disk(
         &mut self,
@@ -132,12 +179,10 @@ impl Bundle {
         interface: DriveInterface,
         on_progress: impl FnMut(f32),
     ) -> Result<Drive> {
-        let drive = Drive::new_disk(self.next_drive_id("disk"), interface);
+        let drive = self.reserve_disk(interface)?;
         let dst = drive.resolve(&self.dir).expect("new disks have a path");
         img.convert_to_qcow2(src, &dst, on_progress)?;
-        self.config.drives.push(drive.clone());
-        if let Err(e) = self.save() {
-            self.config.drives.pop();
+        if let Err(e) = self.attach_drive(drive.clone()) {
             let _ = std::fs::remove_file(&dst);
             return Err(e);
         }

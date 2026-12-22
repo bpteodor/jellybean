@@ -25,6 +25,20 @@ export const commands = {
 	renameVm: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("rename_vm", { id, name }, options),
 	/** Moves the VM's bundle to the Trash. */
 	deleteVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_vm", { id }, options),
+	/**
+	 * `qemu-img` and the edk2 firmware of the QEMU install.
+	 * Imports a disk image (raw, qcow2, vmdk, vdi, …) into the VM's bundle as a new
+	 * qcow2 disk, emitting `op-progress` events for `op_id` while it converts.
+	 * 
+	 * The library lock is held only to reserve the file and to attach the drive, so
+	 * other commands keep working during a long conversion.
+	 */
+	importDisk: (opId: string, vmId: string, source: string, _interface: DriveInterface, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("import_disk", { opId, vmId, source, interface: _interface }, options),
+};
+
+/** Events */
+export const events = {
+	opProgress: makeEvent<OpProgress, OpProgress>("op-progress"),
 };
 
 /** Built-in Tauri events */
@@ -339,6 +353,13 @@ export type NetworkMode =
 /**  A new disk to create with a VM. */
 export type NewDiskSpec = {
 	size_gib: number,
+};
+
+/**  Progress of a long operation started by the UI, which chose `op_id`. */
+export type OpProgress = {
+	op_id: string,
+	/**  0–100. */
+	percent: number | null,
 };
 
 /**  The guest operating system family. Picks presets and a few device defaults. */

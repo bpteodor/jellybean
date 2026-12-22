@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 vi.mock('../bindings', () => ({
   commands: { appVersion: vi.fn().mockResolvedValue('1.2.3') },
+  events: { opProgress: { listen: vi.fn().mockResolvedValue(() => {}) } },
 }))
 
 import App from '../App.vue'

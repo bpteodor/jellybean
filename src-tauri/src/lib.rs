@@ -5,7 +5,7 @@ pub mod state;
 pub mod vms;
 
 use specta_typescript::Typescript;
-use tauri_specta::{collect_commands, Builder};
+use tauri_specta::{collect_commands, collect_events, Builder};
 
 /// Where the generated TypeScript bindings live, relative to `src-tauri/`.
 pub const BINDINGS_PATH: &str = "../ui/src/bindings.ts";
@@ -23,7 +23,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::update_vm,
             vms::rename_vm,
             vms::delete_vm,
+            vms::import_disk,
         ])
+        .events(collect_events![vms::OpProgress])
         .typ::<matryoshka_core::error::ErrorPayload>()
 }
 
@@ -49,6 +51,10 @@ pub fn run() {
     tauri::Builder::default()
         .manage(state::AppState::default())
         .invoke_handler(builder.invoke_handler())
+        .setup(move |app| {
+            builder.mount_events(app)?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running Matryoshka");
 }
