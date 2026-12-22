@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.4.1 |
+| Last completed subtask | M1.4.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -196,7 +196,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
 ### M1.4 IPC commands
 - [x] **M1.4.1** CRUD commands
   `list_vms`, `get_vm`, `create_vm(VmConfig, NewDiskSpec?)`, `update_vm`, `delete_vm`, `rename_vm`.
-- [ ] **M1.4.2** Library state in app
+- [x] **M1.4.2** Library state in app
   App state holds `Library` behind a mutex; commands are async and never block the UI thread.
 - [ ] **M1.4.3** Long ops report progress
   Disk import emits `op-progress { op_id, percent }` events; a Pinia `ops` store tracks them.
@@ -736,3 +736,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.3.4 · QemuImg::convert_to_qcow2 (qemu-img convert -p -O qcow2 via .part file) with parsed progress callback; Bundle::import_disk into disks/
 2026-12-22 · M1.3.5 · Bundle::create_efi_vars builds efi/vars.qcow2 from the arch's edk2 vars template for UEFI VMs (kept if present; none for BIOS)
 2026-12-22 · M1.4.1 · IPC commands list_vms, get_vm, vm_preset, create_vm(VmConfig, NewDiskSpec?), update_vm, rename_vm, delete_vm over core Library ops; bindings regenerated
+2026-12-22 · M1.4.2 · AppState holds the Library behind a mutex (opened lazily); VM commands are async and run on the blocking pool

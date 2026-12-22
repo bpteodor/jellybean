@@ -1,6 +1,7 @@
 //! Matryoshka Tauri application: window setup and IPC commands.
 
 pub mod commands;
+pub mod state;
 pub mod vms;
 
 use specta_typescript::Typescript;
@@ -46,6 +47,7 @@ pub fn run() {
         .expect("failed to export TypeScript bindings");
 
     tauri::Builder::default()
+        .manage(state::AppState::default())
         .invoke_handler(builder.invoke_handler())
         .run(tauri::generate_context!())
         .expect("error while running Matryoshka");

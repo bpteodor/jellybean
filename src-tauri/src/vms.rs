@@ -10,7 +10,10 @@ use serde::Serialize;
 use specta::Type;
 use uuid::Uuid;
 
+use tauri::State;
+
 use crate::commands::search_paths;
+use crate::state::AppState;
 
 /// A starting configuration for the create form.
 #[derive(Debug, Clone, Serialize, Type)]
@@ -22,13 +25,13 @@ pub struct VmPreset {
 
 /// Every VM in the library, sorted by name. Broken bundles are included with an error.
 #[tauri::command]
-pub fn list_vms() -> Result<Vec<VmEntry>> {
-    library()?.list()
+pub async fn list_vms(state: State<'_, AppState>) -> Result<Vec<VmEntry>> {
+    state.run(|lib| lib.list()).await
 }
 
 #[tauri::command]
-pub fn get_vm(id: Uuid) -> Result<VmEntry> {
-    library()?.get(id)
+pub async fn get_vm(state: State<'_, AppState>, id: Uuid) -> Result<VmEntry> {
+    state.run(move |lib| lib.get(id)).await
 }
 
 /// The preset for `arch` and `os`, to fill the create form.
@@ -42,31 +45,33 @@ pub fn vm_preset(arch: Arch, os: OsKind) -> VmPreset {
 
 /// Creates a VM; `new_disk` creates the images for its new disk drives.
 #[tauri::command]
-pub fn create_vm(config: VmConfig, new_disk: Option<NewDiskSpec>) -> Result<VmEntry> {
-    let lib = library()?;
-    lib.create_vm(&config, new_disk, &tools(), limits(&lib))
+pub async fn create_vm(
+    state: State<'_, AppState>,
+    config: VmConfig,
+    new_disk: Option<NewDiskSpec>,
+) -> Result<VmEntry> {
+    state
+        .run(move |lib| lib.create_vm(&config, new_disk, &tools(), limits(lib)))
+        .await
 }
 
 /// Saves edited settings (not the name: see `rename_vm`).
 #[tauri::command]
-pub fn update_vm(config: VmConfig) -> Result<VmEntry> {
-    let lib = library()?;
-    lib.update_vm(&config, limits(&lib))
+pub async fn update_vm(state: State<'_, AppState>, config: VmConfig) -> Result<VmEntry> {
+    state
+        .run(move |lib| lib.update_vm(&config, limits(lib)))
+        .await
 }
 
 #[tauri::command]
-pub fn rename_vm(id: Uuid, name: String) -> Result<VmEntry> {
-    library()?.rename_vm(id, &name)
+pub async fn rename_vm(state: State<'_, AppState>, id: Uuid, name: String) -> Result<VmEntry> {
+    state.run(move |lib| lib.rename_vm(id, &name)).await
 }
 
 /// Moves the VM's bundle to the Trash.
 #[tauri::command]
-pub fn delete_vm(id: Uuid) -> Result<()> {
-    library()?.delete_vm(id)
-}
-
-pub(crate) fn library() -> Result<Library> {
-    Library::open_default()
+pub async fn delete_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
+    state.run(move |lib| lib.delete_vm(id)).await
 }
 
 /// `qemu-img` and the edk2 firmware of the QEMU install.
