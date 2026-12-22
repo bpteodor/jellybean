@@ -14,7 +14,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M3** |
-| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
 | Last completed subtask | M3.6.1 |
 | Last updated | 2026-12-22 |
 
@@ -355,8 +355,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
 ### M3.2 Window layout
 - [x] **M3.2.1** Title bar
   macOS overlay title bar (traffic lights over the sidebar); toolbar row with New VM, Start, Stop, Settings.
-  NOTE: until M4, New VM opens the Library page (its create form) and Settings stays disabled; Start/Stop
-  are enabled once a VM can be selected (M3.3/M3.5).
+  NOTE: until M4, New VM opens a short create form in a dialog (M3.5.5) and Settings stays disabled.
 - [x] **M3.2.2** Split layout
   Resizable sidebar (200–360 px, width persisted) + main pane; sidebar collapses under 700 px window width.
 - [x] **M3.2.3** Empty state
@@ -828,3 +827,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.5.4 · component tests (Vitest + @vue/test-utils) cover the list item (all six states, arch tones, broken bundles), the VM page (hero, spec grid, crash panel, Serial tab, notes, actions) and the empty states (no VMs, QEMU missing/too old, copy command, Homebrew step only on macOS); 134 UI tests
 2026-12-22 · M3.5.5 · retired the /library and /host pages: host details open from "About this host" in the sidebar footer (HostDialog), New VM opens the create form (rebuilt with the base components) in a dialog and then the new VM, Attach ISO… and Import Disk… are in the VM context menu (file dialogs, success toasts) with import progress in the sidebar (OpsIndicator); dev-only gallery link kept; tests
 2026-12-22 · M3.6.1 · README: The main window (sidebar search/sort/context menu/keyboard, toolbar, VM page, speed badge, notes, empty states) with docs/img/main-window.png, Check your host via About this host, Creating a VM (New VM form until M4, Import Disk…), Starting, pausing and stopping a VM (markers removed), Trying it with a small Linux, Delete via the context menu; Library-page preview sections removed
+2026-12-22 · M3 COMPLETE · awaiting review — see docs/reviews/M3.md
