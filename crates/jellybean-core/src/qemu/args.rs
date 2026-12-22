@@ -7,6 +7,7 @@
 
 use std::path::Path;
 
+use super::AccelChoice;
 use crate::{Result, VmConfig};
 
 /// QMP socket, relative to the bundle.
@@ -21,12 +22,15 @@ pub const SERIAL_LOG: &str = "run/serial.log";
 pub struct LaunchContext<'a> {
     /// The VM's bundle folder; QEMU runs with this as its working directory.
     pub bundle_dir: &'a Path,
+    /// From [`pick_accel`](super::pick_accel).
+    pub accel: AccelChoice,
 }
 
 /// Builds the arguments (without the binary) to start `vm`.
-pub fn build_args(vm: &VmConfig, _ctx: &LaunchContext) -> Result<Vec<String>> {
+pub fn build_args(vm: &VmConfig, ctx: &LaunchContext) -> Result<Vec<String>> {
     let mut a = Args::default();
     common(&mut a, vm);
+    a.opt("-accel", ctx.accel.qemu_arg());
     Ok(a.0)
 }
 
@@ -71,6 +75,7 @@ pub(crate) fn escape_opt(value: &str) -> String {
 pub(crate) mod tests {
     use super::*;
     use crate::config::preset;
+    use crate::host::Accel;
     use crate::{Arch, OsKind};
 
     pub(crate) fn vm(arch: Arch, os: OsKind) -> VmConfig {
@@ -78,6 +83,17 @@ pub(crate) mod tests {
         vm.id = uuid::Uuid::parse_str("6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f").unwrap();
         vm.name = "Test, VM".into();
         vm
+    }
+
+    pub(crate) fn ctx(accel: Accel) -> LaunchContext<'static> {
+        LaunchContext {
+            bundle_dir: Path::new("/vms/Test.jellybean"),
+            accel: AccelChoice {
+                accel,
+                native: accel.is_hypervisor(),
+                reason: String::new(),
+            },
+        }
     }
 
     fn pos(args: &[String], flag: &str) -> usize {
@@ -95,10 +111,7 @@ pub(crate) mod tests {
         let mut v = vm(Arch::Aarch64, OsKind::Linux);
         v.system.cores = 3;
         v.system.memory_mib = 2048;
-        let ctx = LaunchContext {
-            bundle_dir: Path::new("/vms/Test.jellybean"),
-        };
-        let args = build_args(&v, &ctx).unwrap();
+        let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
         assert_eq!(
             value(&args, "-name"),
             "Test,, VM,process=jellybean-6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f"
@@ -112,6 +125,7 @@ pub(crate) mod tests {
         assert_eq!(value(&args, "-qmp"), "unix:run/qmp.sock,server=on,wait=off");
         assert_eq!(value(&args, "-pidfile"), "run/qemu.pid");
         assert_eq!(value(&args, "-display"), "none");
+        assert_eq!(value(&args, "-accel"), "hvf");
         assert!(args.contains(&"-nodefaults".to_string()));
         assert!(args.contains(&"-no-user-config".to_string()));
     }

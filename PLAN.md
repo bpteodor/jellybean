@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.1.1 |
+| Last completed subtask | M2.1.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -232,7 +232,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
 - [x] **M2.1.1** Common args
   `-name`, `-uuid`, `-smp`, `-m`, `-nodefaults`, `-no-user-config`, QMP unix socket in `run/qmp.sock`,
   `-pidfile run/qemu.pid`, `-display none` for now. Returns `Vec<String>`, never a shell string.
-- [ ] **M2.1.2** Accelerator selection
+- [x] **M2.1.2** Accelerator selection
   `pick_accel(guest_arch, host, pref)`: native arch + hvf/kvm/whpx → that; otherwise `tcg,thread=multi`.
   Return the choice + reason so the UI can show "Native" or "Emulated". Table-driven tests.
 - [ ] **M2.1.3** x86_64 machine
@@ -751,3 +751,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.fix.1 · create form: novalidate so the browser step check no longer rejects valid memory sizes (e.g. 2048 MB); regression test via requestSubmit
 2026-12-22 · rename · project renamed Matryoshka → Jellybean (crates, app id, env var, bundle extension, docs)
 2026-12-22 · M2.1.1 · qemu::args: common args (-name, -uuid, -smp, -m, -nodefaults, -no-user-config, QMP socket, pidfile, -display none) as a Vec; bundle-relative paths
+2026-12-22 · M2.1.2 · qemu::accel::pick_accel(guest, host_arch, available, pref) → AccelChoice { accel, native, reason }; native hypervisor else tcg,thread=multi; Native pref without hypervisor is an error; table tests
