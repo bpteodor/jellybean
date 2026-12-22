@@ -1,9 +1,9 @@
 //! One VM on disk: `<name>.matryoshka/{vm.toml, disks/, efi/, logs/, run/}`.
 
-use std::io::ErrorKind as IoKind;
+use std::io::{ErrorKind as IoKind, Write};
 use std::path::{Path, PathBuf};
 
-use crate::config::VmConfig;
+use crate::config::{VmConfig, SCHEMA_VERSION};
 use crate::{Error, Result};
 
 /// Extension of a bundle folder.
@@ -72,9 +72,27 @@ impl Bundle {
         self.dir.join(CONFIG_FILE)
     }
 
-    /// Writes `vm.toml`.
+    /// Writes `vm.toml` atomically: the text goes to `vm.toml.tmp`, is flushed to
+    /// disk, then renamed over `vm.toml`, so a crash never leaves half a file.
+    ///
+    /// Refuses a configuration whose `schema_version` is newer than this app knows,
+    /// so an older app never overwrites settings it doesn't understand.
     pub fn save(&self) -> Result<()> {
-        std::fs::write(self.config_path(), to_toml(&self.config)?)?;
+        if self.config.schema_version > SCHEMA_VERSION {
+            return Err(Error::InvalidConfig(format!(
+                "This VM was saved by a newer version of Matryoshka (schema {}, this app knows {}). \
+                 Update the app to change it.",
+                self.config.schema_version, SCHEMA_VERSION
+            )));
+        }
+        let text = to_toml(&self.config)?;
+        let tmp = self.dir.join(format!("{CONFIG_FILE}.tmp"));
+        {
+            let mut f = std::fs::File::create(&tmp)?;
+            f.write_all(text.as_bytes())?;
+            f.sync_all()?;
+        }
+        std::fs::rename(&tmp, self.config_path())?;
         Ok(())
     }
 }
@@ -186,6 +204,29 @@ mod tests {
         std::fs::write(dir.join("vm.toml"), "name = 3").unwrap();
         let e = Bundle::load(&dir).unwrap_err();
         assert!(matches!(e, Error::InvalidConfig(_)), "{e:?}");
+    }
+
+    #[test]
+    fn save_replaces_file_and_leaves_no_temp() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut b = Bundle::create(tmp.path(), &vm("A")).unwrap();
+        b.config.system.cores = 7;
+        b.save().unwrap();
+        assert_eq!(Bundle::load(&b.dir).unwrap().config.system.cores, 7);
+        assert!(!b.dir.join("vm.toml.tmp").exists());
+    }
+
+    #[test]
+    fn save_refuses_newer_schema() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut b = Bundle::create(tmp.path(), &vm("A")).unwrap();
+        let before = std::fs::read_to_string(b.config_path()).unwrap();
+        b.config.schema_version = SCHEMA_VERSION + 1;
+        b.config.system.cores = 9;
+        let e = b.save().unwrap_err();
+        assert!(matches!(e, Error::InvalidConfig(_)), "{e:?}");
+        assert!(e.to_string().contains("newer version"));
+        assert_eq!(std::fs::read_to_string(b.config_path()).unwrap(), before);
     }
 
     #[test]
