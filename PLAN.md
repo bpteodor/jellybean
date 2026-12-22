@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.1.5 |
+| Last completed subtask | M1.1.6 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -159,7 +159,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
 - [x] **M1.1.5** Validation
   `VmConfig::validate(&HostInfo) -> Vec<Issue>`: cores ≤ host, memory ≤ 80 % host, BIOS only on x86,
   unique drive ids, at least one boot device. Unit-test every rule.
-- [ ] **M1.1.6** Presets
+- [x] **M1.1.6** Presets
   `preset(arch, os) -> VmConfig` for Linux, Windows, Other on both arches (machine, cpu, disk iface, display).
   Snapshot-test the presets with `insta`.
 
@@ -723,3 +723,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.1.3 · Drive { id, kind, interface, path, read_only, removable }; bundle-relative paths with resolve/to_stored_path
 2026-12-22 · M1.1.4 · DisplayConfig, NetworkConfig (user NAT, stable 52:54:00 MAC, port forwards) and SharedDir with defaults
 2026-12-22 · M1.1.5 · VmConfig::validate(&HostInfo) -> Vec<Issue>: cores, 80 % memory, BIOS only on x86, unique drive ids, boot device; tests per rule
+2026-12-22 · M1.1.6 · preset(arch, os) for Linux/Windows/Other on both arches; insta JSON snapshots; presets validate

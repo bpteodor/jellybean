@@ -8,6 +8,7 @@ use crate::Arch;
 
 mod devices;
 mod drives;
+mod presets;
 mod system;
 mod validate;
 
@@ -15,6 +16,7 @@ pub use devices::{
     random_mac, DisplayConfig, NetworkConfig, NetworkMode, PortForward, Protocol, SharedDir,
 };
 pub use drives::{to_stored_path, Drive, DriveInterface, DriveKind};
+pub use presets::{default_disk_gib, preset};
 pub use system::{AccelPref, Firmware, SystemConfig};
 pub use validate::{is_valid, max_memory_mib, validate_with, Issue, Severity, MIN_MEMORY_MIB};
 

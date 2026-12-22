@@ -17,6 +17,7 @@ thiserror = "2"
 sysinfo = "0.40"
 directories = "6"
 tempfile = "3"
+insta = { version = "1", features = ["json"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 # specta v2 is pre-release: pin exact versions (see tauri-specta docs).
 specta = { version = "=2.0.0-rc.29", features = ["derive"] }
