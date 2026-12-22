@@ -13,9 +13,9 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 
 | Field | Value |
 |---|---|
-| Current milestone | **M2** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.5.6 |
+| Current milestone | **M3** |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M3.1.1 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -339,7 +339,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
 🧪 **Testable result:** the polished main window in light and dark mode: browse VMs, search, context menu, keyboard navigation, start/stop/pause from the detail page, crash panel, and a component gallery.
 
 ### M3.1 Design tokens & base components
-- [ ] **M3.1.1** Tokens
+- [x] **M3.1.1** Tokens
   `ui/src/theme/tokens.css`: colours (neutral scale, ARM accent, x86 accent, success/warn/danger),
   spacing, radius 12 px, shadows, type scale; light + dark via `prefers-color-scheme`.
 - [ ] **M3.1.2** Buttons & inputs
@@ -799,3 +799,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.5.5 · SerialPanel: monospace live view of vm-serial (serial_tail on open, serial_untail on close), ANSI/control chars stripped, 200k-char cap, auto-scroll unless scrolled up, Clear, reset on reboot; "Serial" button per VM on the Library page
 2026-12-22 · M2.5.6 · crash view under the VM row (exit code or "killed", last log lines; cleared by Start); README "Starting and stopping VMs (preview)" with quit behaviour, test ISOs and scripts/e2e.sh; bundle tree updated
 2026-12-22 · M2 COMPLETE · ready for review: docs/reviews/M2.md
+2026-12-22 · M3.1.1 · design tokens in ui/src/theme/tokens.css: neutral scale, ARM/x86 accents, app accent, status colours, spacing, radii (12 px cards), shadows, type scale, motion, z-layers; light + dark via prefers-color-scheme, data-theme forces one; style.css imports them

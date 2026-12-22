@@ -1,0 +1,227 @@
+/*
+ * Jellybean design tokens. Light values live on :root; dark values follow the OS through
+ * prefers-color-scheme. A `data-theme="light|dark"` attribute on any element forces one theme
+ * for that subtree (used by the component gallery to show both side by side).
+ */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Neutral scale: 0 = page background … 900 = strongest text. Warm grey, low saturation. */
+  --n-0: #ffffff;
+  --n-25: #fbfbfa;
+  --n-50: #f6f6f4;
+  --n-100: #eeeeeb;
+  --n-200: #e3e3e0;
+  --n-300: #d0d0cc;
+  --n-400: #a8a8a3;
+  --n-500: #807f7a;
+  --n-600: #6e6e73;
+  --n-700: #4a4a4e;
+  --n-800: #2e2e31;
+  --n-900: #1d1d1f;
+
+  /* Semantic surfaces and text. */
+  --bg: var(--n-50);
+  --surface: var(--n-0);
+  --surface-raised: var(--n-0);
+  --surface-sunken: var(--n-100);
+  --surface-hover: rgb(0 0 0 / 4.5%);
+  --surface-active: rgb(0 0 0 / 8%);
+  --text: var(--n-900);
+  --text-muted: var(--n-600);
+  --text-faint: var(--n-400);
+  --muted: var(--text-muted);
+  --border: var(--n-200);
+  --border-strong: var(--n-300);
+  --overlay: rgb(20 20 22 / 35%);
+
+  /* Architecture accents: ARM warm amber-orange, x86 blue. */
+  --accent-arm: #c2410c;
+  --accent-arm-soft: #fdeee4;
+  --accent-arm-text: #9a3412;
+  --accent-x86: #2563eb;
+  --accent-x86-soft: #e6eefd;
+  --accent-x86-text: #1d4ed8;
+
+  /* App accent (focus rings, primary buttons) — a neutral teal that sits between the two arch colours. */
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-soft: #e0f2ef;
+  --accent-contrast: #ffffff;
+  --focus-ring: 0 0 0 3px rgb(15 118 110 / 35%);
+
+  /* Status. */
+  --success: #15803d;
+  --success-soft: #e3f4e8;
+  --warning: #b45309;
+  --warning-soft: #fdf1df;
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+  --danger-soft: #fbe6e6;
+  --ok: var(--success);
+  --warn: var(--warning);
+
+  /* Shadows. */
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 6%);
+  --shadow-md: 0 2px 6px rgb(0 0 0 / 7%), 0 1px 2px rgb(0 0 0 / 5%);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 14%), 0 2px 6px rgb(0 0 0 / 6%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --n-0: #161618;
+    --n-25: #1a1a1c;
+    --n-50: #1c1c1e;
+    --n-100: #232326;
+    --n-200: #3a3a3d;
+    --n-300: #4a4a4e;
+    --n-400: #6e6e73;
+    --n-500: #8e8e93;
+    --n-600: #a1a1a6;
+    --n-700: #c7c7cc;
+    --n-800: #e5e5ea;
+    --n-900: #f2f2f2;
+
+    --bg: var(--n-50);
+    --surface: #2a2a2d;
+    --surface-raised: #323235;
+    --surface-sunken: #202023;
+    --surface-hover: rgb(255 255 255 / 6%);
+    --surface-active: rgb(255 255 255 / 10%);
+    --overlay: rgb(0 0 0 / 55%);
+
+    --accent-arm: #fb923c;
+    --accent-arm-soft: rgb(251 146 60 / 16%);
+    --accent-arm-text: #fdba74;
+    --accent-x86: #60a5fa;
+    --accent-x86-soft: rgb(96 165 250 / 16%);
+    --accent-x86-text: #93c5fd;
+
+    --accent: #2dd4bf;
+    --accent-hover: #5eead4;
+    --accent-soft: rgb(45 212 191 / 15%);
+    --accent-contrast: #0b2b28;
+    --focus-ring: 0 0 0 3px rgb(45 212 191 / 40%);
+
+    --success: #4ade80;
+    --success-soft: rgb(74 222 128 / 14%);
+    --warning: #fbbf24;
+    --warning-soft: rgb(251 191 36 / 14%);
+    --danger: #f87171;
+    --danger-hover: #fca5a5;
+    --danger-soft: rgb(248 113 113 / 14%);
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-md: 0 2px 8px rgb(0 0 0 / 45%);
+    --shadow-lg: 0 16px 40px rgb(0 0 0 / 55%), 0 2px 6px rgb(0 0 0 / 40%);
+  }
+}
+
+/* Forced dark theme (same values as the media query above). */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --n-0: #161618;
+  --n-25: #1a1a1c;
+  --n-50: #1c1c1e;
+  --n-100: #232326;
+  --n-200: #3a3a3d;
+  --n-300: #4a4a4e;
+  --n-400: #6e6e73;
+  --n-500: #8e8e93;
+  --n-600: #a1a1a6;
+  --n-700: #c7c7cc;
+  --n-800: #e5e5ea;
+  --n-900: #f2f2f2;
+
+  --bg: var(--n-50);
+  --surface: #2a2a2d;
+  --surface-raised: #323235;
+  --surface-sunken: #202023;
+  --surface-hover: rgb(255 255 255 / 6%);
+  --surface-active: rgb(255 255 255 / 10%);
+  --text: var(--n-900);
+  --text-muted: var(--n-600);
+  --text-faint: var(--n-400);
+  --muted: var(--text-muted);
+  --border: var(--n-200);
+  --border-strong: var(--n-300);
+  --overlay: rgb(0 0 0 / 55%);
+
+  --accent-arm: #fb923c;
+  --accent-arm-soft: rgb(251 146 60 / 16%);
+  --accent-arm-text: #fdba74;
+  --accent-x86: #60a5fa;
+  --accent-x86-soft: rgb(96 165 250 / 16%);
+  --accent-x86-text: #93c5fd;
+
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-soft: rgb(45 212 191 / 15%);
+  --accent-contrast: #0b2b28;
+  --focus-ring: 0 0 0 3px rgb(45 212 191 / 40%);
+
+  --success: #4ade80;
+  --success-soft: rgb(74 222 128 / 14%);
+  --warning: #fbbf24;
+  --warning-soft: rgb(251 191 36 / 14%);
+  --danger: #f87171;
+  --danger-hover: #fca5a5;
+  --danger-soft: rgb(248 113 113 / 14%);
+  --ok: var(--success);
+  --warn: var(--warning);
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-md: 0 2px 8px rgb(0 0 0 / 45%);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 55%), 0 2px 6px rgb(0 0 0 / 40%);
+}
+
+/* Theme-independent tokens. */
+:root {
+  /* Spacing: 4 px grid. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Radii. Cards use --radius (12 px). */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  /* Type scale. */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --leading-tight: 1.25;
+  --leading-normal: 1.45;
+
+  /* Motion. */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 120ms;
+  --duration: 180ms;
+
+  /* Layering. */
+  --z-dropdown: 100;
+  --z-dialog: 200;
+  --z-toast: 300;
+  --z-tooltip: 400;
+}
