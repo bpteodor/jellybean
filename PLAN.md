@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M0** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M0.3.3 |
+| Last completed subtask | M0.3.4 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -118,7 +118,7 @@ Goal: an empty Tauri + Vue app that builds, has checks and tests running, and re
 - [x] **M0.3.3** Detect accelerators
   Run `-accel help` per binary; record `hvf`/`kvm`/`whpx`/`tcg` available.
   Combine with host arch to mark which guest arch is "native".
-- [ ] **M0.3.4** Locate firmware
+- [x] **M0.3.4** Locate firmware
   Find `edk2-aarch64-code.fd`, `edk2-x86_64-code.fd`, `edk2-i386-vars.fd`/`edk2-arm-vars.fd`
   under `<qemu prefix>/share/qemu`. Missing firmware is a warning, not an error.
 - [ ] **M0.3.5** Host resources
@@ -712,3 +712,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M0.3.1 · find qemu-system-x86_64/aarch64 and qemu-img: override → bundled → PATH → Homebrew dirs; tests with fake dirs
 2026-12-22 · M0.3.2 · parse qemu --version output to QemuVersion, minimum 8.2; sample-based parser tests
 2026-12-22 · M0.3.3 · detect hvf/kvm/whpx/tcg via -accel help; is_native(guest, host, accels) with table tests
+2026-12-22 · M0.3.4 · locate edk2 code/vars firmware under <qemu prefix>/share/qemu (incl. symlink target); missing = warning
