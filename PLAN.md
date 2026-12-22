@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.2.2 |
+| Last completed subtask | M3.2.3 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -359,7 +359,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
   are enabled once a VM can be selected (M3.3/M3.5).
 - [x] **M3.2.2** Split layout
   Resizable sidebar (200–360 px, width persisted) + main pane; sidebar collapses under 700 px window width.
-- [ ] **M3.2.3** Empty state
+- [x] **M3.2.3** Empty state
   No VMs: nested-doll illustration, "Create your first VM" button; "QEMU not found" variant with install steps.
 
 ### M3.3 Sidebar VM list
@@ -808,3 +808,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.1.5 · lucide-vue-next for UI icons (used in the gallery buttons); own marks: OsIcon tile (linux penguin, windows window, bsd horned head, generic screen; icon field else OS default) with themed colour tokens, AppMark (nested dolls, from assets/app-icon.svg), DollsIllustration for empty states; tests
 2026-12-22 · M3.2.1 · overlay title bar (titleBarStyle Overlay, hidden title, traffic lights at 18,24 over the sidebar, start-dragging permission); AppToolbar drag region with page title and New VM / Start / Stop / Settings icon buttons with tooltips; App becomes sidebar + pane shell (preview pages in the sidebar, version in its footer); app launch checked, window look not screenshotted (no screen-capture permission)
 2026-12-22 · M3.2.2 · resizable sidebar (SidebarResizer: drag, arrow keys, double-click reset) clamped to 200–360 px and persisted in localStorage via a Pinia layout store; under 700 px window width the sidebar collapses and a toolbar button opens it as an overlay (scrim or navigation closes it); tests
+2026-12-22 · M3.2.3 · main-pane empty states: no VMs → dolls illustration + "Create your first VM" (opens the Library form until M4); QEMU missing or too old → numbered install steps (Homebrew link on macOS, copyable install command, Check again re-runs host detection); emptyKind() picks the variant; tests
