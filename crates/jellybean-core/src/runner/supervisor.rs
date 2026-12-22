@@ -6,9 +6,12 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
+use serde::Serialize;
+use specta::Type;
+use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use super::logs;
+use super::{logs, VmState};
 use crate::host::{Accel, FirmwareInfo, HostInfo};
 use crate::library::Bundle;
 use crate::qemu::{build_args, pick_accel, AccelChoice, LaunchContext};
@@ -56,20 +59,53 @@ pub struct Started {
     pub log: PathBuf,
 }
 
-/// One QEMU process started by this app.
+/// A VM's state changed. Sent to every [`Supervisor::subscribe`]r.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct VmStateEvent {
+    pub id: Uuid,
+    pub state: VmState,
+    /// How the VM runs (absent while it is stopped and never ran in this session).
+    pub accel: Option<AccelChoice>,
+}
+
+/// How many log lines a crash report shows.
+pub const CRASH_LOG_LINES: usize = 30;
+
+/// What the supervisor knows about one VM.
 #[derive(Debug)]
-struct Instance {
-    pid: u32,
-    #[allow(dead_code)] // read by the exit watcher (M2.2.3)
-    log: PathBuf,
-    #[allow(dead_code)]
-    child: tokio::process::Child,
+struct Entry {
+    state: VmState,
+    pid: Option<u32>,
+    accel: Option<AccelChoice>,
+    log: Option<PathBuf>,
+    /// The app asked QEMU to go away, so an unclean exit is not a crash.
+    stop_requested: bool,
+}
+
+impl Entry {
+    fn event(&self, id: Uuid) -> VmStateEvent {
+        VmStateEvent {
+            id,
+            state: self.state.clone(),
+            accel: self.accel.clone(),
+        }
+    }
 }
 
 /// Owns the QEMU processes. Cheap to clone; must be used inside a tokio runtime.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Supervisor {
-    vms: Arc<Mutex<HashMap<Uuid, Instance>>>,
+    vms: Arc<Mutex<HashMap<Uuid, Entry>>>,
+    events: broadcast::Sender<VmStateEvent>,
+}
+
+impl Default for Supervisor {
+    fn default() -> Self {
+        Supervisor {
+            vms: Arc::default(),
+            events: broadcast::channel(64).0,
+        }
+    }
 }
 
 impl Supervisor {
@@ -77,13 +113,21 @@ impl Supervisor {
         Supervisor::default()
     }
 
+    /// Every state change, as it happens.
+    pub fn subscribe(&self) -> broadcast::Receiver<VmStateEvent> {
+        self.events.subscribe()
+    }
+
     /// Starts QEMU for `bundle`. QEMU runs in the bundle folder with stdout and stderr
     /// going to a new `logs/qemu-<timestamp>.log` (the newest five are kept). It gets
     /// its own process group, so it survives the app being interrupted.
+    ///
+    /// The VM becomes Starting. A watcher task moves it to Stopped (exit code 0, or an
+    /// exit the app asked for) or Crashed when QEMU exits.
     pub fn start(&self, bundle: &Bundle, spec: &LaunchSpec) -> Result<Started> {
         let vm = &bundle.config;
         let mut vms = self.lock();
-        if vms.contains_key(&vm.id) {
+        if vms.get(&vm.id).is_some_and(|e| e.state.is_active()) {
             return Err(Error::Busy(format!("\"{}\" is already running.", vm.name)));
         }
         let accel = pick_accel(
@@ -119,23 +163,92 @@ impl Supervisor {
             .spawn()
             .map_err(|e| Error::Qemu(format!("Could not start {}: {e}", spec.binary.display())))?;
         let pid = child.id().unwrap_or_default();
-        vms.insert(
-            vm.id,
-            Instance {
-                pid,
-                log: log.clone(),
-                child,
-            },
-        );
+        let entry = vms.entry(vm.id).or_insert(Entry {
+            state: VmState::Stopped,
+            pid: None,
+            accel: None,
+            log: None,
+            stop_requested: false,
+        });
+        entry.state.transition(VmState::Starting)?;
+        entry.pid = Some(pid);
+        entry.accel = Some(accel.clone());
+        entry.log = Some(log.clone());
+        entry.stop_requested = false;
+        let _ = self.events.send(entry.event(vm.id));
+        drop(vms);
+        tokio::spawn(self.clone().watch(vm.id, child));
         Ok(Started { pid, accel, log })
     }
 
-    /// The pid of the VM's QEMU, if this app started it and it is tracked.
-    pub fn pid(&self, id: Uuid) -> Option<u32> {
-        self.lock().get(&id).map(|i| i.pid)
+    /// Waits for QEMU to exit and records how it ended.
+    async fn watch(self, id: Uuid, mut child: tokio::process::Child) {
+        let code = match child.wait().await {
+            Ok(status) => status.code(),
+            Err(_) => None,
+        };
+        let mut vms = self.lock();
+        let Some(entry) = vms.get_mut(&id) else {
+            return;
+        };
+        let next = if code == Some(0) || entry.stop_requested {
+            VmState::Stopped
+        } else {
+            VmState::Crashed {
+                code,
+                last_log_lines: entry
+                    .log
+                    .as_deref()
+                    .map(|l| logs::tail_lines(l, CRASH_LOG_LINES))
+                    .unwrap_or_default(),
+            }
+        };
+        entry.pid = None;
+        entry.stop_requested = false;
+        if entry.state.transition(next).is_ok() {
+            let _ = self.events.send(entry.event(id));
+        }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, Instance>> {
+    /// Records a state reported by QEMU (QMP) or the app. Illegal moves are refused.
+    pub fn set_state(&self, id: Uuid, state: VmState) -> Result<()> {
+        let mut vms = self.lock();
+        let entry = vms
+            .get_mut(&id)
+            .ok_or_else(|| Error::NotFound(format!("VM {id} is not running.")))?;
+        if entry.state == state {
+            return Ok(());
+        }
+        entry.state.transition(state)?;
+        let _ = self.events.send(entry.event(id));
+        Ok(())
+    }
+
+    /// Marks that the app is stopping the VM, so its exit counts as Stopped.
+    pub fn mark_stop_requested(&self, id: Uuid) {
+        if let Some(e) = self.lock().get_mut(&id) {
+            e.stop_requested = true;
+        }
+    }
+
+    /// The VM's state (Stopped for VMs the supervisor has never seen).
+    pub fn state(&self, id: Uuid) -> VmState {
+        self.lock()
+            .get(&id)
+            .map_or(VmState::Stopped, |e| e.state.clone())
+    }
+
+    /// The state of every VM the supervisor knows about.
+    pub fn states(&self) -> Vec<VmStateEvent> {
+        self.lock().iter().map(|(id, e)| e.event(*id)).collect()
+    }
+
+    /// The pid of the VM's QEMU while it runs.
+    pub fn pid(&self, id: Uuid) -> Option<u32> {
+        self.lock().get(&id).and_then(|e| e.pid)
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, Entry>> {
         self.vms.lock().unwrap_or_else(|p| p.into_inner())
     }
 }
@@ -186,7 +299,7 @@ pub(crate) mod tests {
         let bin = fake_exe(
             tmp.path(),
             "qemu-system-x86_64",
-            "echo \"cwd=$(pwd)\"; echo \"args=$*\"; echo oops >&2",
+            "echo \"cwd=$(pwd)\"; echo \"args=$*\"; echo oops >&2; exec sleep 5",
         );
         let b = bundle(tmp.path());
         let sup = Supervisor::new();
@@ -217,6 +330,7 @@ pub(crate) mod tests {
             sup.start(&b, &spec("/x".into())),
             Err(Error::Busy(_))
         ));
+        nix_kill(started.pid);
     }
 
     #[tokio::test]
@@ -227,5 +341,107 @@ pub(crate) mod tests {
             .start(&b, &spec(tmp.path().join("nope")))
             .unwrap_err();
         assert!(matches!(err, Error::Qemu(_)), "{err:?}");
+    }
+
+    /// Waits until the VM leaves the active states.
+    async fn ended(sup: &Supervisor, id: Uuid) -> VmState {
+        for _ in 0..250 {
+            let s = sup.state(id);
+            if !s.is_active() {
+                return s;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        panic!("VM still {:?}", sup.state(id));
+    }
+
+    #[tokio::test]
+    async fn clean_exit_is_stopped() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = fake_exe(tmp.path(), "q", "exit 0");
+        let b = bundle(tmp.path());
+        let sup = Supervisor::new();
+        let mut rx = sup.subscribe();
+        sup.start(&b, &spec(bin)).unwrap();
+        assert_eq!(ended(&sup, b.config.id).await, VmState::Stopped);
+        assert_eq!(rx.recv().await.unwrap().state, VmState::Starting);
+        let last = rx.recv().await.unwrap();
+        assert_eq!(last.state, VmState::Stopped);
+        assert_eq!(last.accel.unwrap().accel, Accel::Tcg);
+        assert_eq!(sup.pid(b.config.id), None);
+    }
+
+    #[tokio::test]
+    async fn error_exit_is_a_crash_with_the_log_tail() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = fake_exe(
+            tmp.path(),
+            "q",
+            "i=0; while [ $i -lt 40 ]; do echo line$i; i=$((i+1)); done; exit 3",
+        );
+        let b = bundle(tmp.path());
+        let sup = Supervisor::new();
+        sup.start(&b, &spec(bin.clone())).unwrap();
+        let VmState::Crashed {
+            code,
+            last_log_lines,
+        } = ended(&sup, b.config.id).await
+        else {
+            panic!("not crashed");
+        };
+        assert_eq!(code, Some(3));
+        assert_eq!(last_log_lines.len(), CRASH_LOG_LINES);
+        assert_eq!(last_log_lines.last().unwrap(), "line39");
+        // A crashed VM can be started again.
+        sup.start(&b, &spec(bin)).unwrap();
+    }
+
+    #[tokio::test]
+    async fn killed_by_a_signal_is_a_crash_unless_requested() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = fake_exe(tmp.path(), "q", "kill -9 $$");
+        let b = bundle(tmp.path());
+        let sup = Supervisor::new();
+        sup.start(&b, &spec(bin)).unwrap();
+        assert!(matches!(
+            ended(&sup, b.config.id).await,
+            VmState::Crashed { code: None, .. }
+        ));
+
+        let bin = fake_exe(tmp.path(), "q2", "sleep 0.3; kill -9 $$");
+        sup.start(&b, &spec(bin)).unwrap();
+        sup.mark_stop_requested(b.config.id);
+        assert_eq!(ended(&sup, b.config.id).await, VmState::Stopped);
+    }
+
+    #[tokio::test]
+    async fn set_state_enforces_transitions() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = fake_exe(tmp.path(), "q", "sleep 5");
+        let b = bundle(tmp.path());
+        let sup = Supervisor::new();
+        let id = b.config.id;
+        assert!(matches!(
+            sup.set_state(id, VmState::Running),
+            Err(Error::NotFound(_))
+        ));
+        sup.start(&b, &spec(bin)).unwrap();
+        sup.set_state(id, VmState::Running).unwrap();
+        sup.set_state(id, VmState::Running).unwrap();
+        assert!(matches!(
+            sup.set_state(id, VmState::Starting),
+            Err(Error::Busy(_))
+        ));
+        assert_eq!(sup.states().len(), 1);
+        sup.mark_stop_requested(id);
+        nix_kill(sup.pid(id).unwrap());
+        assert_eq!(ended(&sup, id).await, VmState::Stopped);
+    }
+
+    fn nix_kill(pid: u32) {
+        std::process::Command::new("kill")
+            .arg(pid.to_string())
+            .status()
+            .unwrap();
     }
 }

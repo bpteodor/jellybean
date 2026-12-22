@@ -5,4 +5,4 @@ pub mod state;
 pub mod supervisor;
 
 pub use state::VmState;
-pub use supervisor::{LaunchSpec, Started, Supervisor};
+pub use supervisor::{LaunchSpec, Started, Supervisor, VmStateEvent};
