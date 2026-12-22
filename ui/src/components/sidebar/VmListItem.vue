@@ -37,15 +37,7 @@ import type { Arch, OsKind } from '../../bindings'
 import OsIcon from '../art/OsIcon.vue'
 import MBadge from '../ui/MBadge.vue'
 import MStatusDot, { type DotState } from '../ui/MStatusDot.vue'
-
-export const STATE_LABEL: Record<DotState, string> = {
-  stopped: 'Stopped',
-  starting: 'Starting…',
-  running: 'Running',
-  paused: 'Paused',
-  stopping: 'Shutting down…',
-  crashed: 'Crashed',
-}
+import { STATE_LABEL } from '../../vmState'
 
 /** One row of the sidebar VM list: OS mark, name, colour-coded arch badge, state and dot. */
 export default defineComponent({

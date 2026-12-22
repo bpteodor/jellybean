@@ -36,8 +36,12 @@
     <div class="pane">
       <AppToolbar
         :title="pageTitle"
+        :can-start="selectedState !== null && isStoppedState(selectedState)"
+        :can-stop="selectedState === 'running' || selectedState === 'paused'"
         settings-disabled-reason="coming with the settings editor"
         @new-vm="newVm"
+        @start="startSelected"
+        @stop="stopSelected"
       >
         <template #lead>
           <MIconButton
@@ -76,6 +80,10 @@ import { PanelLeft } from 'lucide-vue-next'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
 import MToastStack from './components/ui/MToastStack.vue'
 import { isMac } from './platform'
+import { toApiError } from './api'
+import { useToastsStore } from './stores/toasts'
+import { isStoppedState } from './vmState'
+import type { DotState } from './components/ui/MStatusDot.vue'
 
 const PAGE_TITLES: Record<string, string> = {
   home: 'Virtual Machines',
@@ -108,7 +116,21 @@ export default defineComponent({
   computed: {
     ...mapState(useAppStore, ['versionLabel']),
     ...mapState(useLayoutStore, ['sidebarWidth', 'narrow', 'overlayOpen', 'sidebarVisible']),
+    ...mapState(useLibraryStore, ['vms']),
+    ...mapState(useRunnerStore, ['runOf']),
+    selectedId(): string | null {
+      const id = this.$route.params.id
+      return this.$route.name === 'vm' && typeof id === 'string' ? id : null
+    },
+    selectedName(): string | null {
+      const id = this.selectedId
+      return id ? (this.vms.find((v) => v.config?.id === id)?.config?.name ?? null) : null
+    },
+    selectedState(): DotState | null {
+      return this.selectedName && this.selectedId ? this.runOf(this.selectedId).state.state : null
+    },
     pageTitle(): string {
+      if (this.selectedName) return this.selectedName
       return PAGE_TITLES[String(this.$route.name ?? '')] ?? 'Jellybean'
     },
   },
@@ -136,6 +158,42 @@ export default defineComponent({
     ...mapActions(useLayoutStore, ['setSidebarWidth', 'setWindowWidth', 'toggleOverlay']),
     onResize() {
       this.setWindowWidth(window.innerWidth)
+    },
+    isStoppedState,
+    ...mapActions(useRunnerStore, { runStart: 'start', runShutDown: 'shutDown' }),
+    ...mapActions(useToastsStore, { toast: 'push' }),
+    async startSelected() {
+      const id = this.selectedId
+      if (!id) return
+      try {
+        await this.runStart(id)
+      } catch (error) {
+        this.toast({
+          kind: 'error',
+          title: `Could not start ${this.selectedName}`,
+          message: toApiError(error).message,
+        })
+      }
+    },
+    async stopSelected() {
+      const id = this.selectedId
+      const name = this.selectedName
+      if (!id) return
+      try {
+        if ((await this.runShutDown(id)) === 'timed_out') {
+          this.toast({
+            kind: 'warning',
+            title: `${name} did not shut down`,
+            message: 'The guest ignored the request. Use Force stop on its page.',
+          })
+        }
+      } catch (error) {
+        this.toast({
+          kind: 'error',
+          title: `Could not shut down ${name}`,
+          message: toApiError(error).message,
+        })
+      }
     },
     newVm() {
       // The create wizard arrives in M4; until then the Library page holds the create form.

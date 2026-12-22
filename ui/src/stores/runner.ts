@@ -66,6 +66,9 @@ export const useRunnerStore = defineStore('runner', {
     async shutDown(id: string): Promise<ShutdownOutcome> {
       return await call(commands.shutdownVm, id, null)
     },
+    async reset(id: string) {
+      await call(commands.resetVm, id)
+    },
     async forceStop(id: string) {
       await call(commands.killVm, id)
     },
