@@ -42,6 +42,11 @@ export const commands = {
 	startVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("start_vm", { id }, options),
 	/** Force-stops the VM: QMP `quit`, then SIGKILL after 5 s. */
 	killVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("kill_vm", { id }, options),
+	/**
+	 * Asks the guest to power off and waits up to `timeout_secs` (default 60) for QEMU to
+	 * exit. `timed_out` means the guest still runs: the UI offers a force stop.
+	 */
+	shutdownVm: (id: string, timeoutSecs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<ShutdownOutcome>("shutdown_vm", { id, timeoutSecs }, options),
 };
 
 /** Events */
@@ -510,6 +515,13 @@ export type SharedDir_Serialize = {
 	tag: string,
 	read_only: boolean,
 };
+
+/**  How a graceful shutdown ended. */
+export type ShutdownOutcome = 
+/**  QEMU exited. */
+"stopped" | 
+/**  The guest did not power off in time; it still runs. */
+"timed_out";
 
 /**  The `[system]` section of `vm.toml`. */
 export type SystemConfig = SystemConfig_Serialize | SystemConfig_Deserialize;

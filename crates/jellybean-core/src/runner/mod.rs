@@ -6,4 +6,6 @@ pub mod state;
 pub mod supervisor;
 
 pub use state::VmState;
-pub use supervisor::{LaunchSpec, Started, Supervisor, VmStateEvent};
+pub use supervisor::{
+    LaunchSpec, ShutdownOutcome, Started, Supervisor, VmStateEvent, KILL_GRACE, SHUTDOWN_TIMEOUT,
+};

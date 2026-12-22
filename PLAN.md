@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.4.1 |
+| Last completed subtask | M2.4.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -289,8 +289,10 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
 ### M2.4 Lifecycle commands
 - [x] **M2.4.1** Start / force stop
   Commands `start_vm`, `kill_vm` (QMP `quit`, then SIGKILL after 5 s).
-- [ ] **M2.4.2** Graceful shutdown
+- [x] **M2.4.2** Graceful shutdown
   `shutdown_vm`: `system_powerdown`, wait up to 60 s (configurable), then offer force stop.
+  NOTE: "configurable" is the command's `timeout_secs` argument for now; the Preferences
+  setting comes with M8. A paused VM is refused (resume first or force stop).
 - [ ] **M2.4.3** Pause / resume / reset
   `pause_vm`, `resume_vm`, `reset_vm` via QMP; state updated from QMP events, not assumptions.
 - [ ] **M2.4.4** State events to UI
@@ -776,3 +778,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.3.5 · QMP tests: mock-socket unit tests (handshake, retry, long paths, ids, errors, events, disconnect, helpers) + integration test with real qemu-system-aarch64 -machine none (skipped without QEMU)
 2026-12-22 · M2.2.5 · orphan recovery: Supervisor::adopt re-attaches a live QEMU from its pid file via QMP (state from query-status + STOP/RESUME/SHUTDOWN events, closed connection = exit); app holds a Supervisor and adopts on start; real-QEMU test of start/pause/resume and adoption
 2026-12-22 · M2.4.1 · commands start_vm (finds bundle, detects host, Supervisor::start) and kill_vm (Supervisor::kill: QMP quit, SIGKILL after 5 s only if the pid is still QEMU; exit counts as Stopped); tests with fake and real QEMU
+2026-12-22 · M2.4.2 · shutdown_vm(id, timeout_secs = 60): Supervisor::shutdown sends system_powerdown, returns stopped or timed_out (VM back to the state QEMU reports, UI offers force stop); refuses paused/starting VMs; tests with an in-process fake QMP server and real QEMU

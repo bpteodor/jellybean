@@ -3,7 +3,9 @@
 use jellybean_core::host::HostInfo;
 use jellybean_core::library::Bundle;
 use jellybean_core::qemu::{pick_accel, AccelChoice};
-use jellybean_core::runner::{lock, LaunchSpec};
+use std::time::Duration;
+
+use jellybean_core::runner::{lock, LaunchSpec, ShutdownOutcome, SHUTDOWN_TIMEOUT};
 use jellybean_core::{Error, Result};
 use tauri::State;
 use uuid::Uuid;
@@ -20,6 +22,18 @@ pub async fn start_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
 #[tauri::command]
 pub async fn kill_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
     state.supervisor.kill(id).await
+}
+
+/// Asks the guest to power off and waits up to `timeout_secs` (default 60) for QEMU to
+/// exit. `timed_out` means the guest still runs: the UI offers a force stop.
+#[tauri::command]
+pub async fn shutdown_vm(
+    state: State<'_, AppState>,
+    id: Uuid,
+    timeout_secs: Option<u32>,
+) -> Result<ShutdownOutcome> {
+    let timeout = timeout_secs.map_or(SHUTDOWN_TIMEOUT, |s| Duration::from_secs(s.into()));
+    state.supervisor.shutdown(id, timeout).await
 }
 
 async fn start(state: &AppState, id: Uuid) -> Result<()> {
@@ -92,6 +106,8 @@ mod tests {
         let r = tauri::async_runtime::block_on(start(&state, id));
         assert!(matches!(r, Err(Error::NotFound(_))), "{r:?}");
         let r = tauri::async_runtime::block_on(state.supervisor.kill(id));
+        assert!(matches!(r, Err(Error::NotFound(_))), "{r:?}");
+        let r = tauri::async_runtime::block_on(state.supervisor.shutdown(id, SHUTDOWN_TIMEOUT));
         assert!(matches!(r, Err(Error::NotFound(_))), "{r:?}");
     }
 

@@ -9,7 +9,7 @@ use jellybean_core::config::{preset, NetworkMode};
 use jellybean_core::host::{HostInfo, SearchPaths};
 use jellybean_core::library::{HostLimits, Tools};
 use jellybean_core::qemu::{build_args, pick_accel, LaunchContext};
-use jellybean_core::runner::{LaunchSpec, Supervisor, VmState};
+use jellybean_core::runner::{LaunchSpec, ShutdownOutcome, Supervisor, VmState};
 use jellybean_core::{Arch, Library, OsKind, QemuImg};
 use uuid::Uuid;
 
@@ -68,6 +68,16 @@ async fn start_pause_resume_adopt_quit() {
     wait_for(&sup, id, VmState::Running).await;
     // Starting it again is refused by the pid-file lock.
     assert!(Supervisor::new().start(&bundle, &spec).is_err());
+    // A disk-less guest may or may not act on the power button; either way the
+    // VM ends up stopped or back to Running.
+    match sup.shutdown(id, Duration::from_secs(3)).await.unwrap() {
+        ShutdownOutcome::Stopped => {
+            assert_eq!(sup.state(id), VmState::Stopped);
+            sup.start(&bundle, &spec).unwrap();
+            wait_for(&sup, id, VmState::Running).await;
+        }
+        ShutdownOutcome::TimedOut => assert_eq!(sup.state(id), VmState::Running),
+    }
     // Force stop: QMP quit is enough, no SIGKILL needed.
     sup.kill(id).await.unwrap();
     assert_eq!(sup.state(id), VmState::Stopped);
