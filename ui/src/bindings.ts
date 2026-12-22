@@ -11,6 +11,8 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	/** The app's version, from Cargo. */
 	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
+	/** Detects QEMU, accelerators, firmware and host resources. */
+	hostInfo: (options?: InvokeOptions) => __TAURI_INVOKE<HostInfo_Serialize>("host_info", undefined, options),
 };
 
 /** Built-in Tauri events */
@@ -50,14 +52,206 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**  A QEMU accelerator Matryoshka knows about. */
+export type Accel = 
+/**  Apple Hypervisor.framework (macOS). */
+"hvf" | 
+/**  Linux KVM. */
+"kvm" | 
+/**  Windows Hypervisor Platform. */
+"whpx" | 
+/**  QEMU's portable emulator (always slow, always works). */
+"tcg";
+
 /**  The wire form of an [`Error`]: `{ kind, message }`. */
 export type AppError = {
 	kind: ErrorKind,
 	message: string,
 };
 
+/**  A guest (or host) CPU architecture. */
+export type Arch = "x86_64" | "aarch64";
+
 /**  The category of an [`Error`], as seen by the UI. */
 export type ErrorKind = "NotFound" | "InvalidConfig" | "Qemu" | "Io" | "Busy";
+
+/**  One firmware file Matryoshka looks for. */
+export type FirmwareFile = FirmwareFile_Serialize | FirmwareFile_Deserialize;
+
+/**  One firmware file Matryoshka looks for. */
+export type FirmwareFile_Deserialize = {
+	arch: Arch,
+	role: FirmwareRole,
+	file_name: string,
+	/**  Where it was found, if anywhere. */
+	path?: string | null,
+};
+
+/**  One firmware file Matryoshka looks for. */
+export type FirmwareFile_Serialize = {
+	arch: Arch,
+	role: FirmwareRole,
+	file_name: string,
+	/**  Where it was found, if anywhere. */
+	path: string | null,
+};
+
+/**  The firmware files found for a QEMU installation. */
+export type FirmwareInfo = FirmwareInfo_Serialize | FirmwareInfo_Deserialize;
+
+/**  The firmware files found for a QEMU installation. */
+export type FirmwareInfo_Deserialize = {
+	/**  The `share/qemu` directory that was searched first, if one exists. */
+	share_dir?: string | null,
+	files: FirmwareFile_Deserialize[],
+};
+
+/**  The firmware files found for a QEMU installation. */
+export type FirmwareInfo_Serialize = {
+	/**  The `share/qemu` directory that was searched first, if one exists. */
+	share_dir: string | null,
+	files: FirmwareFile_Serialize[],
+};
+
+/**  Whether a firmware file is the read-only code image or the per-VM variable store template. */
+export type FirmwareRole = "code" | "vars";
+
+/**  What one guest architecture can use on this host. */
+export type GuestSupport = GuestSupport_Serialize | GuestSupport_Deserialize;
+
+/**  What one guest architecture can use on this host. */
+export type GuestSupport_Deserialize = {
+	arch: Arch,
+	/**  The `qemu-system-*` binary, if found. */
+	binary?: string | null,
+	version?: QemuVersion | null,
+	/**  Accelerators this binary offers and the host can use. */
+	accelerators: Accel[],
+	/**  True when the guest can run on the hypervisor (fast); false means TCG emulation. */
+	native: boolean,
+	/**  Why detection failed for this binary, if it did. */
+	error?: string | null,
+};
+
+/**  What one guest architecture can use on this host. */
+export type GuestSupport_Serialize = {
+	arch: Arch,
+	/**  The `qemu-system-*` binary, if found. */
+	binary: string | null,
+	version: QemuVersion | null,
+	/**  Accelerators this binary offers and the host can use. */
+	accelerators: Accel[],
+	/**  True when the guest can run on the hypervisor (fast); false means TCG emulation. */
+	native: boolean,
+	/**  Why detection failed for this binary, if it did. */
+	error: string | null,
+};
+
+/**  The host as Matryoshka sees it. */
+export type HostInfo = HostInfo_Serialize | HostInfo_Deserialize;
+
+/**  The host as Matryoshka sees it. */
+export type HostInfo_Deserialize = {
+	/**  `None` when the host CPU is neither x86_64 nor AArch64. */
+	host_arch?: Arch | null,
+	/**  `macos`, `linux`, `windows`, … */
+	os: string,
+	/**  At least one `qemu-system-*` binary was found. */
+	qemu_found: boolean,
+	binaries: QemuBinaries_Deserialize,
+	/**  The QEMU version (of the host-arch emulator when there is one). */
+	version?: QemuVersion | null,
+	min_version: QemuVersion,
+	/**  The version is known and at least [`MIN_QEMU_VERSION`]. */
+	version_supported: boolean,
+	/**  One entry per guest architecture, ARM first. */
+	guests: GuestSupport_Deserialize[],
+	firmware: FirmwareInfo_Deserialize,
+	resources: HostResources_Deserialize,
+	/**  Non-fatal problems to show the user. */
+	warnings: string[],
+	/**  Shell command that installs or upgrades QEMU, when that is needed. */
+	install_hint?: string | null,
+};
+
+/**  The host as Matryoshka sees it. */
+export type HostInfo_Serialize = {
+	/**  `None` when the host CPU is neither x86_64 nor AArch64. */
+	host_arch: Arch | null,
+	/**  `macos`, `linux`, `windows`, … */
+	os: string,
+	/**  At least one `qemu-system-*` binary was found. */
+	qemu_found: boolean,
+	binaries: QemuBinaries_Serialize,
+	/**  The QEMU version (of the host-arch emulator when there is one). */
+	version: QemuVersion | null,
+	min_version: QemuVersion,
+	/**  The version is known and at least [`MIN_QEMU_VERSION`]. */
+	version_supported: boolean,
+	/**  One entry per guest architecture, ARM first. */
+	guests: GuestSupport_Serialize[],
+	firmware: FirmwareInfo_Serialize,
+	resources: HostResources_Serialize,
+	/**  Non-fatal problems to show the user. */
+	warnings: string[],
+	/**  Shell command that installs or upgrades QEMU, when that is needed. */
+	install_hint: string | null,
+};
+
+/**  What the host can give to VMs. */
+export type HostResources = HostResources_Serialize | HostResources_Deserialize;
+
+/**  What the host can give to VMs. */
+export type HostResources_Deserialize = {
+	/**  Logical CPUs (what `-smp` can use). */
+	cpu_count: number,
+	/**  Physical cores, when the OS reports them. */
+	physical_cores?: number | null,
+	/**  Total RAM in MiB. */
+	memory_mib: number,
+	/**  The VM library directory the disk figure refers to. */
+	library_dir: string,
+	/**  Free space on the library's volume in MiB, if it could be determined. */
+	disk_free_mib?: number | null,
+};
+
+/**  What the host can give to VMs. */
+export type HostResources_Serialize = {
+	/**  Logical CPUs (what `-smp` can use). */
+	cpu_count: number,
+	/**  Physical cores, when the OS reports them. */
+	physical_cores: number | null,
+	/**  Total RAM in MiB. */
+	memory_mib: number,
+	/**  The VM library directory the disk figure refers to. */
+	library_dir: string,
+	/**  Free space on the library's volume in MiB, if it could be determined. */
+	disk_free_mib: number | null,
+};
+
+/**  Paths of the QEMU executables that were found. */
+export type QemuBinaries = QemuBinaries_Serialize | QemuBinaries_Deserialize;
+
+/**  Paths of the QEMU executables that were found. */
+export type QemuBinaries_Deserialize = {
+	x86_64?: string | null,
+	aarch64?: string | null,
+	img?: string | null,
+};
+
+/**  Paths of the QEMU executables that were found. */
+export type QemuBinaries_Serialize = {
+	x86_64: string | null,
+	aarch64: string | null,
+	img: string | null,
+};
+
+/**  A QEMU release number. */
+export type QemuVersion = {
+	major: number,
+	minor: number,
+	patch: number,
+};
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

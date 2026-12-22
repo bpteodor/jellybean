@@ -11,7 +11,10 @@ pub const BINDINGS_PATH: &str = "../ui/src/bindings.ts";
 /// Builds the tauri-specta builder holding every IPC command and event.
 pub fn specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
-        .commands(collect_commands![commands::app_version])
+        .commands(collect_commands![
+            commands::app_version,
+            commands::host_info
+        ])
         .typ::<matryoshka_core::error::ErrorPayload>()
 }
 
