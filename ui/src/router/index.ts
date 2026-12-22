@@ -9,6 +9,15 @@ export const routes: RouteRecordRaw[] = [
   { path: '/host', name: 'host', component: HostView },
 ]
 
+// The component gallery exists only in development builds.
+if (import.meta.env.DEV) {
+  routes.push({
+    path: '/gallery',
+    name: 'gallery',
+    component: () => import('../views/GalleryView.vue'),
+  })
+}
+
 export default createRouter({
   // Hash history works with Tauri's custom protocol without server rewrites.
   history: createWebHashHistory(),

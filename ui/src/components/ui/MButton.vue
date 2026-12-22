@@ -111,7 +111,7 @@ export default defineComponent({
 }
 .m-button--danger {
   background: var(--danger);
-  color: #fff;
+  color: var(--danger-contrast);
 }
 .m-button--danger:not(:disabled):hover {
   background: var(--danger-hover);

@@ -58,6 +58,7 @@
   --warning-soft: #fdf1df;
   --danger: #b91c1c;
   --danger-hover: #991b1b;
+  --danger-contrast: #ffffff;
   --danger-soft: #fbe6e6;
   --ok: var(--success);
   --warn: var(--warning);
@@ -111,6 +112,7 @@
     --warning-soft: rgb(251 191 36 / 14%);
     --danger: #f87171;
     --danger-hover: #fca5a5;
+    --danger-contrast: #2b0a0a;
     --danger-soft: rgb(248 113 113 / 14%);
 
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
@@ -168,6 +170,7 @@
   --warning-soft: rgb(251 191 36 / 14%);
   --danger: #f87171;
   --danger-hover: #fca5a5;
+  --danger-contrast: #2b0a0a;
   --danger-soft: rgb(248 113 113 / 14%);
   --ok: var(--success);
   --warn: var(--warning);

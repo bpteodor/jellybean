@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.1.3 |
+| Last completed subtask | M3.1.4 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -347,7 +347,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
   `MNumberInput`, `MSelect`, `MToggle`, `MSlider` — all with `v-model` via `modelValue` prop + emit.
 - [x] **M3.1.3** Surfaces & feedback
   `MCard`, `MBadge`, `MStatusDot`, `MTooltip`, `MDialog`, `MConfirmDialog`, `MToast` (Pinia `toasts` store), `MTabs`, `MEmptyState`.
-- [ ] **M3.1.4** Component gallery
+- [x] **M3.1.4** Component gallery
   Dev-only route `/gallery` showing every component in both themes.
 - [ ] **M3.1.5** Icons & art
   `lucide-vue-next` for UI icons; own simple SVG marks for Linux, Windows, BSD, Generic; nested-doll app mark.
@@ -802,3 +802,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.1.1 · design tokens in ui/src/theme/tokens.css: neutral scale, ARM/x86 accents, app accent, status colours, spacing, radii (12 px cards), shadows, type scale, motion, z-layers; light + dark via prefers-color-scheme, data-theme forces one; style.css imports them
 2026-12-22 · M3.1.2 · Options-API inputs in ui/src/components/ui: MButton (primary/secondary/ghost/danger, sizes, loading), MIconButton, MTextInput, MNumberInput (clamps on blur), MSelect (typed values), MToggle (switch), MSlider, shared MField label/hint/error; v-model via modelValue + update:modelValue; 13 tests
 2026-12-22 · M3.1.3 · MCard, MBadge (arch/status tones), MStatusDot (run-state tones, pulse), MTooltip, MDialog (teleported modal, Esc/backdrop, focus trap and return), MConfirmDialog, MTabs (keyboard, slot per tab), MEmptyState, MToast + MToastStack over a Pinia toasts store (auto-dismiss, errors sticky, max 5); 11 tests
+2026-12-22 · M3.1.4 · dev-only /gallery route (import.meta.env.DEV, lazy GalleryView): every base component side by side in forced light and dark sections; toast stack mounted in App; --danger-contrast token for the dark danger button; checked in headless Chrome

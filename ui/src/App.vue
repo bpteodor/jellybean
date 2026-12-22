@@ -5,10 +5,12 @@
       <router-link to="/">VMs</router-link>
       <router-link to="/library">Library</router-link>
       <router-link to="/host">Host</router-link>
+      <router-link v-if="isDev" to="/gallery">Gallery</router-link>
     </nav>
     <main class="content">
       <router-view />
     </main>
+    <MToastStack />
     <footer class="footer">
       <span>Jellybean {{ versionLabel }}</span>
     </footer>
@@ -21,9 +23,14 @@ import { mapActions, mapState } from 'pinia'
 import { useAppStore } from './stores/app'
 import { useOpsStore } from './stores/ops'
 import { useRunnerStore } from './stores/runner'
+import MToastStack from './components/ui/MToastStack.vue'
 
 export default defineComponent({
   name: 'App',
+  components: { MToastStack },
+  data() {
+    return { isDev: import.meta.env.DEV }
+  },
   computed: {
     ...mapState(useAppStore, ['versionLabel']),
   },
