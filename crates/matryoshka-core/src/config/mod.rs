@@ -6,8 +6,10 @@ use uuid::Uuid;
 
 use crate::Arch;
 
+mod drives;
 mod system;
 
+pub use drives::{to_stored_path, Drive, DriveInterface, DriveKind};
 pub use system::{AccelPref, Firmware, SystemConfig};
 
 /// The `vm.toml` schema version this build writes and understands.
@@ -40,6 +42,8 @@ pub struct VmConfig {
     #[serde(default)]
     pub icon: Option<String>,
     pub system: SystemConfig,
+    #[serde(default)]
+    pub drives: Vec<Drive>,
 }
 
 impl VmConfig {
@@ -54,6 +58,7 @@ impl VmConfig {
             notes: String::new(),
             icon: None,
             system: SystemConfig::default_for(arch),
+            drives: Vec::new(),
         }
     }
 }

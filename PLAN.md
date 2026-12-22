@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.1.2 |
+| Last completed subtask | M1.1.3 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -150,7 +150,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
   Derive serde + specta.
 - [x] **M1.1.2** System section
   `SystemConfig { machine, cpu_model, cores, memory_mib, firmware: Firmware{Uefi,Bios}, accel_pref: Auto|Native|Tcg }`.
-- [ ] **M1.1.3** Drives section
+- [x] **M1.1.3** Drives section
   `Vec<Drive { id, kind: Disk|Cdrom, interface: Virtio|Nvme|Sata|Usb, path, read_only, removable }>`.
   Paths inside the bundle are stored relative.
 - [ ] **M1.1.4** Display, network, sharing sections
@@ -720,3 +720,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M0 APPROVED · user approved the M0 review in chat; M1 started
 2026-12-22 · M1.1.1 · VmConfig { schema_version, id, name, arch, os, notes, icon } and OsKind with serde + specta
 2026-12-22 · M1.1.2 · SystemConfig { machine, cpu_model, cores, memory_mib, firmware, accel_pref } with per-arch defaults
+2026-12-22 · M1.1.3 · Drive { id, kind, interface, path, read_only, removable }; bundle-relative paths with resolve/to_stored_path
