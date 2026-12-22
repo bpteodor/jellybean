@@ -14,5 +14,7 @@ export default defineComponent({
 </script>
 
 <style scoped>
-.muted { color: var(--muted); }
+.muted {
+  color: var(--muted);
+}
 </style>

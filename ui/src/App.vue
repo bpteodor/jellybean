@@ -28,17 +28,41 @@ export default defineComponent({
 </script>
 
 <style scoped>
-.app { display: flex; flex-direction: column; height: 100%; }
-.nav {
-  display: flex; gap: 16px; align-items: center;
-  padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--surface);
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
-.nav a { color: var(--muted); text-decoration: none; }
-.nav a.router-link-exact-active { color: var(--text); font-weight: 600; }
-.brand { font-weight: 700; margin-right: 8px; }
-.content { flex: 1; padding: 24px 32px; overflow: auto; }
+.nav {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.nav a.router-link-exact-active {
+  color: var(--text);
+  font-weight: 600;
+}
+.brand {
+  font-weight: 700;
+  margin-right: 8px;
+}
+.content {
+  flex: 1;
+  padding: 24px 32px;
+  overflow: auto;
+}
 .footer {
-  padding: 6px 20px; font-size: 12px; color: var(--muted);
-  border-top: 1px solid var(--border); background: var(--surface);
+  padding: 6px 20px;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
 }
 </style>

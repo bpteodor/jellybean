@@ -1,0 +1,8 @@
+target/
+node_modules/
+ui/dist/
+src-tauri/gen/
+src-tauri/icons/
+package-lock.json
+ui/src/bindings.ts
+*.md
