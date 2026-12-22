@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.4.6 |
+| Last completed subtask | M2.5.1 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -311,7 +311,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   stops a stream. Chunks include partial lines, so prompts like `login: ` show up at once.
 
 ### M2.5 Headless tests & debug controls
-- [ ] **M2.5.1** Test image fetcher
+- [x] **M2.5.1** Test image fetcher
   `scripts/fetch-test-images.sh` downloads Alpine "virt" ISOs (x86_64, aarch64) into `~/.cache/jellybean-test/`,
   checksum-verified. Never committed.
 - [ ] **M2.5.2** Serial boot test (ARM)
@@ -792,3 +792,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.4.4 · vm-state { id, state, accel } event forwarded from the supervisor broadcast (subscribed before adoption; full resend after lag); get_vm_states for the initial load; app start checked with tauri dev
 2026-12-22 · M2.4.5 · edit lock: update_vm refuses any config change (Error::Busy) while the VM's QEMU runs; unchanged saves and stopped/crashed VMs pass
 2026-12-22 · M2.4.6 · serial_tail / serial_untail: SerialTail polls run/serial.log every 100 ms (64 KiB backlog first, partial lines, split UTF-8 kept, truncation → reset), emitted as vm-serial { id, chunk, reset }; real-QEMU test sees UEFI output
+2026-12-22 · M2.5.1 · scripts/fetch-test-images.sh: reads Alpine latest-releases.yaml (ALPINE_BRANCH, default latest-stable), downloads alpine-virt ISOs for x86_64 and aarch64 into ~/.cache/jellybean-test, verifies SHA-256, links alpine-virt-<arch>.iso; fetched 3.25.1
