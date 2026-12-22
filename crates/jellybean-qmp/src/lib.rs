@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::UnixStream;
-use tokio::sync::oneshot;
+use tokio::sync::{broadcast, oneshot};
 
 /// How long [`Qmp::connect`] keeps retrying while QEMU starts.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -50,6 +50,38 @@ pub struct Greeting {
 
 type Pending = Arc<Mutex<Option<HashMap<u64, oneshot::Sender<Result<Value>>>>>>;
 
+/// An asynchronous QMP event, e.g. `STOP`, `RESUME`, `SHUTDOWN`, `RESET`,
+/// `DEVICE_TRAY_MOVED`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Event {
+    /// The event name, e.g. `SHUTDOWN`.
+    pub name: String,
+    /// The event's `data` object (`Null` when it has none).
+    pub data: Value,
+    /// When QEMU emitted it, in microseconds since the Unix epoch.
+    pub timestamp_us: u64,
+}
+
+impl Event {
+    fn parse(msg: &Value) -> Option<Event> {
+        let name = msg.get("event")?.as_str()?.to_owned();
+        let ts = msg.get("timestamp");
+        let n = |k: &str| {
+            ts.and_then(|t| t.get(k))
+                .and_then(Value::as_u64)
+                .unwrap_or(0)
+        };
+        Some(Event {
+            name,
+            data: msg.get("data").cloned().unwrap_or(Value::Null),
+            timestamp_us: n("seconds") * 1_000_000 + n("microseconds"),
+        })
+    }
+}
+
+/// How many events a slow subscriber may fall behind before it sees `Lagged`.
+const EVENT_BUFFER: usize = 256;
+
 /// A connected QMP session (capabilities negotiated). Cheap to clone; clones share
 /// the connection. Commands may be sent concurrently: replies are matched by `id`.
 #[derive(Debug, Clone)]
@@ -64,6 +96,9 @@ struct Inner {
     /// Replies we wait for, by id. `None` once the connection is gone.
     pending: Pending,
     next_id: AtomicU64,
+    /// Kept only to hand out new receivers; the reader task owns the sender, so
+    /// every receiver sees the channel close when the connection ends.
+    events: Mutex<broadcast::Receiver<Event>>,
 }
 
 impl Qmp {
@@ -83,13 +118,15 @@ impl Qmp {
             }
         }
         let pending: Pending = Arc::new(Mutex::new(Some(HashMap::new())));
-        tokio::spawn(read_loop(lines, pending.clone()));
+        let (events_tx, events_rx) = broadcast::channel(EVENT_BUFFER);
+        tokio::spawn(read_loop(lines, pending.clone(), events_tx));
         Ok(Qmp {
             inner: Arc::new(Inner {
                 greeting,
                 writer: tokio::sync::Mutex::new(writer),
                 pending,
                 next_id: AtomicU64::new(1),
+                events: Mutex::new(events_rx),
             }),
         })
     }
@@ -122,6 +159,12 @@ impl Qmp {
         rx.await.map_err(|_| QmpError::Disconnected)?
     }
 
+    /// A stream of the events QEMU sends from now on. It ends (`RecvError::Closed`)
+    /// when the connection closes.
+    pub fn events(&self) -> broadcast::Receiver<Event> {
+        lock(&self.inner.events).resubscribe()
+    }
+
     /// True once QEMU has closed the connection.
     pub fn is_closed(&self) -> bool {
         lock(&self.inner.pending).is_none()
@@ -139,14 +182,19 @@ async fn send(writer: &mut OwnedWriteHalf, msg: &Value) -> Result<()> {
     Ok(())
 }
 
-/// Reads every message: replies go to their waiting `execute`. When the socket
+/// Reads every message: events are broadcast, replies go to their waiting `execute`. When the socket
 /// closes, every waiting call fails with [`QmpError::Disconnected`].
-async fn read_loop(mut lines: Lines<BufReader<OwnedReadHalf>>, pending: Pending) {
+async fn read_loop(
+    mut lines: Lines<BufReader<OwnedReadHalf>>,
+    pending: Pending,
+    events: broadcast::Sender<Event>,
+) {
     while let Ok(Some(line)) = lines.next_line().await {
         let Ok(msg) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
-        if msg.get("event").is_some() {
+        if let Some(event) = Event::parse(&msg) {
+            let _ = events.send(event);
             continue;
         }
         let Some(id) = msg.get("id").and_then(Value::as_u64) else {
@@ -421,6 +469,37 @@ pub(crate) mod tests {
         assert!(matches!(
             qmp.execute("query-status", None).await,
             Err(QmpError::Disconnected)
+        ));
+    }
+
+    #[tokio::test]
+    async fn events_are_broadcast_until_disconnect() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (go_tx, go_rx) = oneshot::channel::<()>();
+        let qmp = ready(tmp.path(), |_lines, mut w| async move {
+            go_rx.await.unwrap();
+            w.write_all(
+                b"{\"event\": \"STOP\", \"timestamp\": {\"seconds\": 2, \"microseconds\": 5}}\n\
+                  {\"event\": \"SHUTDOWN\", \"data\": {\"guest\": true, \"reason\": \"guest-shutdown\"}, \"timestamp\": {\"seconds\": 3, \"microseconds\": 0}}\n",
+            )
+            .await
+            .unwrap();
+        })
+        .await;
+        let mut a = qmp.events();
+        let mut b = qmp.events();
+        go_tx.send(()).unwrap();
+        let stop = a.recv().await.unwrap();
+        assert_eq!(stop.name, "STOP");
+        assert_eq!(stop.timestamp_us, 2_000_005);
+        assert_eq!(stop.data, Value::Null);
+        let shutdown = a.recv().await.unwrap();
+        assert_eq!(shutdown.name, "SHUTDOWN");
+        assert_eq!(shutdown.data["reason"], "guest-shutdown");
+        assert_eq!(b.recv().await.unwrap().name, "STOP");
+        assert!(matches!(
+            a.recv().await,
+            Err(broadcast::error::RecvError::Closed)
         ));
     }
 }
