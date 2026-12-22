@@ -209,11 +209,13 @@ fn entry(bundle: Bundle) -> VmEntry {
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
+    let last_used = crate::runner::logs::last_started(&bundle.dir.join("logs"));
     VmEntry {
         path: bundle.dir,
         folder_name,
         config: Some(bundle.config),
         error: None,
+        last_used,
     }
 }
 

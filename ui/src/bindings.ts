@@ -634,6 +634,8 @@ export type VmEntry_Deserialize = {
 	folder_name: string,
 	config?: VmConfig_Deserialize | null,
 	error?: string | null,
+	/**  When the VM was last started (UTC, `YYYY-MM-DDTHH:MM:SSZ`), from its newest QEMU log. */
+	last_used?: string | null,
 };
 
 /**
@@ -647,6 +649,8 @@ export type VmEntry_Serialize = {
 	folder_name: string,
 	config: VmConfig_Serialize | null,
 	error: string | null,
+	/**  When the VM was last started (UTC, `YYYY-MM-DDTHH:MM:SSZ`), from its newest QEMU log. */
+	last_used: string | null,
 };
 
 /**  A starting configuration for the create form. */

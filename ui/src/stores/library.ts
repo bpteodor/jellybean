@@ -68,6 +68,11 @@ export const useLibraryStore = defineStore('library', {
         this.loaded = true
       }
     },
+    /** Records that a VM just started (for "Last used" sorting without a reload). */
+    touch(id: string, when = new Date()) {
+      const entry = this.vms.find((v) => v.config?.id === id)
+      if (entry) entry.last_used = when.toISOString().replace(/\.\d{3}Z$/, 'Z')
+    },
     /** Replaces (or adds) one entry after a change. */
     upsert(entry: VmEntry) {
       const id = entry.config?.id

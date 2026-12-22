@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import type { VmSort } from '../components/sidebar/vmListModel'
 
 export const SIDEBAR_MIN = 200
 export const SIDEBAR_MAX = 360
@@ -6,6 +7,17 @@ export const SIDEBAR_DEFAULT = 248
 /** Below this window width the sidebar collapses and opens as an overlay on demand. */
 export const NARROW_BELOW = 700
 const STORAGE_KEY = 'jellybean.sidebarWidth'
+const SORT_KEY = 'jellybean.vmSort'
+const SORTS: readonly VmSort[] = ['name', 'lastUsed', 'status']
+
+function loadSort(): VmSort {
+  try {
+    const raw = localStorage.getItem(SORT_KEY)
+    return SORTS.includes(raw as VmSort) ? (raw as VmSort) : 'name'
+  } catch {
+    return 'name'
+  }
+}
 
 export function clampSidebar(width: number): number {
   if (!Number.isFinite(width)) return SIDEBAR_DEFAULT
@@ -28,6 +40,9 @@ export const useLayoutStore = defineStore('layout', {
     windowWidth: typeof window === 'undefined' ? 1100 : window.innerWidth,
     /** In a narrow window: whether the sidebar overlay is shown. */
     overlayOpen: false,
+    /** Sidebar VM list: sort order (persisted) and search text. */
+    vmSort: loadSort(),
+    vmQuery: '',
   }),
   getters: {
     narrow: (state): boolean => state.windowWidth < NARROW_BELOW,
@@ -47,6 +62,17 @@ export const useLayoutStore = defineStore('layout', {
     setWindowWidth(width: number) {
       this.windowWidth = width
       if (!this.narrow) this.overlayOpen = false
+    },
+    setVmSort(sort: VmSort) {
+      this.vmSort = sort
+      try {
+        localStorage.setItem(SORT_KEY, sort)
+      } catch {
+        // not remembered
+      }
+    },
+    setVmQuery(query: string) {
+      this.vmQuery = query
     },
     toggleOverlay(open?: boolean) {
       this.overlayOpen = open ?? !this.overlayOpen

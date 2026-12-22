@@ -41,6 +41,7 @@ function cfg(id: string, name: string, arch = 'x86_64') {
     path: `/l/${id}`,
     folder_name: name,
     error: null,
+    last_used: null,
     config: { id, name, arch, os: 'linux', icon: null, drives: [] },
   }
 }
@@ -52,7 +53,7 @@ describe('VmSidebarList', () => {
     commands.listVms.mockResolvedValue([
       cfg('a', 'Alpine', 'aarch64'),
       cfg('b', 'Debian'),
-      { path: '/l/x', folder_name: 'Broken', error: 'bad', config: null },
+      { path: '/l/x', folder_name: 'Broken', error: 'bad', config: null, last_used: null },
     ])
     await useLibraryStore().ensureLoaded()
     useRunnerStore().apply({ id: 'b', state: { state: 'paused' }, accel: null })
@@ -67,8 +68,8 @@ describe('VmSidebarList', () => {
     const w = mount(VmSidebarList, { global: { plugins: [pinia, router] } })
     expect(w.findAll('.vm-item').map((i) => i.get('.vm-item__name').text())).toEqual([
       'Alpine',
-      'Debian',
       'Broken',
+      'Debian',
     ])
     expect(w.get('[data-test="vm-item-a"]').classes()).toContain('vm-item--selected')
     expect(w.get('[data-test="vm-item-b"] .vm-item__state').text()).toBe('Paused')
@@ -90,5 +91,37 @@ describe('VmSidebarList', () => {
     await store.ensureLoaded()
     expect(commands.listVms).toHaveBeenCalledTimes(1)
     expect(store.loaded).toBe(true)
+  })
+
+  it('filters by the search field and re-sorts from the sort menu', async () => {
+    localStorage.clear()
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    commands.listVms.mockResolvedValue([cfg('a', 'Alpine', 'aarch64'), cfg('b', 'Debian')])
+    await useLibraryStore().ensureLoaded()
+    useRunnerStore().apply({ id: 'b', state: { state: 'starting' }, accel: null })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: { template: '<p/>' } }],
+    })
+    const w = mount(VmSidebarList, {
+      global: { plugins: [pinia, router] },
+      attachTo: document.body,
+    })
+    const names = () => w.findAll('.vm-item__name').map((n) => n.text())
+    await w.get('[data-test="vm-search"]').setValue('arm')
+    expect(names()).toEqual(['Alpine'])
+    await w.get('[data-test="vm-search"]').setValue('zzz')
+    expect(w.get('[data-test="vm-no-match"]').text()).toContain('zzz')
+    await w.get('[data-test="vm-search"]').trigger('keydown', { key: 'Escape' })
+    expect(names()).toEqual(['Alpine', 'Debian'])
+
+    // Starting Debian stamped it as last used.
+    await w.get('[data-test="vm-sort"]').trigger('click')
+    ;(document.querySelector('[data-test="menu-lastUsed"]') as HTMLButtonElement).click()
+    await w.vm.$nextTick()
+    expect(names()).toEqual(['Debian', 'Alpine'])
+    expect(localStorage.getItem('jellybean.vmSort')).toBe('lastUsed')
+    w.unmount()
   })
 })

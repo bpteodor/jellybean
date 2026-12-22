@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { call } from '../api'
+import { useLibraryStore } from './library'
 import {
   commands,
   events,
@@ -46,7 +47,11 @@ export const useRunnerStore = defineStore('runner', {
       for (const s of await call(commands.getVmStates)) this.apply(s)
     },
     apply(event: VmStateChanged_Serialize) {
+      const before = this.runs[event.id]?.state.state
       this.runs[event.id] = { state: event.state, accel: event.accel ?? null }
+      if (event.state.state === 'starting' && before !== 'starting') {
+        useLibraryStore().touch(event.id)
+      }
     },
     async start(id: string) {
       await call(commands.startVm, id)

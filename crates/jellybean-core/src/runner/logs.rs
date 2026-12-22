@@ -89,6 +89,42 @@ fn sort_key(name: &str) -> String {
     format!("{stamp}-{n:06}")
 }
 
+/// When the VM was last started, as `YYYY-MM-DDTHH:MM:SSZ`: the timestamp in the name of the
+/// newest `qemu-*.log` in `logs_dir`. `None` when it was never started (or the logs are gone).
+pub fn last_started(logs_dir: &Path) -> Option<String> {
+    std::fs::read_dir(logs_dir)
+        .ok()?
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|n| n.starts_with("qemu-") && n.ends_with(".log"))
+        .filter_map(|n| iso_stamp(&sort_key(&n)))
+        .max()
+}
+
+/// `YYYYMMDD-HHMMSS…` → `YYYY-MM-DDTHH:MM:SSZ`, or `None` if it isn't a timestamp.
+fn iso_stamp(key: &str) -> Option<String> {
+    let s = key.get(..15)?.as_bytes();
+    let ok = s.iter().enumerate().all(|(i, b)| {
+        if i == 8 {
+            *b == b'-'
+        } else {
+            b.is_ascii_digit()
+        }
+    });
+    if !ok {
+        return None;
+    }
+    let p = |r: std::ops::Range<usize>| std::str::from_utf8(&s[r]).ok();
+    Some(format!(
+        "{}-{}-{}T{}:{}:{}Z",
+        p(0..4)?,
+        p(4..6)?,
+        p(6..8)?,
+        p(9..11)?,
+        p(11..13)?,
+        p(13..15)?
+    ))
+}
+
 /// The last `n` lines of the file at `path` (empty if it can't be read).
 pub fn tail_lines(path: &Path, n: usize) -> Vec<String> {
     let text = std::fs::read(path).unwrap_or_default();
@@ -112,6 +148,33 @@ mod tests {
         assert_eq!(timestamp(t), "20261222-145600");
         let leap = UNIX_EPOCH + Duration::from_secs(951_782_400 + 3661); // 2000-02-29 01:01:01
         assert_eq!(timestamp(leap), "20000229-010101");
+    }
+
+    #[test]
+    fn last_started_reads_the_newest_log_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(last_started(&tmp.path().join("missing")), None);
+        assert_eq!(last_started(tmp.path()), None);
+        for name in [
+            "qemu-20261221-090000.log",
+            "qemu-20261222-101500.log",
+            "qemu-20261222-101500-2.log",
+            "notes.txt",
+            "qemu-garbage.log",
+        ] {
+            std::fs::write(tmp.path().join(name), "").unwrap();
+        }
+        assert_eq!(
+            last_started(tmp.path()).as_deref(),
+            Some("2026-12-22T10:15:00Z")
+        );
+    }
+
+    #[test]
+    fn last_started_ignores_only_garbage() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("qemu-x.log"), "").unwrap();
+        assert_eq!(last_started(tmp.path()), None);
     }
 
     #[test]

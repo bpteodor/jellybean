@@ -29,6 +29,8 @@ pub struct VmEntry {
     pub folder_name: String,
     pub config: Option<VmConfig>,
     pub error: Option<String>,
+    /// When the VM was last started (UTC, `YYYY-MM-DDTHH:MM:SSZ`), from its newest QEMU log.
+    pub last_used: Option<String>,
 }
 
 /// The VM library rooted at a folder. Every operation takes its paths from here,
@@ -75,11 +77,13 @@ impl Library {
                 Ok(b) => (Some(b.config), None),
                 Err(e) => (None, Some(e.to_string())),
             };
+            let last_used = crate::runner::logs::last_started(&path.join("logs"));
             entries.push(VmEntry {
                 path,
                 folder_name,
                 config,
                 error,
+                last_used,
             });
         }
         entries.sort_by_key(|e| {

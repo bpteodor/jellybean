@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.3.1 |
+| Last completed subtask | M3.3.2 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -365,7 +365,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
 ### M3.3 Sidebar VM list
 - [x] **M3.3.1** List item
   `VmListItem.vue`: OS icon, name, arch badge (colour-coded), status dot; selected and hover styles.
-- [ ] **M3.3.2** Search & sort
+- [x] **M3.3.2** Search & sort
   Filter field (name/OS/arch); sort by name, last used, or status.
 - [ ] **M3.3.3** Context menu
   Start, Stop, Pause, Edit, Clone, Show in Finder, Delete — items disabled per state.
@@ -810,3 +810,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.2.2 · resizable sidebar (SidebarResizer: drag, arrow keys, double-click reset) clamped to 200–360 px and persisted in localStorage via a Pinia layout store; under 700 px window width the sidebar collapses and a toolbar button opens it as an overlay (scrim or navigation closes it); tests
 2026-12-22 · M3.2.3 · main-pane empty states: no VMs → dolls illustration + "Create your first VM" (opens the Library form until M4); QEMU missing or too old → numbered install steps (Homebrew link on macOS, copyable install command, Check again re-runs host detection); emptyKind() picks the variant; tests
 2026-12-22 · M3.3.1 · VmListItem (OS mark, name, ARM/x86 colour-coded badge, state text + status dot, selected/hover styles, unreadable bundles marked) in a VmSidebarList fed by the library and runner stores; selection is the route /vm/:id (placeholder VmDetailView until M3.4); library ensureLoaded() shares the first load; tests
+2026-12-22 · M3.3.2 · sidebar search (name, OS family/mark, arch aliases like arm/aarch64/amd64; all words; Esc clears) and sort menu (Name, Last used, Status; persisted); VmEntry.last_used from the newest qemu-*.log name (core logs::last_started), stamped in the UI when a VM starts; reusable MMenu popup (keyboard, radio items, stays in the window); tests
