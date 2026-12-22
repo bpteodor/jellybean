@@ -38,7 +38,7 @@ pub fn build_args(vm: &VmConfig, ctx: &LaunchContext) -> Result<Vec<String>> {
     a.opt("-accel", ctx.accel.qemu_arg());
     match vm.arch {
         Arch::X86_64 => x86_64_machine(&mut a, vm, ctx)?,
-        Arch::Aarch64 => {}
+        Arch::Aarch64 => aarch64_machine(&mut a, vm, ctx)?,
     }
     Ok(a.0)
 }
@@ -101,6 +101,27 @@ fn x86_64_machine(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()
         // SeaBIOS is QEMU's default x86 firmware: nothing to add.
         Firmware::Bios => Ok(()),
     }
+}
+
+fn aarch64_machine(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
+    // `highmem` puts RAM above 4 GiB and the PCIe windows high. Under hvf QEMU trims
+    // the high regions to the host's IPA size itself, so it is safe on every Apple chip.
+    a.opt(
+        "-machine",
+        format!("{},highmem=on", machine_type(vm, "virt")),
+    );
+    a.opt("-cpu", cpu_model(vm, ctx));
+    if vm.system.firmware != Firmware::Uefi {
+        return Err(Error::InvalidConfig(
+            "AArch64 VMs boot with UEFI only; BIOS is an x86 option.".into(),
+        ));
+    }
+    uefi_pflash(a, vm, ctx)?;
+    // `virt` has no PS/2: keyboard and absolute pointer go over USB.
+    a.opt("-device", "qemu-xhci,id=usb");
+    a.opt("-device", "usb-kbd,bus=usb.0");
+    a.opt("-device", "usb-tablet,bus=usb.0");
+    Ok(())
 }
 
 /// edk2 as two pflash drives: the shared code image (read-only) and the VM's own
@@ -261,5 +282,65 @@ pub(crate) mod tests {
         let mut c = ctx(Accel::Tcg);
         c.firmware = &empty;
         assert!(matches!(build_args(&v, &c), Err(Error::NotFound(_))));
+    }
+
+    #[test]
+    fn aarch64_on_hvf() {
+        let v = vm(Arch::Aarch64, OsKind::Linux);
+        let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        assert_eq!(value(&args, "-machine"), "virt,highmem=on");
+        assert_eq!(value(&args, "-cpu"), "host");
+        assert_eq!(value(&args, "-accel"), "hvf");
+        assert_eq!(
+            all(&args, "-drive")[..2],
+            [
+                "if=pflash,unit=0,format=raw,readonly=on,file=/qemu/share/edk2-aarch64-code.fd",
+                "if=pflash,unit=1,format=qcow2,file=efi/vars.qcow2",
+            ]
+        );
+        let devices = all(&args, "-device");
+        assert_eq!(
+            devices[..3],
+            [
+                "qemu-xhci,id=usb",
+                "usb-kbd,bus=usb.0",
+                "usb-tablet,bus=usb.0"
+            ]
+        );
+    }
+
+    #[test]
+    fn aarch64_under_tcg_uses_max() {
+        let v = vm(Arch::Aarch64, OsKind::Windows);
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert_eq!(value(&args, "-cpu"), "max");
+    }
+
+    #[test]
+    fn aarch64_bios_is_rejected() {
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.system.firmware = Firmware::Bios;
+        assert!(matches!(
+            build_args(&v, &ctx(Accel::Hvf)),
+            Err(Error::InvalidConfig(_))
+        ));
+    }
+
+    #[test]
+    fn firmware_path_commas_are_escaped() {
+        use crate::host::firmware::FirmwareFile;
+        let fw = FirmwareInfo {
+            share_dir: None,
+            files: vec![FirmwareFile {
+                arch: Arch::Aarch64,
+                role: FirmwareRole::Code,
+                file_name: "edk2-aarch64-code.fd".into(),
+                path: Some("/odd,dir/edk2-aarch64-code.fd".into()),
+            }],
+        };
+        let mut c = ctx(Accel::Hvf);
+        c.firmware = &fw;
+        let args = build_args(&vm(Arch::Aarch64, OsKind::Linux), &c).unwrap();
+        assert!(all(&args, "-drive")[0].ends_with("file=/odd,,dir/edk2-aarch64-code.fd"));
     }
 }
