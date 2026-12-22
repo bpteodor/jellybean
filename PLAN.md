@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.5.3 |
+| Last completed subtask | M3.5.4 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -392,7 +392,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
   Every command call goes through one helper that shows an `MToast` with the typed `kind`.
   NOTE: user-triggered actions use `attempt()`/`showError()` (ui/src/notify.ts); errors that belong to a
   field or panel (create form, notes, serial view, host detection) stay inline there instead of a toast.
-- [ ] **M3.5.4** Component tests
+- [x] **M3.5.4** Component tests
   Vitest + `@vue/test-utils` for list item, detail page and empty state.
 - [ ] **M3.5.5** Retire debug pages
   Remove `/library`; Host info moves to an "About this host" dialog; disk import moves to the VM context menu.
@@ -823,3 +823,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.5.1 · one Pinia options store vms (state vms, drives, states, selectedId, hostInfo, load flags/errors; getters runOf, entryOf, selected, diskBytes; actions load/ensureLoaded, create, update, saveNotes, rename, remove, importDisk, attachIso, showInFinder, openLog, start, stop, pause, resume, reset, forceStop, loadHost/ensureHost) replaces the library, runner and host stores; selectedId follows the route through a router afterEach hook; all views, components and tests moved over
 2026-12-22 · M3.5.2 · vms.subscribe() listens to vm-state (run states), vm-serial (per-VM serial text in the store, cleaned and capped) and op-progress (forwarded to the ops store), then loads states; unsubscribe() drops them (late listeners too); App subscribes in created and unsubscribes in unmounted; SerialPanel reads its text from the store and only starts/stops the tail; ops store no longer listens itself; tests
 2026-12-22 · M3.5.3 · ui/src/notify.ts: showError(title, error) turns any failure into a toast tagged with the typed kind (Not found, Invalid settings, QEMU error, File error, Busy as a warning, Unexpected error); attempt(title, action) wraps user actions; vmActions.runVmAction gives App, sidebar and VM page one start/stop/pause/resume/reset/force-stop path (with the shutdown-timeout warning); toast tag rendering; tests
+2026-12-22 · M3.5.4 · component tests (Vitest + @vue/test-utils) cover the list item (all six states, arch tones, broken bundles), the VM page (hero, spec grid, crash panel, Serial tab, notes, actions) and the empty states (no VMs, QEMU missing/too old, copy command, Homebrew step only on macOS); 134 UI tests
