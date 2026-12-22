@@ -3,7 +3,10 @@
     <span class="m-toast__bar" aria-hidden="true" />
     <div class="m-toast__body">
       <p class="m-toast__title">{{ title }}</p>
-      <p v-if="message" class="m-toast__message">{{ message }}</p>
+      <p v-if="message || tag" class="m-toast__message">
+        <span v-if="tag" class="m-toast__tag" data-test="toast-tag">{{ tag }}</span>
+        {{ message }}
+      </p>
     </div>
     <button type="button" class="m-toast__close" aria-label="Dismiss" @click="$emit('dismiss')">
       ×
@@ -22,6 +25,7 @@ export default defineComponent({
     kind: { type: String as PropType<ToastKind>, default: 'info' },
     title: { type: String, required: true },
     message: { type: String, default: '' },
+    tag: { type: String, default: '' },
   },
   emits: {
     dismiss: () => true,
@@ -74,6 +78,16 @@ export default defineComponent({
   color: var(--text-muted);
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+.m-toast__tag {
+  display: inline-block;
+  margin-right: var(--space-1);
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--toast-tone) 16%, transparent);
+  color: var(--toast-tone);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
 }
 .m-toast__close {
   border: none;

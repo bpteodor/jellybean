@@ -124,8 +124,9 @@ describe('VmDetailView', () => {
     await w.get('[data-test="hero-power"]').trigger('click')
     await flushPromises()
     expect(useToastsStore().items[0]).toMatchObject({
-      kind: 'error',
+      kind: 'warning',
       title: 'Could not start Debian',
+      tag: 'Busy',
     })
     w.unmount()
   })

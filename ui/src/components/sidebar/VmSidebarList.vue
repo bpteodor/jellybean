@@ -95,9 +95,10 @@ import { useVmsStore } from '../../stores/vms'
 import MIconButton from '../ui/MIconButton.vue'
 import MConfirmDialog from '../ui/MConfirmDialog.vue'
 import MMenu, { type MenuItem } from '../ui/MMenu.vue'
-import { toApiError } from '../../api'
+import { attempt } from '../../notify'
+import { runVmAction } from '../../vmActions'
 import { useToastsStore } from '../../stores/toasts'
-import { ACTION_VERB, vmMenuItems, type VmAction } from './vmMenu'
+import { vmMenuItems, type VmAction } from './vmMenu'
 import VmListItem from './VmListItem.vue'
 import { SORT_LABELS, filterAndSort, type VmRow, type VmSort } from './vmListModel'
 
@@ -173,7 +174,7 @@ export default defineComponent({
     select(row: VmRow) {
       if (row.id && row.id !== this.selectedId) void this.$router.push(`/vm/${row.id}`)
     },
-    ...mapActions(useVmsStore, ['start', 'pause', 'resume', 'stop', 'remove', 'showInFinder']),
+    ...mapActions(useVmsStore, ['remove', 'showInFinder']),
     ...mapActions(useToastsStore, { toast: 'push' }),
     itemDomId(row: VmRow): string {
       return `vm-option-${row.id ?? row.key.replace(/[^a-zA-Z0-9_-]/g, '_')}`
@@ -238,64 +239,39 @@ export default defineComponent({
     async runAction(action: VmAction, row: VmRow) {
       const id = row.id
       if (!id) return
-      try {
-        switch (action) {
-          case 'start':
-            await this.start(id)
-            break
-          case 'stop': {
-            const outcome = await this.stop(id)
-            if (outcome === 'timed_out') {
-              this.toast({
-                kind: 'warning',
-                title: `${row.name} did not shut down`,
-                message: 'The guest ignored the request. Use Force stop on its page.',
-              })
-            }
-            break
-          }
-          case 'pause':
-            await this.pause(id)
-            break
-          case 'resume':
-            await this.resume(id)
-            break
-          case 'finder':
-            await this.showInFinder(id)
-            break
-          case 'delete':
-            this.deleting = row
-            break
-          default:
-            break
-        }
-      } catch (error) {
-        this.toast({
-          kind: 'error',
-          title: `Could not ${ACTION_VERB[action]} ${row.name}`,
-          message: toApiError(error).message,
-        })
+      switch (action) {
+        case 'start':
+        case 'stop':
+        case 'pause':
+        case 'resume':
+          await runVmAction(action, id, row.name)
+          break
+        case 'finder':
+          await attempt(`Could not show ${row.name} in Finder`, () => this.showInFinder(id))
+          break
+        case 'delete':
+          this.deleting = row
+          break
+        default:
+          break
       }
     },
     async confirmDelete() {
       const row = this.deleting
       if (!row?.id) return
+      const id = row.id
       this.deleteBusy = true
-      try {
-        const wasSelected = this.selectedId === row.id
-        await this.remove(row.id)
+      const wasSelected = this.selectedId === id
+      const done = await attempt(`Could not delete ${row.name}`, async () => {
+        await this.remove(id)
+        return true
+      })
+      if (done) {
         if (wasSelected) void this.$router.push('/')
         this.toast({ kind: 'success', title: `Moved “${row.name}” to the Trash` })
-      } catch (error) {
-        this.toast({
-          kind: 'error',
-          title: `Could not delete ${row.name}`,
-          message: toApiError(error).message,
-        })
-      } finally {
-        this.deleteBusy = false
-        this.deleting = null
       }
+      this.deleteBusy = false
+      this.deleting = null
     },
     openSortMenu(event: MouseEvent) {
       const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()

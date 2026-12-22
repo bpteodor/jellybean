@@ -78,8 +78,7 @@ import { PanelLeft } from 'lucide-vue-next'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
 import MToastStack from './components/ui/MToastStack.vue'
 import { isMac } from './platform'
-import { toApiError } from './api'
-import { useToastsStore } from './stores/toasts'
+import { runVmAction } from './vmActions'
 import { isStoppedState } from './vmState'
 import type { DotState } from './components/ui/MStatusDot.vue'
 
@@ -154,40 +153,11 @@ export default defineComponent({
       this.setWindowWidth(window.innerWidth)
     },
     isStoppedState,
-    ...mapActions(useVmsStore, { runStart: 'start', runShutDown: 'stop' }),
-    ...mapActions(useToastsStore, { toast: 'push' }),
     async startSelected() {
-      const id = this.selectedId
-      if (!id) return
-      try {
-        await this.runStart(id)
-      } catch (error) {
-        this.toast({
-          kind: 'error',
-          title: `Could not start ${this.selectedName}`,
-          message: toApiError(error).message,
-        })
-      }
+      if (this.selectedId) await runVmAction('start', this.selectedId, this.selectedName ?? 'VM')
     },
     async stopSelected() {
-      const id = this.selectedId
-      const name = this.selectedName
-      if (!id) return
-      try {
-        if ((await this.runShutDown(id)) === 'timed_out') {
-          this.toast({
-            kind: 'warning',
-            title: `${name} did not shut down`,
-            message: 'The guest ignored the request. Use Force stop on its page.',
-          })
-        }
-      } catch (error) {
-        this.toast({
-          kind: 'error',
-          title: `Could not shut down ${name}`,
-          message: toApiError(error).message,
-        })
-      }
+      if (this.selectedId) await runVmAction('stop', this.selectedId, this.selectedName ?? 'VM')
     },
     newVm() {
       // The create wizard arrives in M4; until then the Library page holds the create form.

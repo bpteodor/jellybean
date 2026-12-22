@@ -57,7 +57,8 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
-import { toApiError } from '../api'
+import { attempt } from '../notify'
+import { runVmAction, type RunAction } from '../vmActions'
 import SerialPanel from '../components/SerialPanel.vue'
 import VmCrashPanel from '../components/detail/VmCrashPanel.vue'
 import VmHero from '../components/detail/VmHero.vue'
@@ -69,19 +70,7 @@ import MConfirmDialog from '../components/ui/MConfirmDialog.vue'
 import MEmptyState from '../components/ui/MEmptyState.vue'
 import type { DotState } from '../components/ui/MStatusDot.vue'
 import { useVmsStore, type VmConfig, type VmEntry } from '../stores/vms'
-import { useToastsStore } from '../stores/toasts'
 import { isStoppedState } from '../vmState'
-
-type Action = 'start' | 'stop' | 'pause' | 'resume' | 'reset' | 'force-stop'
-
-const VERB: Record<Action, string> = {
-  start: 'start',
-  stop: 'shut down',
-  pause: 'pause',
-  resume: 'resume',
-  reset: 'reset',
-  'force-stop': 'force stop',
-}
 
 /** The selected VM's page (route `/vm/:id`). */
 export default defineComponent({
@@ -163,77 +152,22 @@ export default defineComponent({
     void this.ensureHost()
   },
   methods: {
+    ...mapActions(useVmsStore, ['ensureLoaded', 'ensureHost', 'saveNotes', 'openLog']),
     async openFullLog() {
-      try {
-        await this.openLog(this.id)
-      } catch (error) {
-        this.toast({
-          kind: 'error',
-          title: 'Could not open the log',
-          message: toApiError(error).message,
-        })
-      }
+      await attempt('Could not open the log', () => this.openLog(this.id))
     },
-    ...mapActions(useVmsStore, [
-      'ensureLoaded',
-      'ensureHost',
-      'saveNotes',
-      'start',
-      'stop',
-      'pause',
-      'resume',
-      'reset',
-      'forceStop',
-      'openLog',
-    ]),
-    ...mapActions(useToastsStore, { toast: 'push' }),
     onConfirm() {
       const action = this.confirming
       this.confirming = null
-      if (action) void this.act(action)
+      if (action) void this.act(action === 'force-stop' ? 'forceStop' : action)
     },
-    async act(action: Action) {
-      const id = this.id
-      const name = this.config?.name ?? 'VM'
-      this.busy = action !== 'stop' // a shutdown can take a minute; the state shows Shutting down…
-      try {
-        switch (action) {
-          case 'start':
-            this.shutdownTimedOut = false
-            await this.start(id)
-            break
-          case 'stop':
-            if ((await this.stop(id)) === 'timed_out') {
-              this.shutdownTimedOut = true
-              this.toast({
-                kind: 'warning',
-                title: `${name} did not shut down`,
-                message: 'The guest ignored the request. Force stop ends it at once.',
-              })
-            }
-            break
-          case 'pause':
-            await this.pause(id)
-            break
-          case 'resume':
-            await this.resume(id)
-            break
-          case 'reset':
-            await this.reset(id)
-            break
-          case 'force-stop':
-            await this.forceStop(id)
-            break
-        }
-      } catch (error) {
-        this.toast({
-          kind: 'error',
-          title: `Could not ${VERB[action]} ${name}`,
-          message: toApiError(error).message,
-        })
-      } finally {
-        this.busy = false
-      }
+    async act(action: RunAction) {
+      // A shutdown can take a minute; meanwhile the state shows "Shutting down…".
+      this.busy = action !== 'stop'
+      if (action === 'start') this.shutdownTimedOut = false
+      const outcome = await runVmAction(action, this.id, this.config?.name ?? 'VM')
+      if (outcome === 'timed_out') this.shutdownTimedOut = true
+      this.busy = false
     },
   },
 })

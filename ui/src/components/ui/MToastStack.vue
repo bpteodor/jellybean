@@ -7,6 +7,7 @@
         :kind="toast.kind"
         :title="toast.title"
         :message="toast.message"
+        :tag="toast.tag"
         @dismiss="dismiss(toast.id)"
       />
     </TransitionGroup>

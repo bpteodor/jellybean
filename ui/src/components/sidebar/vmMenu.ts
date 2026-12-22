@@ -23,15 +23,3 @@ export function vmMenuItems(state: DotState): MenuItem[] {
     { id: 'delete', label: 'Move to Trash…', danger: true, disabled: !stopped, shortcut: '⌫' },
   ]
 }
-
-/** "Could not <verb> <name>" wording for failed actions. */
-export const ACTION_VERB: Record<VmAction, string> = {
-  start: 'start',
-  stop: 'shut down',
-  pause: 'pause',
-  resume: 'resume',
-  edit: 'edit',
-  clone: 'clone',
-  finder: 'show',
-  delete: 'delete',
-}

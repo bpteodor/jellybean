@@ -7,12 +7,15 @@ export interface Toast {
   kind: ToastKind
   title: string
   message: string
+  /** Small label before the message, e.g. the error kind. */
+  tag: string
 }
 
 export interface ToastInput {
   kind?: ToastKind
   title: string
   message?: string
+  tag?: string
   /** Milliseconds until it closes by itself; 0 keeps it until dismissed. Errors default to 0. */
   timeout?: number
 }
@@ -34,7 +37,13 @@ export const useToastsStore = defineStore('toasts', {
       nextId += 1
       const id = nextId
       const kind = input.kind ?? 'info'
-      this.items.push({ id, kind, title: input.title, message: input.message ?? '' })
+      this.items.push({
+        id,
+        kind,
+        title: input.title,
+        message: input.message ?? '',
+        tag: input.tag ?? '',
+      })
       while (this.items.length > MAX_TOASTS) this.dismiss(this.items[0]!.id)
       const timeout = input.timeout ?? (kind === 'error' ? 0 : DEFAULT_TIMEOUT)
       if (timeout > 0)

@@ -22,7 +22,7 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 import { toApiError } from '../../api'
-import { useToastsStore } from '../../stores/toasts'
+import { showError } from '../../notify'
 import MCard from '../ui/MCard.vue'
 
 type Status = 'idle' | 'pending' | 'saving' | 'saved' | 'error'
@@ -103,11 +103,7 @@ export default defineComponent({
         else this.schedule()
       } catch (error) {
         if (id !== this.vmId) {
-          useToastsStore().push({
-            kind: 'error',
-            title: 'Notes were not saved',
-            message: toApiError(error).message,
-          })
+          showError('Notes were not saved', error)
           return
         }
         this.status = 'error'
