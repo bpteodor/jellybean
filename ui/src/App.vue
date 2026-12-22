@@ -1,25 +1,44 @@
 <template>
   <div class="app">
+    <nav class="nav">
+      <span class="brand">Matryoshka</span>
+      <router-link to="/">VMs</router-link>
+      <router-link to="/host">Host</router-link>
+    </nav>
     <main class="content">
-      <h1>{{ title }}</h1>
-      <p class="muted">A virtual machine manager for QEMU.</p>
+      <router-view />
     </main>
+    <footer class="footer">
+      <span>Matryoshka {{ versionLabel }}</span>
+    </footer>
   </div>
 </template>
 
 <script lang="ts">
 import { defineComponent } from 'vue'
+import { mapState } from 'pinia'
+import { useAppStore } from './stores/app'
 
 export default defineComponent({
   name: 'App',
-  data() {
-    return { title: 'Matryoshka' }
+  computed: {
+    ...mapState(useAppStore, ['versionLabel']),
   },
 })
 </script>
 
 <style scoped>
 .app { display: flex; flex-direction: column; height: 100%; }
+.nav {
+  display: flex; gap: 16px; align-items: center;
+  padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.nav a { color: var(--muted); text-decoration: none; }
+.nav a.router-link-exact-active { color: var(--text); font-weight: 600; }
+.brand { font-weight: 700; margin-right: 8px; }
 .content { flex: 1; padding: 24px 32px; overflow: auto; }
-.muted { color: var(--muted); }
+.footer {
+  padding: 6px 20px; font-size: 12px; color: var(--muted);
+  border-top: 1px solid var(--border); background: var(--surface);
+}
 </style>
