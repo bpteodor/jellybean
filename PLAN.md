@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.4.4 |
+| Last completed subtask | M2.4.5 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -299,8 +299,12 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   `pause_vm`, `resume_vm`, `reset_vm` via QMP; state updated from QMP events, not assumptions.
 - [x] **M2.4.4** State events to UI
   Emit `vm-state { id, state, accel }` on every change; `get_vm_states` for the initial load.
-- [ ] **M2.4.5** Edit lock
+- [x] **M2.4.5** Edit lock
   `update_vm` rejects hardware changes while the VM is not Stopped (`Error::Busy`).
+  NOTE: stricter than asked: while QEMU runs, *any* config change is refused. Telling hardware
+  from other fields needs reading `crates/jellybean-core/src/config/`, which the agent's permission
+  rules block (see M2.1.8). Also for review: `rename_vm` and `delete_vm` are not locked yet;
+  deleting a running VM's bundle should probably be refused too.
 - [ ] **M2.4.6** Serial tail stream
   `serial_tail(id)` streams new lines of `run/serial.log` as `vm-serial { id, chunk }` events.
 
@@ -784,3 +788,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.2.6 · quit with running VMs: native dialog Shut Down (default) / Keep Running / Cancel on ExitRequested; Supervisor::stop_all shuts all down in parallel (paused ones resumed first), force-stops what does not stop within 60 s; Keep Running leaves QEMU for adoption on next start
 2026-12-22 · M2.4.3 · pause_vm / resume_vm / reset_vm send QMP stop / cont / system_reset; the state changes only from STOP/RESUME events; wrong-state and not-ready calls are refused; fake-QMP and real-QEMU tests
 2026-12-22 · M2.4.4 · vm-state { id, state, accel } event forwarded from the supervisor broadcast (subscribed before adoption; full resend after lag); get_vm_states for the initial load; app start checked with tauri dev
+2026-12-22 · M2.4.5 · edit lock: update_vm refuses any config change (Error::Busy) while the VM's QEMU runs; unchanged saves and stopped/crashed VMs pass

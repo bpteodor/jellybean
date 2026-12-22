@@ -7,6 +7,7 @@ use jellybean_core::host::firmware::{locate_firmware, share_dirs_for};
 use jellybean_core::host::resources::host_resources;
 use jellybean_core::host::QemuBinaries;
 use jellybean_core::library::{DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry};
+use jellybean_core::runner::Supervisor;
 use jellybean_core::{Arch, Error, Library, QemuImg, Result};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -66,12 +67,33 @@ pub async fn create_vm(
         .await
 }
 
-/// Saves edited settings (not the name: see `rename_vm`).
+/// Saves edited settings (not the name: see `rename_vm`). Refused while the VM runs.
 #[tauri::command]
 pub async fn update_vm(state: State<'_, AppState>, config: VmConfig) -> Result<VmEntry> {
+    let sup = state.supervisor.clone();
     state
-        .run(move |lib| lib.update_vm(&config, limits(lib)))
+        .run(move |lib| {
+            edit_allowed(&sup, lib, &config)?;
+            lib.update_vm(&config, limits(lib))
+        })
         .await
+}
+
+/// While QEMU runs, its settings are the ones it started with: any change is refused
+/// with [`Error::Busy`] (saving the config unchanged is fine).
+pub(crate) fn edit_allowed(sup: &Supervisor, lib: &Library, config: &VmConfig) -> Result<()> {
+    if !sup.state(config.id).is_active() {
+        return Ok(());
+    }
+    let current = lib.get(config.id)?.config;
+    match current {
+        Some(c) if c == *config => Ok(()),
+        Some(c) => Err(Error::Busy(format!(
+            "\"{}\" is running. Shut it down to change its settings.",
+            c.name
+        ))),
+        None => Err(Error::Busy("This VM is running.".into())),
+    }
 }
 
 #[tauri::command]
@@ -223,6 +245,30 @@ mod tests {
         let p = vm_preset(Arch::X86_64, OsKind::Windows);
         assert_eq!(p.config.os, OsKind::Windows);
         assert_eq!(p.disk_gib, 64);
+    }
+
+    #[test]
+    fn settings_are_locked_while_the_vm_runs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = Library::open(tmp.path()).unwrap();
+        let (bundle, spec) =
+            crate::runner::tests::fake_launch(lib.root(), "while :; do sleep 0.05; done");
+        let mut changed = bundle.config.clone();
+        changed.system.memory_mib += 512;
+        let sup = Supervisor::new();
+        // Stopped: anything goes.
+        edit_allowed(&sup, &lib, &changed).unwrap();
+        tauri::async_runtime::block_on(async {
+            sup.start(&bundle, &spec).unwrap();
+            assert!(matches!(
+                edit_allowed(&sup, &lib, &changed),
+                Err(Error::Busy(_))
+            ));
+            edit_allowed(&sup, &lib, &bundle.config).unwrap();
+            sup.kill(bundle.config.id).await.ok();
+        });
+        assert!(!sup.state(bundle.config.id).is_active());
+        edit_allowed(&sup, &lib, &changed).unwrap();
     }
 
     #[test]

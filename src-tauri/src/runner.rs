@@ -171,8 +171,31 @@ fn accel_guess(host: &HostInfo, bundle: &Bundle) -> Option<AccelChoice> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// A BIOS x86 VM in `root` and a launch spec whose "QEMU" is a shell `script`.
+    pub(crate) fn fake_launch(root: &std::path::Path, script: &str) -> (Bundle, LaunchSpec) {
+        use std::os::unix::fs::PermissionsExt;
+        let bin = root.join("qemu-system-x86_64");
+        std::fs::write(&bin, format!("#!/bin/sh\n{script}\n")).unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut config = jellybean_core::config::preset(
+            jellybean_core::Arch::X86_64,
+            jellybean_core::OsKind::Linux,
+        );
+        config.system.firmware = jellybean_core::config::Firmware::Bios;
+        config.drives.clear();
+        let bundle = Bundle::create(root, &config).unwrap();
+        let spec = LaunchSpec {
+            binary: bin,
+            host_arch: None,
+            accelerators: vec![jellybean_core::host::Accel::Tcg],
+            firmware: jellybean_core::host::FirmwareInfo::default(),
+            extra_args: String::new(),
+        };
+        (bundle, spec)
+    }
 
     #[test]
     fn unknown_vms_are_not_found() {
@@ -189,29 +212,11 @@ mod tests {
 
     #[test]
     fn state_changes_are_forwarded() {
-        use jellybean_core::host::FirmwareInfo;
-        use std::os::unix::fs::PermissionsExt;
         use std::sync::{Arc, Mutex};
 
         let tmp = tempfile::tempdir().unwrap();
-        let bin = tmp.path().join("qemu-system-x86_64");
-        std::fs::write(&bin, "#!/bin/sh\nexit 0\n").unwrap();
-        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let mut config = jellybean_core::config::preset(
-            jellybean_core::Arch::X86_64,
-            jellybean_core::OsKind::Linux,
-        );
-        config.system.firmware = jellybean_core::config::Firmware::Bios;
-        config.drives.clear();
-        let bundle = Bundle::create(tmp.path(), &config).unwrap();
-        let spec = LaunchSpec {
-            binary: bin,
-            host_arch: None,
-            accelerators: vec![jellybean_core::host::Accel::Tcg],
-            firmware: FirmwareInfo::default(),
-            extra_args: String::new(),
-        };
-
+        let (bundle, spec) = fake_launch(tmp.path(), "exit 0");
+        let config = bundle.config.clone();
         let seen = Arc::new(Mutex::new(Vec::new()));
         tauri::async_runtime::block_on(async {
             let sup = Supervisor::new();
