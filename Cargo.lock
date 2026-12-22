@@ -1639,6 +1639,7 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]
@@ -2654,6 +2655,7 @@ checksum = "7a5773a351e1d62c132d5038dc941320d588febbb94c19047d606b2f8c228723"
 dependencies = [
  "rustc_version",
  "specta-macros",
+ "uuid",
 ]
 
 [[package]]

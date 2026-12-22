@@ -2,9 +2,11 @@
 //! Everything here is GUI-free so it can be unit-tested.
 
 pub mod arch;
+pub mod config;
 pub mod error;
 pub mod host;
 pub mod paths;
 
 pub use arch::Arch;
+pub use config::{OsKind, VmConfig, SCHEMA_VERSION};
 pub use error::{Error, ErrorKind, Result};

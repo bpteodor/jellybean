@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M0.4.1 |
+| Last completed subtask | M1.1.1 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -145,7 +145,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
 🧪 **Testable result:** a "Library" debug page lists VMs; you can create a test VM (ARM or x86, with a new disk), rename it, edit its RAM/cores in a simple form, import a disk image and delete it to the Trash — and inspect each `.matryoshka` bundle in Finder.
 
 ### M1.1 Configuration model
-- [ ] **M1.1.1** Core types
+- [x] **M1.1.1** Core types
   `VmConfig { schema_version, id: Uuid, name, arch: Arch{X86_64,Aarch64}, os: OsKind, notes, icon }`.
   Derive serde + specta.
 - [ ] **M1.1.2** System section
@@ -718,3 +718,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M0.4.1 · README: verified Build from source commands and Check your host section
 2026-12-22 · M0 COMPLETE · awaiting review — see docs/reviews/M0.md
 2026-12-22 · M0 APPROVED · user approved the M0 review in chat; M1 started
+2026-12-22 · M1.1.1 · VmConfig { schema_version, id, name, arch, os, notes, icon } and OsKind with serde + specta
