@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.3.3 |
+| Last completed subtask | M2.3.4 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -279,7 +279,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   `execute(cmd, args) -> Result<Value>` with `id` matching so concurrent calls work; QMP errors become typed errors.
 - [x] **M2.3.3** Event stream
   Broadcast channel of QMP events (`STOP`, `RESUME`, `SHUTDOWN`, `RESET`, `DEVICE_TRAY_MOVED`, …).
-- [ ] **M2.3.4** Typed helpers
+- [x] **M2.3.4** Typed helpers
   `query_status`, `stop`, `cont`, `system_powerdown`, `system_reset`, `quit`.
 - [ ] **M2.3.5** Tests
   Unit tests against a mock socket; integration test with real `qemu-system-aarch64 -machine none` (skipped without QEMU).
@@ -770,3 +770,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.3.1 · jellybean-qmp: async unix-socket connect retrying for 5 s, greeting parsed, qmp_capabilities negotiated; long socket paths reached via a short temp symlink; tests against a fake server
 2026-12-22 · M2.3.2 · Qmp::execute(cmd, args) → return value; reader task matches replies by id so concurrent calls work; QMP errors → QmpError::Command { class, desc }; disconnect fails pending and later calls
 2026-12-22 · M2.3.3 · Qmp::events() broadcast stream of Event { name, data, timestamp_us }; closes when the connection ends; slow subscribers lag instead of blocking
+2026-12-22 · M2.3.4 · typed helpers query_status → Status { running, status }, stop, cont, system_powerdown, system_reset, quit (a close before the reply counts as success)

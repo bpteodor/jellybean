@@ -171,6 +171,59 @@ impl Qmp {
     }
 }
 
+/// What `query-status` reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    /// The guest CPUs are running.
+    pub running: bool,
+    /// QEMU's run state, e.g. `running`, `paused`, `prelaunch`, `shutdown`, `guest-panicked`.
+    pub status: String,
+}
+
+/// Typed wrappers for the commands Jellybean uses.
+impl Qmp {
+    pub async fn query_status(&self) -> Result<Status> {
+        let v = self.execute("query-status", None).await?;
+        Ok(Status {
+            running: v.get("running").and_then(Value::as_bool).unwrap_or(false),
+            status: v
+                .get("status")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown")
+                .to_owned(),
+        })
+    }
+
+    /// Pauses the guest CPUs.
+    pub async fn stop(&self) -> Result<()> {
+        self.execute("stop", None).await.map(drop)
+    }
+
+    /// Resumes the guest CPUs.
+    pub async fn cont(&self) -> Result<()> {
+        self.execute("cont", None).await.map(drop)
+    }
+
+    /// Presses the virtual power button (ACPI); the guest decides what to do.
+    pub async fn system_powerdown(&self) -> Result<()> {
+        self.execute("system_powerdown", None).await.map(drop)
+    }
+
+    /// Hard reset, like the reset button.
+    pub async fn system_reset(&self) -> Result<()> {
+        self.execute("system_reset", None).await.map(drop)
+    }
+
+    /// Makes QEMU exit at once. QEMU may close the socket before its reply arrives,
+    /// which counts as success.
+    pub async fn quit(&self) -> Result<()> {
+        match self.execute("quit", None).await {
+            Ok(_) | Err(QmpError::Disconnected) => Ok(()),
+            Err(e) => Err(e),
+        }
+    }
+}
+
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }
@@ -501,5 +554,55 @@ pub(crate) mod tests {
             a.recv().await,
             Err(broadcast::error::RecvError::Closed)
         ));
+    }
+
+    #[tokio::test]
+    async fn typed_helpers_send_the_right_commands() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (seen_tx, seen_rx) = oneshot::channel::<Vec<String>>();
+        let qmp = ready(tmp.path(), |mut lines, mut w| async move {
+            let mut seen = vec![];
+            for _ in 0..6 {
+                let cmd = expect(&mut lines).await;
+                let name = cmd["execute"].as_str().unwrap().to_owned();
+                if name == "quit" {
+                    seen.push(name);
+                    break; // close without replying, like QEMU may
+                }
+                let ret = if name == "query-status" {
+                    json!({ "running": false, "status": "paused" })
+                } else {
+                    json!({})
+                };
+                let reply = json!({ "return": ret, "id": cmd["id"] });
+                w.write_all(format!("{reply}\n").as_bytes()).await.unwrap();
+                seen.push(name);
+            }
+            seen_tx.send(seen).unwrap();
+        })
+        .await;
+        assert_eq!(
+            qmp.query_status().await.unwrap(),
+            Status {
+                running: false,
+                status: "paused".into()
+            }
+        );
+        qmp.stop().await.unwrap();
+        qmp.cont().await.unwrap();
+        qmp.system_powerdown().await.unwrap();
+        qmp.system_reset().await.unwrap();
+        qmp.quit().await.unwrap();
+        assert_eq!(
+            seen_rx.await.unwrap(),
+            [
+                "query-status",
+                "stop",
+                "cont",
+                "system_powerdown",
+                "system_reset",
+                "quit"
+            ]
+        );
     }
 }
