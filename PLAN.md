@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.2.3 |
+| Last completed subtask | M2.2.4 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -263,7 +263,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   with allowed transitions enforced; unit tests for illegal transitions.
 - [x] **M2.2.3** Exit watcher
   A tokio task waits on the child; exit code 0 → Stopped, else Crashed with the last 30 log lines.
-- [ ] **M2.2.4** Single-instance lock
+- [x] **M2.2.4** Single-instance lock
   Refuse to start a VM whose `run/qemu.pid` points to a live QEMU process; clean stale pid/socket files.
 - [ ] **M2.2.5** Orphan recovery
   On app start, VMs with a live pid are re-attached via QMP and shown as Running.
@@ -766,3 +766,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.2.1 · runner::Supervisor::start(bundle, LaunchSpec) picks accel, builds args, spawns qemu-system-* in the bundle (own process group); stdout/stderr → logs/qemu-<UTC timestamp>.log with a command-line header, newest 5 kept
 2026-12-22 · M2.2.2 · runner::VmState { Stopped, Starting, Running, Paused, Stopping, Crashed { code, last_log_lines } } with can_become/transition (illegal → Busy, state kept); serialized with a state tag; tests for legal and illegal transitions
 2026-12-22 · M2.2.3 · exit watcher task: exit 0 (or an app-requested stop) → Stopped, otherwise Crashed with code and last 30 log lines; Supervisor tracks state per VM, broadcasts VmStateEvent, set_state enforces transitions
+2026-12-22 · M2.2.4 · single-instance lock: start refuses (Busy) when run/qemu.pid names a live QEMU (checked via sysinfo name/cmd); stale pid file and QMP socket are removed

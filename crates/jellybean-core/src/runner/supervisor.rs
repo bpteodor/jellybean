@@ -11,7 +11,7 @@ use specta::Type;
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use super::{logs, VmState};
+use super::{lock, logs, VmState};
 use crate::host::{Accel, FirmwareInfo, HostInfo};
 use crate::library::Bundle;
 use crate::qemu::{build_args, pick_accel, AccelChoice, LaunchContext};
@@ -146,6 +146,7 @@ impl Supervisor {
             },
         )?;
         std::fs::create_dir_all(bundle.dir.join("run"))?;
+        lock::acquire(&bundle.dir, &vm.name)?;
         let (log, file) = logs::new_log(
             &bundle.dir.join("logs"),
             SystemTime::now(),
