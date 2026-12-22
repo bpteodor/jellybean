@@ -67,6 +67,51 @@ impl Bundle {
         })
     }
 
+    /// Renames the VM: moves the folder to `<root>/<new name>.matryoshka` and saves
+    /// the new `name`. The name is sanitised as in [`Bundle::create`]. Fails if another
+    /// bundle already has that name.
+    pub fn rename(&mut self, new_name: &str) -> Result<()> {
+        let name = sanitize_name(new_name);
+        let root = self
+            .dir
+            .parent()
+            .ok_or_else(|| Error::InvalidConfig("The bundle has no parent folder.".into()))?;
+        let target = bundle_dir(root, &name);
+        if target != self.dir {
+            // A case-only change ("debian" → "Debian") targets the same folder on
+            // case-insensitive file systems; that is not a clash.
+            let same_ignoring_case = target.to_string_lossy().to_lowercase()
+                == self.dir.to_string_lossy().to_lowercase();
+            if target.exists() && !same_ignoring_case {
+                return Err(Error::InvalidConfig(format!(
+                    "A VM named \"{name}\" already exists."
+                )));
+            }
+            std::fs::rename(&self.dir, &target)?;
+            self.dir = target;
+        }
+        self.config.name = name;
+        self.save()
+    }
+
+    /// Moves the bundle to the system Trash (recoverable by the user).
+    pub fn delete_to_trash(self) -> Result<()> {
+        let mut ctx = trash::TrashContext::default();
+        #[cfg(target_os = "macos")]
+        {
+            use trash::macos::{DeleteMethod, TrashContextExtMacos};
+            // NSFileManager needs no Finder automation permission (the Finder
+            // method would prompt the user and can hang without a GUI session).
+            ctx.set_delete_method(DeleteMethod::NsFileManager);
+        }
+        ctx.delete(&self.dir).map_err(|e| {
+            Error::Io(std::io::Error::other(format!(
+                "Could not move {} to the Trash: {e}",
+                self.dir.display()
+            )))
+        })
+    }
+
     /// Path of `vm.toml`.
     pub fn config_path(&self) -> PathBuf {
         self.dir.join(CONFIG_FILE)
@@ -227,6 +272,50 @@ mod tests {
         assert!(matches!(e, Error::InvalidConfig(_)), "{e:?}");
         assert!(e.to_string().contains("newer version"));
         assert_eq!(std::fs::read_to_string(b.config_path()).unwrap(), before);
+    }
+
+    #[test]
+    fn rename_moves_folder_and_updates_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut b = Bundle::create(tmp.path(), &vm("Old")).unwrap();
+        b.rename("New/One").unwrap();
+        assert_eq!(b.dir, tmp.path().join("New-One.matryoshka"));
+        assert!(!tmp.path().join("Old.matryoshka").exists());
+        assert_eq!(Bundle::load(&b.dir).unwrap().config.name, "New-One");
+    }
+
+    #[test]
+    fn rename_to_same_or_case_only_name_works() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut b = Bundle::create(tmp.path(), &vm("debian")).unwrap();
+        b.rename("debian").unwrap();
+        b.rename("Debian").unwrap();
+        assert_eq!(b.config.name, "Debian");
+        assert_eq!(b.dir, tmp.path().join("Debian.matryoshka"));
+        assert!(b.dir.join("vm.toml").is_file());
+    }
+
+    #[test]
+    fn rename_refuses_existing_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        Bundle::create(tmp.path(), &vm("Taken")).unwrap();
+        let mut b = Bundle::create(tmp.path(), &vm("Mine")).unwrap();
+        let e = b.rename("Taken").unwrap_err();
+        assert!(e.to_string().contains("already exists"), "{e}");
+        assert_eq!(b.config.name, "Mine");
+        assert!(tmp.path().join("Mine.matryoshka").is_dir());
+    }
+
+    /// Puts a folder in the real Trash, so it only runs on request:
+    /// `cargo test -p matryoshka-core -- --ignored delete_to_trash`.
+    #[test]
+    #[ignore]
+    fn delete_to_trash_removes_the_bundle() {
+        let tmp = tempfile::tempdir().unwrap();
+        let b = Bundle::create(tmp.path(), &vm("matryoshka-trash-test")).unwrap();
+        let dir = b.dir.clone();
+        b.delete_to_trash().unwrap();
+        assert!(!dir.exists());
     }
 
     #[test]
