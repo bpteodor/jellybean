@@ -9,12 +9,14 @@ use crate::Arch;
 mod devices;
 mod drives;
 mod system;
+mod validate;
 
 pub use devices::{
     random_mac, DisplayConfig, NetworkConfig, NetworkMode, PortForward, Protocol, SharedDir,
 };
 pub use drives::{to_stored_path, Drive, DriveInterface, DriveKind};
 pub use system::{AccelPref, Firmware, SystemConfig};
+pub use validate::{is_valid, max_memory_mib, validate_with, Issue, Severity, MIN_MEMORY_MIB};
 
 /// The `vm.toml` schema version this build writes and understands.
 pub const SCHEMA_VERSION: u32 = 1;

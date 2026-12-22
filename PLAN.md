@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M1** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.1.4 |
+| Last completed subtask | M1.1.5 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -156,7 +156,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
 - [x] **M1.1.4** Display, network, sharing sections
   `DisplayConfig { device, vnc: bool }`, `NetworkConfig { mode: User|None, nic_model, mac, port_forwards }`,
   `SharedDir { host_path, tag, read_only }`. Sensible `Default`s.
-- [ ] **M1.1.5** Validation
+- [x] **M1.1.5** Validation
   `VmConfig::validate(&HostInfo) -> Vec<Issue>`: cores ≤ host, memory ≤ 80 % host, BIOS only on x86,
   unique drive ids, at least one boot device. Unit-test every rule.
 - [ ] **M1.1.6** Presets
@@ -722,3 +722,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1.1.2 · SystemConfig { machine, cpu_model, cores, memory_mib, firmware, accel_pref } with per-arch defaults
 2026-12-22 · M1.1.3 · Drive { id, kind, interface, path, read_only, removable }; bundle-relative paths with resolve/to_stored_path
 2026-12-22 · M1.1.4 · DisplayConfig, NetworkConfig (user NAT, stable 52:54:00 MAC, port forwards) and SharedDir with defaults
+2026-12-22 · M1.1.5 · VmConfig::validate(&HostInfo) -> Vec<Issue>: cores, 80 % memory, BIOS only on x86, unique drive ids, boot device; tests per rule
