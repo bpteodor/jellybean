@@ -16,13 +16,19 @@
 
 <script lang="ts">
 import { defineComponent } from 'vue'
-import { mapState } from 'pinia'
+import { mapActions, mapState } from 'pinia'
 import { useAppStore } from './stores/app'
 
 export default defineComponent({
   name: 'App',
   computed: {
     ...mapState(useAppStore, ['versionLabel']),
+  },
+  created() {
+    void this.loadAppVersion()
+  },
+  methods: {
+    ...mapActions(useAppStore, ['loadAppVersion']),
   },
 })
 </script>
