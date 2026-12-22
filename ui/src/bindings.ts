@@ -47,6 +47,12 @@ export const commands = {
 	 * exit. `timed_out` means the guest still runs: the UI offers a force stop.
 	 */
 	shutdownVm: (id: string, timeoutSecs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<ShutdownOutcome>("shutdown_vm", { id, timeoutSecs }, options),
+	/** Pauses the VM. Its state changes when QEMU confirms (a `vm-state` event). */
+	pauseVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pause_vm", { id }, options),
+	/** Resumes a paused VM. */
+	resumeVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("resume_vm", { id }, options),
+	/** Resets the VM like a hardware reset button. */
+	resetVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("reset_vm", { id }, options),
 };
 
 /** Events */

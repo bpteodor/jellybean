@@ -413,6 +413,43 @@ impl Supervisor {
         Ok(ShutdownOutcome::TimedOut)
     }
 
+    /// Pauses the guest (QMP `stop`). The state becomes Paused when QEMU reports STOP.
+    pub async fn pause(&self, id: Uuid) -> Result<()> {
+        let qmp = self.qmp_in(id, &[VmState::Running], "pause")?;
+        Ok(qmp.stop().await?)
+    }
+
+    /// Resumes a paused guest (QMP `cont`). Running follows QEMU's RESUME event.
+    pub async fn resume(&self, id: Uuid) -> Result<()> {
+        let qmp = self.qmp_in(id, &[VmState::Paused], "resume")?;
+        Ok(qmp.cont().await?)
+    }
+
+    /// Resets the guest like a hardware reset button (QMP `system_reset`).
+    pub async fn reset(&self, id: Uuid) -> Result<()> {
+        let qmp = self.qmp_in(id, &[VmState::Running, VmState::Paused], "reset")?;
+        Ok(qmp.system_reset().await?)
+    }
+
+    /// The VM's QMP connection when its state is one of `allowed`.
+    fn qmp_in(&self, id: Uuid, allowed: &[VmState], action: &str) -> Result<Qmp> {
+        let vms = self.lock();
+        let entry = vms
+            .get(&id)
+            .filter(|e| e.state.is_active())
+            .ok_or_else(|| Error::NotFound("This VM is not running.".into()))?;
+        if !allowed.contains(&entry.state) {
+            return Err(Error::Busy(format!(
+                "Can't {action} a VM that is {}.",
+                entry.state.name()
+            )));
+        }
+        entry
+            .qmp
+            .clone()
+            .ok_or_else(|| Error::Busy("QEMU is not answering yet. Try again.".into()))
+    }
+
     /// Stops every active VM, all at once: a graceful shutdown each (a paused VM is
     /// resumed first), then a force stop for any that is not stopped after `timeout`
     /// or cannot be shut down gracefully. Used when the app quits.
@@ -816,7 +853,7 @@ pub(crate) mod tests {
     }
 
     /// A fake QMP server on the bundle's socket. It answers every command (QEMU is
-    /// running), sends RESUME after `cont`, and with `obey`, `system_powerdown` sends
+    /// running), sends STOP after `stop` and RESUME after `cont`, and with `obey`, `system_powerdown` sends
     /// SHUTDOWN and SIGTERMs that pid.
     fn fake_qmp(bundle_dir: &Path, obey: Option<u32>) {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -843,6 +880,10 @@ pub(crate) mod tests {
                 }
                 if w.write_all(format!("{reply}\n").as_bytes()).await.is_err() {
                     return;
+                }
+                if cmd["execute"] == "stop" {
+                    let ev = r#"{"event": "STOP", "data": {}, "timestamp": {"seconds": 1, "microseconds": 0}}"#;
+                    let _ = w.write_all(format!("{ev}\n").as_bytes()).await;
                 }
                 if cmd["execute"] == "cont" {
                     let ev = r#"{"event": "RESUME", "data": {}, "timestamp": {"seconds": 1, "microseconds": 0}}"#;
@@ -992,6 +1033,33 @@ pub(crate) mod tests {
             assert_eq!(sup.state(id), VmState::Stopped);
         }
         assert!(sup.active_ids().is_empty());
+    }
+
+    #[tokio::test]
+    async fn pause_resume_reset_follow_qmp_events() {
+        let tmp = tempfile::tempdir().unwrap();
+        let b = bundle(tmp.path());
+        let id = b.config.id;
+        let sup = Supervisor::new();
+        assert!(matches!(sup.pause(id).await, Err(Error::NotFound(_))));
+        let started = sup.start(&b, &spec(polite_qemu(tmp.path()))).unwrap();
+        // QMP not up yet.
+        assert!(matches!(sup.reset(id).await, Err(Error::Busy(_))));
+        wait_ready(&started.log).await;
+        fake_qmp(&b.dir, None);
+        wait_state(&sup, id, VmState::Running).await;
+        assert!(matches!(sup.resume(id).await, Err(Error::Busy(_))));
+        sup.pause(id).await.unwrap();
+        wait_state(&sup, id, VmState::Paused).await;
+        assert!(matches!(sup.pause(id).await, Err(Error::Busy(_))));
+        sup.reset(id).await.unwrap();
+        sup.resume(id).await.unwrap();
+        wait_state(&sup, id, VmState::Running).await;
+        sup.reset(id).await.unwrap();
+        assert_eq!(sup.state(id), VmState::Running);
+        sup.kill_with_grace(id, Duration::from_millis(200))
+            .await
+            .unwrap();
     }
 
     fn nix_kill(pid: u32) {

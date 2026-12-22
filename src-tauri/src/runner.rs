@@ -36,6 +36,24 @@ pub async fn shutdown_vm(
     state.supervisor.shutdown(id, timeout).await
 }
 
+/// Pauses the VM. Its state changes when QEMU confirms (a `vm-state` event).
+#[tauri::command]
+pub async fn pause_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
+    state.supervisor.pause(id).await
+}
+
+/// Resumes a paused VM.
+#[tauri::command]
+pub async fn resume_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
+    state.supervisor.resume(id).await
+}
+
+/// Resets the VM like a hardware reset button.
+#[tauri::command]
+pub async fn reset_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
+    state.supervisor.reset(id).await
+}
+
 async fn start(state: &AppState, id: Uuid) -> Result<()> {
     let bundle = state.run(move |lib| lib.find(id)).await?;
     let host = detect_host().await?;

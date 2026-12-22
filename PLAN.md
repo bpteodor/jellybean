@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M2** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M2.2.6 |
+| Last completed subtask | M2.4.3 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -295,7 +295,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
   `shutdown_vm`: `system_powerdown`, wait up to 60 s (configurable), then offer force stop.
   NOTE: "configurable" is the command's `timeout_secs` argument for now; the Preferences
   setting comes with M8. A paused VM is refused (resume first or force stop).
-- [ ] **M2.4.3** Pause / resume / reset
+- [x] **M2.4.3** Pause / resume / reset
   `pause_vm`, `resume_vm`, `reset_vm` via QMP; state updated from QMP events, not assumptions.
 - [ ] **M2.4.4** State events to UI
   Emit `vm-state { id, state, accel }` on every change; `get_vm_states` for the initial load.
@@ -782,3 +782,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M2.4.1 · commands start_vm (finds bundle, detects host, Supervisor::start) and kill_vm (Supervisor::kill: QMP quit, SIGKILL after 5 s only if the pid is still QEMU; exit counts as Stopped); tests with fake and real QEMU
 2026-12-22 · M2.4.2 · shutdown_vm(id, timeout_secs = 60): Supervisor::shutdown sends system_powerdown, returns stopped or timed_out (VM back to the state QEMU reports, UI offers force stop); refuses paused/starting VMs; tests with an in-process fake QMP server and real QEMU
 2026-12-22 · M2.2.6 · quit with running VMs: native dialog Shut Down (default) / Keep Running / Cancel on ExitRequested; Supervisor::stop_all shuts all down in parallel (paused ones resumed first), force-stops what does not stop within 60 s; Keep Running leaves QEMU for adoption on next start
+2026-12-22 · M2.4.3 · pause_vm / resume_vm / reset_vm send QMP stop / cont / system_reset; the state changes only from STOP/RESUME events; wrong-state and not-ready calls are refused; fake-QMP and real-QEMU tests

@@ -32,6 +32,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::start_vm,
             runner::kill_vm,
             runner::shutdown_vm,
+            runner::pause_vm,
+            runner::resume_vm,
+            runner::reset_vm,
         ])
         .events(collect_events![vms::OpProgress])
         .typ::<jellybean_core::error::ErrorPayload>()

@@ -61,10 +61,10 @@ async fn start_pause_resume_adopt_quit() {
     let sup = Supervisor::new();
     sup.start(&bundle, &spec).unwrap();
     wait_for(&sup, id, VmState::Running).await;
-    let qmp = sup.qmp(id).expect("QMP attached");
-    qmp.stop().await.unwrap();
+    sup.pause(id).await.unwrap();
     wait_for(&sup, id, VmState::Paused).await;
-    qmp.cont().await.unwrap();
+    sup.reset(id).await.unwrap();
+    sup.resume(id).await.unwrap();
     wait_for(&sup, id, VmState::Running).await;
     // Starting it again is refused by the pid-file lock.
     assert!(Supervisor::new().start(&bundle, &spec).is_err());
