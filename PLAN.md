@@ -13,8 +13,8 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 
 | Field | Value |
 |---|---|
-| Current milestone | **M0** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Current milestone | **M1** |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
 | Last completed subtask | M0.4.1 |
 | Last updated | 2026-12-22 |
 
@@ -22,7 +22,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 
 | # | Milestone | What you can test at the end | Approved |
 |---|---|---|---|
-| M0 | Foundation & host detection | App opens and shows your QEMU, accelerators and firmware | ☐ |
+| M0 | Foundation & host detection | App opens and shows your QEMU, accelerators and firmware | ☑ |
 | M1 | VM model, storage & disk images | Create, rename and delete VMs from a debug page; see their bundles in Finder | ☐ |
 | M2 | QEMU engine (headless VMs) | Start an ARM and an x86 VM and watch them boot in a live serial-output view | ☐ |
 | M3 | App shell & design system | Real main window: VM list, detail page, start/stop/pause from the UI | ☐ |
@@ -135,7 +135,7 @@ Goal: an empty Tauri + Vue app that builds, has checks and tests running, and re
 Test: `scripts/check.sh` passes; `npm run tauri dev` opens the app; the Host page shows the right QEMU
 version, `hvf` available, ARM = native and x86 = emulated on your Mac. Then `brew uninstall qemu`
 (or rename it) and see the install hint.
-- [ ] **M0 REVIEW — approved by user**
+- [x] **M0 REVIEW — approved by user**
 
 ---
 
@@ -717,3 +717,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M0.3.6 · HostInfo + async host_info command; HostView at /host with Refresh, native/emulated per arch, firmware, resources, install hint with Copy
 2026-12-22 · M0.4.1 · README: verified Build from source commands and Check your host section
 2026-12-22 · M0 COMPLETE · awaiting review — see docs/reviews/M0.md
+2026-12-22 · M0 APPROVED · user approved the M0 review in chat; M1 started
