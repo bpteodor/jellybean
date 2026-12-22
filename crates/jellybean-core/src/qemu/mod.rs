@@ -1,0 +1,8 @@
+//! Building the QEMU command line for a VM.
+//!
+//! Everything here is pure: it turns a [`VmConfig`](crate::VmConfig) plus a few
+//! host facts into an argument vector. Nothing is run and no shell is involved.
+
+pub mod args;
+
+pub use args::{build_args, LaunchContext, PIDFILE, QMP_SOCKET, SERIAL_LOG};

@@ -13,9 +13,9 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 
 | Field | Value |
 |---|---|
-| Current milestone | **M1** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M1.fix.1 |
+| Current milestone | **M2** |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M2.1.1 |
 | Last updated | 2026-12-22 |
 
 ### Milestone overview
@@ -219,7 +219,7 @@ Goal: VMs exist as bundles on disk and can be created, listed, edited and delete
 ### M1 REVIEW (user)
 Test: on `/library` create an ARM and an x86 VM, edit RAM, rename one, import a `.qcow2`/`.vmdk`,
 delete one (it goes to the Trash); open a bundle in Finder and read `vm.toml`.
-- [ ] **M1 REVIEW — approved by user**
+- [x] **M1 REVIEW — approved by user**
 
 ---
 
@@ -229,7 +229,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
 🧪 **Testable result:** on the Library page, attach an ISO to a VM, press Start and watch the guest boot in a live serial-output panel; pause, resume, shut down, force stop; kill QEMU and see the crash report.
 
 ### M2.1 Command-line builder (pure, in `jellybean-core`)
-- [ ] **M2.1.1** Common args
+- [x] **M2.1.1** Common args
   `-name`, `-uuid`, `-smp`, `-m`, `-nodefaults`, `-no-user-config`, QMP unix socket in `run/qmp.sock`,
   `-pidfile run/qemu.pid`, `-display none` for now. Returns `Vec<String>`, never a shell string.
 - [ ] **M2.1.2** Accelerator selection
@@ -750,3 +750,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M1 COMPLETE · awaiting review — see docs/reviews/M1.md
 2026-12-22 · M1.fix.1 · create form: novalidate so the browser step check no longer rejects valid memory sizes (e.g. 2048 MB); regression test via requestSubmit
 2026-12-22 · rename · project renamed Matryoshka → Jellybean (crates, app id, env var, bundle extension, docs)
+2026-12-22 · M2.1.1 · qemu::args: common args (-name, -uuid, -smp, -m, -nodefaults, -no-user-config, QMP socket, pidfile, -display none) as a Vec; bundle-relative paths

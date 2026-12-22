@@ -8,6 +8,7 @@ pub mod error;
 pub mod host;
 pub mod library;
 pub mod paths;
+pub mod qemu;
 
 pub use arch::Arch;
 pub use config::{OsKind, VmConfig, SCHEMA_VERSION};
