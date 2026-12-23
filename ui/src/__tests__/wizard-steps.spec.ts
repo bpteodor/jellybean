@@ -17,6 +17,7 @@ import OsStep from '../components/wizard/steps/OsStep.vue'
 import BootStep from '../components/wizard/steps/BootStep.vue'
 import StorageStep from '../components/wizard/steps/StorageStep.vue'
 import SharingStep from '../components/wizard/steps/SharingStep.vue'
+import SummaryStep from '../components/wizard/steps/SummaryStep.vue'
 import HardwareStep, { memoryText } from '../components/wizard/steps/HardwareStep.vue'
 import { useVmsStore } from '../stores/vms'
 import { useWizardStore } from '../stores/wizard'
@@ -187,5 +188,36 @@ describe('SharingStep', () => {
     expect(wizard.sharedDir).toEqual({ path: '/Users/me/Projects', readOnly: true })
     await w.get('[data-test="share-remove"]').trigger('click')
     expect(wizard.sharedDir).toBeNull()
+  })
+})
+
+describe('SummaryStep', () => {
+  it('edits the name and icon and summarises every answer with a way back', async () => {
+    const wizard = useWizardStore()
+    await wizard.chooseMode('emulate')
+    await wizard.chooseOs('linux')
+    wizard.isoPath = '/isos/debian-13.iso'
+    wizard.diskGib = 32
+    wizard.sharedDir = { path: '/Users/me/src', readOnly: true }
+    const w = mount(SummaryStep)
+    const list = w.get('[data-test="summary-list"]').text()
+    expect(list).toContain('x86_64 · emulated')
+    expect(list).toContain('ISO · debian-13.iso')
+    expect(list).toContain('UEFI') // x86 shows the firmware
+    expect(list).toContain('2 cores · 2 GB')
+    expect(list).toContain('New · 32 GB')
+    expect(list).toContain('/Users/me/src · read-only')
+
+    await w.get('[data-test="summary-name"] input').setValue('Debian box')
+    expect(wizard.draft?.name).toBe('Debian box')
+    expect(wizard.nameEdited).toBe(true)
+
+    await w.get('[data-test="summary-icon-bsd"]').trigger('click')
+    expect(wizard.draft?.icon).toBe('bsd')
+    await w.get('[data-test="summary-icon-linux"]').trigger('click')
+    expect(wizard.draft?.icon).toBeNull() // the OS default follows the OS
+
+    await w.get('[data-test="summary-change-hardware"]').trigger('click')
+    expect(wizard.step).toBe('hardware')
   })
 })
