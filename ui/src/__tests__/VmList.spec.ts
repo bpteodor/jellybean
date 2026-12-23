@@ -9,11 +9,15 @@ const commands = vi.hoisted(() => ({
   startVm: vi.fn(),
   pauseVm: vi.fn(),
   deleteVm: vi.fn(),
+  forgetVm: vi.fn(),
   showVmInFinder: vi.fn(),
   importDisk: vi.fn(),
   updateVm: vi.fn(),
 }))
-vi.mock('../bindings', () => ({ commands }))
+vi.mock('../bindings', () => ({
+  commands,
+  events: { libraryChanged: { emit: vi.fn().mockResolvedValue(undefined) } },
+}))
 const dialogOpen = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 
@@ -205,6 +209,66 @@ describe('VmSidebarList', () => {
     expect(router.currentRoute.value.path).toBe('/')
     expect(w.findAll('.vm-item__name').map((n) => n.text())).toEqual(['Debian'])
     expect(document.querySelector('[role="dialog"]')).toBeNull()
+    w.unmount()
+  })
+
+  it('removes VMs from outside the library instead of trashing them, broken ones too', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    commands.listVms.mockResolvedValue([
+      { ...cfg('e', 'External'), path: '/Volumes/Big/External.jellybean', external: true },
+      {
+        path: '/Volumes/Gone/Old.jellybean',
+        folder_name: 'Old',
+        error: '/Volumes/Gone/Old.jellybean is missing',
+        config: null,
+        last_used: null,
+        external: true,
+      },
+    ])
+    commands.forgetVm.mockResolvedValue(null)
+    await useVmsStore().ensureLoaded()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<p/>' } },
+        { path: '/vm/:id', name: 'vm', component: { template: '<p/>' } },
+      ],
+    })
+    const w = mount(VmSidebarList, {
+      global: { plugins: [pinia, router] },
+      attachTo: document.body,
+    })
+    const menuItem = (id: string) =>
+      document.querySelector(`[data-test="menu-${id}"]`) as HTMLButtonElement | null
+    const confirm = () =>
+      (
+        Array.from(document.querySelectorAll('.m-dialog__footer button')).find(
+          (b) => b.textContent?.trim() === 'Remove',
+        ) as HTMLButtonElement
+      ).click()
+
+    await w.get('[data-test="vm-item-e"]').trigger('contextmenu', { clientX: 5, clientY: 5 })
+    expect(menuItem('delete')).toBeNull()
+    menuItem('forget')!.click()
+    await flushPromises()
+    const dialog = document.querySelector('[role="dialog"]')!.textContent
+    expect(dialog).toContain('Remove “External” from Jellybean?')
+    expect(dialog).toContain('Its folder stays where it is (/Volumes/Big/External.jellybean)')
+    confirm()
+    await flushPromises()
+    expect(commands.forgetVm).toHaveBeenCalledWith('/Volumes/Big/External.jellybean')
+    expect(commands.deleteVm).not.toHaveBeenCalledWith('e')
+
+    const broken = w.findAll('.vm-item').find((n) => n.text().includes('Old'))!
+    await broken.trigger('contextmenu', { clientX: 5, clientY: 5 })
+    expect(document.querySelectorAll('[role="menuitem"]').length).toBe(1)
+    menuItem('forget')!.click()
+    await flushPromises()
+    confirm()
+    await flushPromises()
+    expect(commands.forgetVm).toHaveBeenLastCalledWith('/Volumes/Gone/Old.jellybean')
+    expect(w.findAll('.vm-item')).toHaveLength(0)
     w.unmount()
   })
 

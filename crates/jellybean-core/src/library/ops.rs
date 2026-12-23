@@ -58,7 +58,21 @@ impl Library {
 
     /// The list entry of the VM with `id`.
     pub fn get(&self, id: Uuid) -> Result<VmEntry> {
-        Ok(entry(self.find(id)?))
+        Ok(self.entry_of(self.find(id)?))
+    }
+
+    /// The list entry of `bundle`, marked when it lives outside the root.
+    pub(super) fn entry_of(&self, bundle: Bundle) -> VmEntry {
+        let external = self.is_external(&bundle.dir);
+        VmEntry {
+            external,
+            ..entry(bundle)
+        }
+    }
+
+    /// Whether `dir` is one of the bundles outside the root.
+    pub fn is_external(&self, dir: &std::path::Path) -> bool {
+        self.external.iter().any(|p| p == dir)
     }
 
     /// Creates a VM bundle from `config` in one go (see [`super::create`] for the phases).
@@ -104,7 +118,7 @@ impl Library {
         }
         let mut bundle = self.find(id)?;
         bundle.add_new_disk(img, interface, size_gib)?;
-        Ok(entry(bundle))
+        Ok(self.entry_of(bundle))
     }
 
     /// Removes drive `drive_id` from VM `id`; a disk image inside the bundle goes to the
@@ -120,7 +134,7 @@ impl Library {
         if let Some(image) = bundle.remove_drive(drive_id)? {
             trash(&image)?;
         }
-        Ok(entry(bundle))
+        Ok(self.entry_of(bundle))
     }
 
     /// Records the medium of removable drive `drive_id` (a CD-ROM): `Some(image)` puts an
@@ -153,7 +167,7 @@ impl Library {
             bundle.config.drives[i].path = new;
             bundle.save()?;
         }
-        Ok(entry(bundle))
+        Ok(self.entry_of(bundle))
     }
 
     /// Grows disk `drive_id` of VM `id` to `size_gib`. The caller checks it is stopped.
@@ -185,7 +199,7 @@ impl Library {
         check(&updated, limits)?;
         bundle.config = updated;
         bundle.save()?;
-        Ok(entry(bundle))
+        Ok(self.entry_of(bundle))
     }
 
     /// Replaces the VM's free-text notes. Notes don't affect QEMU, so this is allowed while
@@ -203,7 +217,7 @@ impl Library {
             bundle.config.notes = notes.to_owned();
             bundle.save()?;
         }
-        Ok(entry(bundle))
+        Ok(self.entry_of(bundle))
     }
 
     /// Renames the VM and its bundle folder.
@@ -213,7 +227,7 @@ impl Library {
         }
         let mut bundle = self.find(id)?;
         bundle.rename(name)?;
-        Ok(entry(bundle))
+        Ok(self.entry_of(bundle))
     }
 
     /// Format and size of each drive's image.
@@ -247,9 +261,18 @@ impl Library {
             .collect())
     }
 
-    /// Moves the VM's bundle to the Trash.
+    /// Moves the VM's bundle to the Trash. A VM outside the library is refused: the
+    /// caller forgets its reference instead.
     pub fn delete_vm(&self, id: Uuid) -> Result<()> {
-        self.find(id)?.delete_to_trash()
+        let bundle = self.find(id)?;
+        if self.is_external(&bundle.dir) {
+            return Err(Error::InvalidConfig(format!(
+                "\"{}\" lives outside the library. Remove it from Jellybean instead; its \
+                 folder stays where it is.",
+                bundle.config.name
+            )));
+        }
+        bundle.delete_to_trash()
     }
 }
 
@@ -296,6 +319,7 @@ pub(super) fn entry(bundle: Bundle) -> VmEntry {
         config: Some(bundle.config),
         error: None,
         last_used,
+        external: false,
     }
 }
 

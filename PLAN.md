@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M8** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M8.2.2 |
+| Last completed subtask | M8.2.3 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -744,7 +744,7 @@ Goal: a comfortable everyday app.
   Export a stopped VM as one `.jellybean.tar.zst` archive with progress.
 - [x] **M8.2.2** Import archive
   Import that archive; new UUID if the id already exists.
-- [ ] **M8.2.3** Open existing bundle
+- [x] **M8.2.3** Open existing bundle
   "Add existing VM…" registers a `.jellybean` folder outside the library (stored as a reference).
 
 ### M8.3 Productivity
@@ -1022,3 +1022,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M8.1.2 · Preferences → Behaviour: quitting while VMs run (ask / shut down / keep running), shutdown timeout (5–600 s, used by Shut Down and quit) and QEMU logs kept per VM (1–100)
 2026-12-23 · M8.2.1 · Export… (VM menu): stopped VM → <Name>.jellybean.tar.zst (tar + multithreaded zstd, without run/ and logs/, linked-clone disks flattened), written via .part with progress; the VM can't start or be deleted while exporting
 2026-12-23 · M8.2.2 · Import (toolbar → Import Exported VM…): unpacks into a hidden staging folder (refuses path traversal, absolute paths, several bundles or no vm.toml), new id + MAC when the id exists, name gets " 2"; real check: a 1.7 GB Debian VM exports to 0.56 GB in 0.5 s, imports in 1.3 s and boots (tests/archive_real.rs)
+2026-12-23 · M8.2.3 · Import → Add Existing VM…: a .jellybean folder outside the library is listed as a reference (stored in preferences.toml, follows renames); refused when inside the library, added already or a copy of a library VM; a missing folder shows as unreadable; external VMs get "Remove from Jellybean…" (folder kept) instead of Move to Trash

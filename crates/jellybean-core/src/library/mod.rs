@@ -39,6 +39,9 @@ pub struct VmEntry {
     pub error: Option<String>,
     /// When the VM was last started (UTC, `YYYY-MM-DDTHH:MM:SSZ`), from its newest QEMU log.
     pub last_used: Option<String>,
+    /// The bundle lives outside the library ("Add Existing VM…"); removing it only
+    /// forgets the reference.
+    pub external: bool,
 }
 
 /// The VM library rooted at a folder. Every operation takes its paths from here,
@@ -46,6 +49,8 @@ pub struct VmEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Library {
     root: PathBuf,
+    /// Bundles outside `root` that belong to the library too.
+    external: Vec<PathBuf>,
 }
 
 impl Library {
@@ -53,7 +58,10 @@ impl Library {
     pub fn open(root: impl Into<PathBuf>) -> Result<Library> {
         let root = root.into();
         std::fs::create_dir_all(&root)?;
-        let lib = Library { root };
+        let lib = Library {
+            root,
+            external: Vec::new(),
+        };
         // Folders of creates that never finished (the app was killed meanwhile).
         lib.clean_staging();
         Ok(lib)
@@ -69,6 +77,49 @@ impl Library {
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// The library with these bundle folders outside its root added to it.
+    pub fn with_external(mut self, paths: Vec<PathBuf>) -> Library {
+        self.external = paths;
+        self
+    }
+
+    /// The bundle folders outside the root.
+    pub fn external(&self) -> &[PathBuf] {
+        &self.external
+    }
+
+    /// Checks that `dir` can be added as an existing VM: a readable `*.jellybean`
+    /// folder, outside the library folder, not added yet, whose VM id the library
+    /// doesn't have. Returns its bundle.
+    pub fn check_external(&self, dir: &Path) -> Result<Bundle> {
+        let name = dir.file_name().unwrap_or_default().to_string_lossy();
+        if !dir.is_dir() || dir.extension().and_then(|e| e.to_str()) != Some(BUNDLE_EXT) {
+            return Err(crate::Error::InvalidConfig(format!(
+                "{name} is not a Jellybean VM: choose a folder whose name ends in .{BUNDLE_EXT}."
+            )));
+        }
+        let canon = std::fs::canonicalize(dir)?;
+        let root = std::fs::canonicalize(&self.root)?;
+        let known = self
+            .external
+            .iter()
+            .any(|p| std::fs::canonicalize(p).is_ok_and(|c| c == canon));
+        if canon.parent() == Some(root.as_path()) || known {
+            return Err(crate::Error::InvalidConfig(format!(
+                "{name} is already in the library."
+            )));
+        }
+        let bundle = Bundle::load(&canon)?;
+        if let Ok(other) = self.find(bundle.config.id) {
+            return Err(crate::Error::InvalidConfig(format!(
+                "\"{}\" in the library is the same VM (a copy of this folder). Remove it or \
+                 import a copy instead.",
+                other.config.name
+            )));
+        }
+        Ok(bundle)
     }
 
     /// Every `*.jellybean` folder in the root, sorted by name (case-insensitive).
@@ -95,6 +146,35 @@ impl Library {
                 config,
                 error,
                 last_used,
+                external: false,
+            });
+        }
+        for path in &self.external {
+            let folder_name = path
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let (config, error) = if path.is_dir() {
+                match Bundle::load(path) {
+                    Ok(b) => (Some(b.config), None),
+                    Err(e) => (None, Some(e.to_string())),
+                }
+            } else {
+                (
+                    None,
+                    Some(format!(
+                        "{} is missing: moved, renamed, or on a disk that isn't connected.",
+                        path.display()
+                    )),
+                )
+            };
+            entries.push(VmEntry {
+                path: path.clone(),
+                last_used: crate::runner::logs::last_started(&path.join("logs")),
+                folder_name,
+                config,
+                error,
+                external: true,
             });
         }
         entries.sort_by_key(|e| {
@@ -158,5 +238,64 @@ mod tests {
         let file = tmp.path().join("f");
         std::fs::write(&file, "x").unwrap();
         assert!(Library::open(&file).is_err());
+    }
+
+    #[test]
+    fn external_bundles_are_listed_found_and_checked() {
+        use crate::config::OsKind;
+        use crate::Arch;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = Library::open(tmp.path().join("VMs")).unwrap();
+        let inside = Bundle::create(
+            lib.root(),
+            &VmConfig::new("Inside", Arch::Aarch64, OsKind::Linux),
+        )
+        .unwrap();
+        let elsewhere = tmp.path().join("Elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        let out = Bundle::create(
+            &elsewhere,
+            &VmConfig::new("Outside", Arch::Aarch64, OsKind::Linux),
+        )
+        .unwrap();
+
+        // What may be added.
+        assert_eq!(
+            lib.check_external(&out.dir).unwrap().config.id,
+            out.config.id
+        );
+        let not_bundle = tmp.path().join("plain");
+        std::fs::create_dir(&not_bundle).unwrap();
+        let e = lib.check_external(&not_bundle).unwrap_err();
+        assert!(e.to_string().contains("is not a Jellybean VM"), "{e}");
+        let e = lib.check_external(&inside.dir).unwrap_err();
+        assert!(e.to_string().contains("already in the library"), "{e}");
+        let copy = tmp.path().join("Copy/Inside.jellybean");
+        std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+        std::fs::create_dir(&copy).unwrap();
+        std::fs::copy(inside.dir.join(CONFIG_FILE), copy.join(CONFIG_FILE)).unwrap();
+        let e = lib.check_external(&copy).unwrap_err();
+        assert!(e.to_string().contains("is the same VM"), "{e}");
+
+        let gone = tmp.path().join("Unplugged/Gone.jellybean");
+        let lib = lib.with_external(vec![out.dir.clone(), gone.clone()]);
+        let e = lib.check_external(&out.dir).unwrap_err();
+        assert!(e.to_string().contains("already in the library"), "{e}");
+        let list = lib.list().unwrap();
+        assert_eq!(list.len(), 3);
+        let outside = list.iter().find(|e| e.path == out.dir).unwrap();
+        assert!(outside.external && outside.config.is_some());
+        let missing = list.iter().find(|e| e.path == gone).unwrap();
+        assert!(missing.external && missing.config.is_none());
+        assert!(missing.error.as_deref().unwrap().contains("is missing"));
+        assert!(!list.iter().find(|e| e.path == inside.dir).unwrap().external);
+
+        // Found and changed like any VM, but never trashed.
+        assert!(lib.get(out.config.id).unwrap().external);
+        let e = lib.delete_vm(out.config.id).unwrap_err();
+        assert!(e.to_string().contains("Remove it from Jellybean"), "{e}");
+        assert!(out.dir.exists());
+        assert!(lib.set_notes(out.config.id, "hi").unwrap().external);
     }
 }

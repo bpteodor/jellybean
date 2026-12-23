@@ -56,6 +56,7 @@
         "
         @new-vm="newVm"
         @import-archive="importArchive"
+        @add-existing="addExisting"
         @settings="openSettings(selectedId)"
         @start="startSelected"
         @stop="stopSelected"
@@ -107,7 +108,7 @@ import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './sto
 import MToastStack from './components/ui/MToastStack.vue'
 import { isMac } from './platform'
 import { events } from './bindings'
-import { chooseAndImportVm, runVmAction } from './vmActions'
+import { chooseAndAddExisting, chooseAndImportVm, runVmAction } from './vmActions'
 import { isStoppedState } from './vmState'
 import type { DotState } from './components/ui/MStatusDot.vue'
 
@@ -245,6 +246,10 @@ export default defineComponent({
     },
     newVm() {
       this.openNewVm()
+    },
+    async addExisting() {
+      const id = await chooseAndAddExisting()
+      if (id) await this.$router.push({ name: 'vm', params: { id } })
     },
     async importArchive() {
       const id = await chooseAndImportVm()

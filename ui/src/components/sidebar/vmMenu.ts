@@ -14,9 +14,13 @@ export type VmAction =
   | 'export'
   | 'finder'
   | 'delete'
+  | 'forget'
 
-/** The VM context menu for a VM in `state`. Changing a VM's files needs it stopped. */
-export function vmMenuItems(state: DotState): MenuItem[] {
+/**
+ * The VM context menu for a VM in `state`. Changing a VM's files needs it stopped. A VM added
+ * from outside the library (`external`) is removed from Jellybean instead of trashed.
+ */
+export function vmMenuItems(state: DotState, external = false): MenuItem[] {
   const stopped = state === 'stopped' || state === 'crashed'
   const running = state === 'running'
   const paused = state === 'paused'
@@ -35,6 +39,13 @@ export function vmMenuItems(state: DotState): MenuItem[] {
     { id: 'export', label: 'Export…', disabled: !stopped },
     { id: 'finder', label: 'Show in Finder' },
     { id: 'sep2', separator: true },
-    { id: 'delete', label: 'Move to Trash…', danger: true, disabled: !stopped, shortcut: '⌫' },
+    external
+      ? { id: 'forget', label: 'Remove from Jellybean…', danger: true, disabled: !stopped }
+      : { id: 'delete', label: 'Move to Trash…', danger: true, disabled: !stopped, shortcut: '⌫' },
   ]
+}
+
+/** The menu of an external VM whose folder can't be read (e.g. its disk is unplugged). */
+export function brokenExternalMenuItems(): MenuItem[] {
+  return [{ id: 'forget', label: 'Remove from Jellybean…', danger: true }]
 }

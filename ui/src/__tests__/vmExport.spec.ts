@@ -5,16 +5,24 @@ const m = vi.hoisted(() => ({
   exportName: vi.fn(),
   exportVm: vi.fn(),
   importVm: vi.fn(),
+  addExistingVm: vi.fn(),
+  vmDrives: vi.fn().mockResolvedValue([]),
   save: vi.fn(),
   open: vi.fn(),
 }))
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: m.open, save: m.save }))
 vi.mock('../bindings', () => ({
-  commands: { exportName: m.exportName, exportVm: m.exportVm, importVm: m.importVm },
+  commands: {
+    exportName: m.exportName,
+    exportVm: m.exportVm,
+    importVm: m.importVm,
+    addExistingVm: m.addExistingVm,
+    vmDrives: m.vmDrives,
+  },
   events: { libraryChanged: { emit: vi.fn().mockResolvedValue(undefined) } },
 }))
 
-import { chooseAndExport, chooseAndImportVm } from '../vmActions'
+import { chooseAndAddExisting, chooseAndExport, chooseAndImportVm } from '../vmActions'
 import { useVmsStore } from '../stores/vms'
 import { useOpsStore } from '../stores/ops'
 import { useToastsStore } from '../stores/toasts'
@@ -107,5 +115,31 @@ describe('chooseAndImportVm', () => {
     m.importVm.mockClear()
     expect(await chooseAndImportVm()).toBeNull()
     expect(m.importVm).not.toHaveBeenCalled()
+  })
+})
+
+describe('chooseAndAddExisting', () => {
+  it('adds the chosen folder and reports refusals', async () => {
+    m.open.mockResolvedValue('/Volumes/Big/Old.jellybean')
+    m.addExistingVm.mockResolvedValue({
+      path: '/Volumes/Big/Old.jellybean',
+      folder_name: 'Old',
+      config: { id: 'old', name: 'Old' },
+      error: null,
+      last_used: null,
+      external: true,
+    })
+    expect(await chooseAndAddExisting()).toBe('old')
+    expect(m.open).toHaveBeenCalledWith(expect.objectContaining({ directory: true }))
+    expect(m.addExistingVm).toHaveBeenCalledWith('/Volumes/Big/Old.jellybean')
+    expect(useVmsStore().vms[0]?.external).toBe(true)
+    expect(useToastsStore().items.at(-1)?.title).toBe('Added Old')
+
+    m.addExistingVm.mockRejectedValue({
+      kind: 'InvalidConfig',
+      message: 'Old.jellybean is already in the library.',
+    })
+    expect(await chooseAndAddExisting()).toBeNull()
+    expect(useToastsStore().items.at(-1)?.message).toContain('already in the library')
   })
 })

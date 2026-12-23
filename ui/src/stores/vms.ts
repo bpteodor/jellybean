@@ -266,6 +266,33 @@ export const useVmsStore = defineStore('vms', {
       return this.entryOf(id) as VmEntry
     },
     /** Moves the VM to the Trash. */
+    /** Forgets the VM outside the library at `path` (its folder stays). */
+    async forget(path: string) {
+      await call(commands.forgetVm, path)
+      announceChange()
+      const id = this.vms.find((v) => v.path === path)?.config?.id
+      this.vms = this.vms.filter((v) => v.path !== path)
+      if (id) {
+        delete this.drives[id]
+        delete this.states[id]
+        if (this.selectedId === id) this.selectedId = null
+      }
+    },
+    /** Adds the VM folder at `path` (outside the library) to Jellybean. */
+    async addExisting(path: string): Promise<VmEntry> {
+      const entry = await call(commands.addExistingVm, path)
+      this.upsert(entry)
+      announceChange()
+      const id = entry.config?.id
+      if (id) {
+        try {
+          this.drives[id] = await call(commands.vmDrives, id)
+        } catch {
+          // Sizes are optional.
+        }
+      }
+      return entry
+    },
     async remove(id: string) {
       await call(commands.deleteVm, id)
       announceChange()

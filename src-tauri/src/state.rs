@@ -105,7 +105,8 @@ impl AppState {
         if guard.is_none() {
             let lib = match &self.root {
                 Some(root) => Library::open(root.clone())?,
-                None => Library::open(crate::prefs::library_dir()?)?,
+                None => Library::open(crate::prefs::library_dir()?)?
+                    .with_external(crate::prefs::current().external_vms),
             };
             *guard = Some(lib);
         }

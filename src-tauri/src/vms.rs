@@ -247,12 +247,76 @@ pub async fn set_vm_notes(state: State<'_, AppState>, id: Uuid, notes: String) -
 #[tauri::command]
 pub async fn rename_vm(state: State<'_, AppState>, id: Uuid, name: String) -> Result<VmEntry> {
     let sup = state.supervisor.clone();
-    state
+    let (old, mut entry) = state
         .run(move |lib| {
             rename_allowed(&sup, lib, id, &name)?;
-            lib.rename_vm(id, &name)
+            let old = lib.find(id)?.dir;
+            let external = lib.is_external(&old);
+            let entry = lib.rename_vm(id, &name)?;
+            Ok((external.then_some(old), entry))
         })
-        .await
+        .await?;
+    // A VM outside the library: its reference follows the renamed folder.
+    if let Some(old) = old {
+        let mut prefs = crate::prefs::current();
+        for p in prefs.external_vms.iter_mut().filter(|p| **p == old) {
+            *p = entry.path.clone();
+        }
+        crate::prefs::replace(prefs)?;
+        state.reopen_library();
+        entry.external = true;
+    }
+    Ok(entry)
+}
+
+/// Adds the VM in `path` (a `*.jellybean` folder outside the library) to Jellybean.
+/// The folder stays where it is.
+#[tauri::command]
+pub async fn add_existing_vm(state: State<'_, AppState>, path: PathBuf) -> Result<VmEntry> {
+    let bundle = state.run(move |lib| lib.check_external(&path)).await?;
+    let mut prefs = crate::prefs::current();
+    prefs.external_vms.push(bundle.dir.clone());
+    crate::prefs::replace(prefs)?;
+    state.reopen_library();
+    let id = bundle.config.id;
+    state.run(move |lib| lib.get(id)).await
+}
+
+/// Forgets the VM outside the library at `path`; its folder stays where it is. A
+/// running VM is refused.
+#[tauri::command]
+pub async fn forget_vm(app: AppHandle, state: State<'_, AppState>, path: PathBuf) -> Result<()> {
+    let target = path.clone();
+    let id = state
+        .run(move |lib| {
+            if !lib.is_external(&target) {
+                return Err(Error::InvalidConfig(
+                    "Only VMs added from outside the library can be removed this way.".into(),
+                ));
+            }
+            Ok(lib
+                .list()?
+                .into_iter()
+                .find(|e| e.path == target)
+                .and_then(|e| e.config.map(|c| c.id)))
+        })
+        .await?;
+    if let Some(id) = id {
+        if state.supervisor.state(id).is_active() {
+            return Err(Error::Busy(
+                "This VM is running. Shut it down before removing it.".into(),
+            ));
+        }
+        state.check_not_busy(id)?;
+    }
+    let mut prefs = crate::prefs::current();
+    prefs.external_vms.retain(|p| *p != path);
+    crate::prefs::replace(prefs)?;
+    state.reopen_library();
+    if let Some(id) = id {
+        crate::windows::close_vm_windows(&app, id);
+    }
+    Ok(())
 }
 
 /// A running VM keeps its name and folder (QEMU holds files in it); renaming to the same

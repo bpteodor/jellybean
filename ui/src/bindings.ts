@@ -101,6 +101,16 @@ export const commands = {
 	 * for `op_id` while it unpacks.
 	 */
 	importVm: (opId: string, archive: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportedVm_Serialize>("import_vm", { opId, archive }, options),
+	/**
+	 * Adds the VM in `path` (a `*.jellybean` folder outside the library) to Jellybean.
+	 * The folder stays where it is.
+	 */
+	addExistingVm: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("add_existing_vm", { path }, options),
+	/**
+	 * Forgets the VM outside the library at `path`; its folder stays where it is. A
+	 * running VM is refused.
+	 */
+	forgetVm: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("forget_vm", { path }, options),
 	/** Format and size of each of the VM's drive images. */
 	vmDrives: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DriveStatus_Serialize[]>("vm_drives", { id }, options),
 	/** Shows the VM's bundle in Finder (Explorer / the file manager elsewhere). */
@@ -809,6 +819,8 @@ export type Preferences_Deserialize = {
 	shutdown_timeout_secs?: number,
 	/**  QEMU logs kept per VM (one per start); older ones are deleted. */
 	keep_logs?: number,
+	/**  VM folders outside the library that belong to it ("Add Existing VM…"). */
+	external_vms?: string[],
 };
 
 /**  Everything the Preferences window sets. */
@@ -831,6 +843,8 @@ export type Preferences_Serialize = {
 	shutdown_timeout_secs: number,
 	/**  QEMU logs kept per VM (one per start); older ones are deleted. */
 	keep_logs: number,
+	/**  VM folders outside the library that belong to it ("Add Existing VM…"). */
+	external_vms: string[],
 };
 
 export type Protocol = "tcp" | "udp";
@@ -1030,6 +1044,11 @@ export type VmEntry_Deserialize = {
 	error?: string | null,
 	/**  When the VM was last started (UTC, `YYYY-MM-DDTHH:MM:SSZ`), from its newest QEMU log. */
 	last_used?: string | null,
+	/**
+	 *  The bundle lives outside the library ("Add Existing VM…"); removing it only
+	 *  forgets the reference.
+	 */
+	external: boolean,
 };
 
 /**
@@ -1045,6 +1064,11 @@ export type VmEntry_Serialize = {
 	error: string | null,
 	/**  When the VM was last started (UTC, `YYYY-MM-DDTHH:MM:SSZ`), from its newest QEMU log. */
 	last_used: string | null,
+	/**
+	 *  The bundle lives outside the library ("Add Existing VM…"); removing it only
+	 *  forgets the reference.
+	 */
+	external: boolean,
 };
 
 /**

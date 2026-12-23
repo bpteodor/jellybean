@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { vmMenuItems } from '../components/sidebar/vmMenu'
+import { brokenExternalMenuItems, vmMenuItems } from '../components/sidebar/vmMenu'
 
 function enabled(state: Parameters<typeof vmMenuItems>[0]) {
   return vmMenuItems(state)
@@ -45,5 +45,12 @@ describe('vmMenuItems', () => {
       'delete',
     ])
     expect(vmMenuItems('paused').map((i) => i.id)).toContain('resume')
+  })
+
+  it('removes external VMs instead of trashing them', () => {
+    const ids = vmMenuItems('stopped', true).map((i) => i.id)
+    expect(ids).toContain('forget')
+    expect(ids).not.toContain('delete')
+    expect(brokenExternalMenuItems().map((i) => i.id)).toEqual(['forget'])
   })
 })

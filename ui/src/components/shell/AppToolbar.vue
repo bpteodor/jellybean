@@ -77,12 +77,15 @@ export default defineComponent({
     /** Why Settings is unavailable (shown as its tooltip when disabled). */
     settingsDisabledReason: { type: String, default: 'Select a VM first' },
   },
-  emits: ['new-vm', 'import-archive', 'start', 'stop', 'settings'],
+  emits: ['new-vm', 'import-archive', 'add-existing', 'start', 'stop', 'settings'],
   data() {
     return {
       importOpen: false,
       menuPos: { x: 0, y: 0 },
-      importItems: [{ id: 'archive', label: 'Import Exported VM…' }] as MenuItem[],
+      importItems: [
+        { id: 'archive', label: 'Import Exported VM…' },
+        { id: 'existing', label: 'Add Existing VM…' },
+      ] as MenuItem[],
     }
   },
   computed: {
@@ -105,6 +108,7 @@ export default defineComponent({
     onImport(id: string) {
       this.importOpen = false
       if (id === 'archive') this.$emit('import-archive')
+      else if (id === 'existing') this.$emit('add-existing')
     },
   },
 })

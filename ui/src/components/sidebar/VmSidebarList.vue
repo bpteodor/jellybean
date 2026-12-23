@@ -44,9 +44,9 @@
     />
     <MConfirmDialog
       :open="deleting !== null"
-      :title="deleting ? `Move “${deleting.name}” to the Trash?` : ''"
+      :title="deleteTitle"
       :message="deleteText"
-      confirm-label="Move to Trash"
+      :confirm-label="deleting?.external ? 'Remove' : 'Move to Trash'"
       danger
       :busy="deleteBusy"
       @confirm="confirmDelete"
@@ -107,7 +107,7 @@ import {
   runVmAction,
 } from '../../vmActions'
 import { useToastsStore } from '../../stores/toasts'
-import { vmMenuItems, type VmAction } from './vmMenu'
+import { brokenExternalMenuItems, vmMenuItems, type VmAction } from './vmMenu'
 import VmListItem from './VmListItem.vue'
 import { SORT_LABELS, filterAndSort, type VmRow, type VmSort } from './vmListModel'
 
@@ -136,7 +136,16 @@ export default defineComponent({
       'thumbs',
     ]),
     ...mapState(useStatsStore, ['latestOf']),
+    deleteTitle(): string {
+      if (!this.deleting) return ''
+      return this.deleting.external
+        ? `Remove “${this.deleting.name}” from Jellybean?`
+        : `Move “${this.deleting.name}” to the Trash?`
+    },
     deleteText(): string {
+      if (this.deleting?.external) {
+        return `Jellybean forgets this VM. Its folder stays where it is (${this.deleting.path}); add it again with Import → Add Existing VM….`
+      }
       const entry = this.deleting?.id ? this.entryOf(this.deleting.id) : undefined
       return entry ? deleteMessage(entry, this.vms, this.drives) : ''
     },
@@ -155,6 +164,8 @@ export default defineComponent({
             state: 'stopped',
             error: entry.error ?? 'This VM could not be read.',
             lastUsed: null,
+            path: entry.path,
+            external: entry.external,
           }
         }
         return {
@@ -168,6 +179,8 @@ export default defineComponent({
           error: null,
           lastUsed: entry.last_used,
           cpu: this.cpuOf(c.id, c.system.cores),
+          path: entry.path,
+          external: entry.external,
         }
       })
     },
@@ -182,7 +195,9 @@ export default defineComponent({
       return this.rows.find((r) => r.id !== null && r.id === this.selectedId) ?? null
     },
     contextItems(): MenuItem[] {
-      return this.contextRow ? vmMenuItems(this.contextRow.state) : []
+      const row = this.contextRow
+      if (!row) return []
+      return row.id ? vmMenuItems(row.state, row.external) : brokenExternalMenuItems()
     },
     sortItems(): MenuItem[] {
       return (Object.keys(SORT_LABELS) as VmSort[]).map((id) => ({
@@ -208,7 +223,7 @@ export default defineComponent({
     select(row: VmRow) {
       if (row.id && row.id !== this.selectedId) void this.$router.push(`/vm/${row.id}`)
     },
-    ...mapActions(useVmsStore, ['remove', 'showInFinder']),
+    ...mapActions(useVmsStore, ['forget', 'remove', 'showInFinder']),
     ...mapActions(useToastsStore, { toast: 'push' }),
     itemDomId(row: VmRow): string {
       return `vm-option-${row.id ?? row.key.replace(/[^a-zA-Z0-9_-]/g, '_')}`
@@ -262,7 +277,7 @@ export default defineComponent({
       }
     },
     openContextMenu(event: MouseEvent, row: VmRow) {
-      if (!row.id) return
+      if (!row.id && !row.external) return
       this.contextRow = row
       this.contextMenu = { open: true, x: event.clientX, y: event.clientY }
     },
@@ -271,6 +286,10 @@ export default defineComponent({
     },
     /** Runs a VM action from the context menu or the keyboard; failures become toasts. */
     async runAction(action: VmAction, row: VmRow) {
+      if (action === 'forget' || (action === 'delete' && row.external)) {
+        this.deleting = row
+        return
+      }
       const id = row.id
       if (!id) return
       switch (action) {
@@ -312,6 +331,22 @@ export default defineComponent({
     },
     async confirmDelete() {
       const row = this.deleting
+      if (row?.external && row.path) {
+        const path = row.path
+        this.deleteBusy = true
+        const wasSelected = !!row.id && this.selectedId === row.id
+        const done = await attempt(`Could not remove ${row.name}`, async () => {
+          await this.forget(path)
+          return true
+        })
+        if (done) {
+          if (wasSelected) void this.$router.push('/')
+          this.toast({ kind: 'success', title: `Removed “${row.name}” from Jellybean` })
+        }
+        this.deleteBusy = false
+        this.deleting = null
+        return
+      }
       if (!row?.id) return
       const id = row.id
       this.deleteBusy = true

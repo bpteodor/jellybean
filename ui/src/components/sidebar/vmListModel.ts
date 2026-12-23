@@ -15,6 +15,10 @@ export interface VmRow {
   lastUsed: string | null
   /** CPU use in percent of the VM's cores, while it runs and was sampled. */
   cpu?: number | null
+  /** The bundle folder. */
+  path?: string
+  /** Added from outside the library: removing it only forgets it. */
+  external?: boolean
 }
 
 export type VmSort = 'name' | 'lastUsed' | 'status'

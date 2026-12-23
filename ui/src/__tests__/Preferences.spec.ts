@@ -47,6 +47,7 @@ const base: Preferences_Serialize = {
   on_quit: 'ask',
   shutdown_timeout_secs: 60,
   keep_logs: 5,
+  external_vms: [],
 }
 
 const host = {

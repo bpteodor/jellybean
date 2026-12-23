@@ -60,6 +60,8 @@ pub struct Preferences {
     pub shutdown_timeout_secs: u32,
     /// QEMU logs kept per VM (one per start); older ones are deleted.
     pub keep_logs: u32,
+    /// VM folders outside the library that belong to it ("Add Existing VM…").
+    pub external_vms: Vec<PathBuf>,
 }
 
 impl Default for Preferences {
@@ -73,6 +75,7 @@ impl Default for Preferences {
             on_quit: QuitAction::Ask,
             shutdown_timeout_secs: crate::runner::SHUTDOWN_TIMEOUT.as_secs() as u32,
             keep_logs: crate::runner::logs::KEEP_LOGS as u32,
+            external_vms: Vec::new(),
         }
     }
 }
@@ -207,6 +210,7 @@ mod tests {
             on_quit: QuitAction::KeepRunning,
             shutdown_timeout_secs: 30,
             keep_logs: 12,
+            external_vms: vec!["/Volumes/Big/Old.jellybean".into()],
         };
         p.save(&path).unwrap();
         assert_eq!(Preferences::load(&path).unwrap(), p);

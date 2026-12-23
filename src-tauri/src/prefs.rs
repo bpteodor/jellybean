@@ -61,7 +61,7 @@ pub fn current() -> Preferences {
 }
 
 /// Replaces the preferences and writes them to disk (not in tests).
-fn replace(prefs: Preferences) -> Result<()> {
+pub(crate) fn replace(prefs: Preferences) -> Result<()> {
     if !cfg!(test) {
         if let Some(path) = paths::preferences_file() {
             prefs.save(&path)?;
@@ -94,7 +94,10 @@ pub fn default_library_dir() -> Option<PathBuf> {
 #[tauri::command]
 pub async fn set_preferences(app: AppHandle, prefs: Preferences) -> Result<Preferences> {
     let mut prefs = prefs;
-    prefs.library_dir = current().library_dir;
+    // Changed only by their own commands.
+    let now = current();
+    prefs.library_dir = now.library_dir;
+    prefs.external_vms = now.external_vms;
     let root = library_dir()?;
     prefs.validate(limits_for(&root))?;
     replace(prefs.clone())?;

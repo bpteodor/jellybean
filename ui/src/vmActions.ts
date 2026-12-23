@@ -183,3 +183,23 @@ export async function chooseAndImportVm(): Promise<string | null> {
   })
   return config.id
 }
+
+/**
+ * Asks for a `.jellybean` folder outside the library and adds it to Jellybean, where it stays.
+ * Resolves to the VM's id, or null.
+ */
+export async function chooseAndAddExisting(): Promise<string | null> {
+  const dir = await open({ multiple: false, directory: true, title: 'Add an existing VM' })
+  if (typeof dir !== 'string') return null
+  const entry = await attempt(`Could not add ${fileName(dir)}`, () =>
+    useVmsStore().addExisting(dir),
+  )
+  const config = entry?.config
+  if (!config) return null
+  useToastsStore().push({
+    kind: 'success',
+    title: `Added ${config.name}`,
+    message: 'It stays in its folder; Jellybean keeps a reference to it.',
+  })
+  return config.id
+}
