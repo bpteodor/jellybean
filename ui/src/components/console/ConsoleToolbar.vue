@@ -50,6 +50,20 @@
       </MIconButton>
     </div>
     <span class="console-toolbar__sep" aria-hidden="true" />
+    <span v-if="captured" class="console-toolbar__hint" data-test="release-hint">
+      Press ⌃⌥ to release the mouse
+    </span>
+    <MIconButton
+      v-else
+      label="Capture mouse (release with ⌃⌥)"
+      size="sm"
+      :disabled="!screen"
+      data-test="capture"
+      @click="$emit('capture')"
+    >
+      <MousePointer2 :size="16" />
+    </MIconButton>
+    <span class="console-toolbar__sep" aria-hidden="true" />
     <div class="console-toolbar__group" role="group" aria-label="Scaling">
       <MIconButton
         label="Fit to window"
@@ -122,6 +136,7 @@ import {
   Camera as CameraIcon,
   Maximize,
   Minimize,
+  MousePointer2,
   Pause,
   Play,
   Power,
@@ -151,6 +166,7 @@ export default defineComponent({
     MIconButton,
     Minimize,
     MMenu,
+    MousePointer2,
     Pause,
     Play,
     Power,
@@ -163,9 +179,12 @@ export default defineComponent({
     state: { type: String as PropType<RunState>, required: true },
     /** The screen is connected (Ctrl+Alt+Del and screenshots need it). */
     screen: { type: Boolean, default: false },
+    /** The mouse is captured by the screen. */
+    captured: { type: Boolean, default: false },
   },
   emits: {
     ctrlAltDel: () => true,
+    capture: () => true,
   },
   data() {
     return {
@@ -266,6 +285,14 @@ export default defineComponent({
   background: rgb(255 255 255 / 18%);
   color: inherit;
   opacity: 1;
+}
+.console-toolbar__hint {
+  padding: 2px 8px;
+  border-radius: var(--radius-md);
+  background: rgb(0 0 0 / 22%);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
 }
 .console-toolbar__text {
   font-size: var(--text-xs);

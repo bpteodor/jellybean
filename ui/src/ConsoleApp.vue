@@ -6,7 +6,7 @@
       { 'console--fullscreen': fullscreen, 'console--bar-shown': barShown },
     ]"
     data-test="console-window"
-    @mousemove="onPointer"
+    @mousemove.capture="onPointer"
   >
     <header
       class="console__titlebar"
@@ -29,7 +29,9 @@
         :name="config.name"
         :state="runState"
         :screen="screenConnected"
+        :captured="captured"
         @ctrl-alt-del="sendCtrlAltDel"
+        @capture="captureMouse"
       />
     </header>
 
@@ -55,6 +57,7 @@
         :scale="scale"
         @auth-failed="onAuthFailed"
         @status="vncStatus = $event"
+        @captured="captured = $event"
       />
       <p v-else class="console__message" data-test="console-waiting">Waiting for the screen…</p>
     </main>
@@ -122,6 +125,7 @@ export default defineComponent({
       /** In full screen the title bar shows only while the pointer is at the top. */
       barShown: false,
       askingClose: false,
+      captured: false,
       closing: false,
       unlistenClose: null as null | (() => void),
     }
@@ -167,6 +171,7 @@ export default defineComponent({
         clearTimeout(this.accessTimer)
         this.access = null
         this.vncStatus = 'connecting'
+        this.captured = false
         if (wanted) void this.fetchAccess()
       },
       immediate: true,
@@ -237,6 +242,9 @@ export default defineComponent({
     shutDownAndClose() {
       if (this.config) void runVmAction('stop', this.vmId, this.config.name)
       this.closeWindow()
+    },
+    captureMouse() {
+      void (this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.captureMouse()
     },
     sendCtrlAltDel() {
       ;(this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.sendCtrlAltDel()

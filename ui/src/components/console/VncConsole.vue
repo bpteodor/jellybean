@@ -11,7 +11,16 @@
 <script lang="ts">
 import { defineComponent, markRaw, type PropType } from 'vue'
 import RFB from '@novnc/novnc'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { ScaleMode } from '../../stores/console'
+import { PointerCapture } from './pointerCapture'
+
+/** Holds and hides the host cursor through the window (when Pointer Lock is missing). */
+async function grabCursor(on: boolean) {
+  const win = getCurrentWindow()
+  await win.setCursorGrab(on)
+  await win.setCursorVisible(!on)
+}
 
 export type VncStatus = 'connecting' | 'connected' | 'reconnecting' | 'failed'
 
@@ -39,6 +48,8 @@ export default defineComponent({
     status: (status: VncStatus) => typeof status === 'string',
     /** The server refused the password (it changes on every boot): fetch it again. */
     authFailed: () => true,
+    /** Mouse capture started or ended. */
+    captured: (on: boolean) => typeof on === 'boolean',
   },
   data() {
     return {
@@ -47,6 +58,7 @@ export default defineComponent({
       attempt: 0,
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
       closing: false,
+      capture: null as PointerCapture | null,
     }
   },
   computed: {
@@ -73,9 +85,18 @@ export default defineComponent({
     },
   },
   mounted() {
+    this.capture = markRaw(
+      new PointerCapture(
+        this.$el as HTMLElement,
+        () => (this.$refs.screen as HTMLElement | undefined)?.querySelector('canvas') ?? null,
+        (on) => this.$emit('captured', on),
+        grabCursor,
+      ),
+    )
     this.connect()
   },
   beforeUnmount() {
+    void this.capture?.stop()
     this.closing = true
     clearTimeout(this.timer)
     this.drop()
@@ -129,6 +150,7 @@ export default defineComponent({
       this.rfb?.focus({ preventScroll: true })
     },
     onDisconnect() {
+      void this.capture?.stop()
       this.drop()
       if (this.closing || this.status === 'failed') return
       this.setStatus('reconnecting')
@@ -142,6 +164,15 @@ export default defineComponent({
     onSecurityFailure() {
       this.setStatus('failed')
       this.$emit('authFailed')
+    },
+    /** Captures the mouse (release with ⌃⌥, or Esc). */
+    async captureMouse() {
+      if (this.status !== 'connected') return
+      await this.capture?.start()
+      this.focus()
+    },
+    async releaseMouse() {
+      await this.capture?.stop()
     },
     /** Sends Ctrl+Alt+Del to the guest. */
     sendCtrlAltDel() {
@@ -163,6 +194,10 @@ export default defineComponent({
   min-width: 0;
   min-height: 0;
   background: #000;
+}
+.vnc--captured,
+.vnc--captured :deep(canvas) {
+  cursor: none !important;
 }
 .vnc__screen {
   position: absolute;
