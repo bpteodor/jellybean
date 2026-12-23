@@ -95,7 +95,7 @@
           <h3>Surfaces</h3>
           <MCard title="Card title">
             <template #actions><MButton size="sm" variant="ghost">Action</MButton></template>
-            Cards are 12 px rounded surfaces with a soft shadow.
+            Cards are 12 px rounded surfaces with a 1 px border — no shadows.
           </MCard>
           <MTabs v-model="tab" :tabs="tabs">
             <template #overview><p class="gallery__muted">Overview content</p></template>

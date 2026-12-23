@@ -21,19 +21,23 @@ export default defineComponent({
 </script>
 
 <style scoped>
+/* The design system's Tag: a small JetBrains Mono pill. Earth fills on surfaces; never red —
+   errors use a red outline instead. */
 .m-badge {
-  --badge-fg: var(--text-muted);
-  --badge-bg: var(--surface-sunken);
-  --badge-solid: var(--n-600);
+  --badge-fg: var(--on-sand);
+  --badge-bg: var(--sand);
+  --badge-border: transparent;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   height: 20px;
-  padding: 0 var(--space-2);
+  padding: 0 8px;
+  border: 1px solid var(--badge-border);
   border-radius: var(--radius-full);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.01em;
+  font-weight: var(--weight-medium);
+  line-height: 1;
   white-space: nowrap;
   color: var(--badge-fg);
   background: var(--badge-bg);
@@ -43,37 +47,32 @@ export default defineComponent({
   height: 12px;
 }
 .m-badge--accent {
-  --badge-fg: var(--accent);
-  --badge-bg: var(--accent-soft);
-  --badge-solid: var(--accent);
+  --badge-fg: var(--on-inverse);
+  --badge-bg: var(--inverse);
 }
 .m-badge--arm {
-  --badge-fg: var(--accent-arm-text);
-  --badge-bg: var(--accent-arm-soft);
-  --badge-solid: var(--accent-arm);
+  --badge-fg: var(--on-earth);
+  --badge-bg: var(--terracotta);
 }
 .m-badge--x86 {
-  --badge-fg: var(--accent-x86-text);
-  --badge-bg: var(--accent-x86-soft);
-  --badge-solid: var(--accent-x86);
+  --badge-fg: var(--on-earth);
+  --badge-bg: var(--bark);
 }
 .m-badge--success {
-  --badge-fg: var(--success);
-  --badge-bg: var(--success-soft);
-  --badge-solid: var(--success);
+  --badge-fg: var(--on-earth);
+  --badge-bg: var(--moss);
 }
 .m-badge--warning {
-  --badge-fg: var(--warning);
-  --badge-bg: var(--warning-soft);
-  --badge-solid: var(--warning);
+  --badge-fg: var(--on-ochre);
+  --badge-bg: var(--ochre);
 }
 .m-badge--danger {
-  --badge-fg: var(--danger);
-  --badge-bg: var(--danger-soft);
-  --badge-solid: var(--danger);
+  --badge-fg: var(--link);
+  --badge-bg: transparent;
+  --badge-border: var(--link);
 }
+/* Kept for API compatibility: every tone is already a solid tag. */
 .m-badge--solid {
-  color: #fff;
-  background: var(--badge-solid);
+  font-weight: var(--weight-medium);
 }
 </style>

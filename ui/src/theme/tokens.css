@@ -1,185 +1,238 @@
 /*
- * Jellybean design tokens: a jar of candy. Light values live on :root ("sugar" neutrals); dark
- * values ("liquorice") follow the OS through prefers-color-scheme. A `data-theme="light|dark"`
- * attribute on any element forces one theme for that subtree (the component gallery shows both).
- * Dark values appear twice (media query + [data-theme='dark']): generated from one list, keep them equal.
+ * Jellybean design tokens, from the Bran.Tech Design System v1 ("secure, precise, a little
+ * old-school"): cool-grey working surface, a near-black brand panel, one signal red, earth tones
+ * for status and tags, terminal-style mono accents. Generated: the dark values appear twice
+ * (prefers-color-scheme + [data-theme='dark']) and must stay equal. `data-theme` forces a theme
+ * for a subtree (the component gallery shows both).
  */
 :root,
 [data-theme='light'] {
   color-scheme: light;
 
-  /* Neutral scale: 0 = surface … 900 = strongest text. "Sugar" greys with a faint warm-pink tint. */
+  /* Bran.Tech Design System v1 — named tokens (values from the system's colour table). */
+  --ds-surface: #f5f6f8; /* page background behind content */
+  --ds-surface-raised: #ffffff; /* inputs, cards, menus */
+  --ink: #0e1116; /* headings and primary text */
+  --ink-strong: #1b1f27; /* form labels */
+  --ink-muted: #4a5160; /* secondary text, helper copy */
+  --ink-subtle: #5e6573; /* captions, icons in inputs (4.5:1 on surface) */
+  --placeholder: #8a909c; /* input placeholder only, never content */
+  --ds-border: #cdd1d9; /* input and control borders */
+  --divider: #dde0e6; /* hairline dividers */
+  --primary: #d92d3a; /* signal red: the one main action per view, logo tile, focus */
+  --primary-hover: #b91c2a;
+  --on-primary: #ffffff;
+  --link: #c0262f; /* inline links, text buttons, error text */
+  --link-hover: #961c24;
+  --inverse: #0e1116; /* second solid action; inverts per theme */
+  --on-inverse: #ffffff;
+  --panel: #0f0e11; /* the brand panel (sidebar, image bands): same in both themes */
+  --panel-line: #4a3a40; /* network lines, chip borders, dot grids on the panel */
+  --panel-text: #b8b0b3; /* body text on the panel (8.9:1) */
+  --panel-heading: #f2eced; /* headings and terminal text on the panel */
+  --panel-tag: #d6ced0; /* outline tag text on the panel */
+  --panel-glow: #241114; /* inner fill of the key node and raised shapes on the panel */
+  --panel-node: #8a5a62; /* idle node outlines */
+  --panel-hover: rgb(242 236 237 / 6%);
+  --panel-active: rgb(242 236 237 / 10%);
+  --panel-edge: transparent; /* hairline between panel and surface (dark only) */
+  --highlight: #ff8a7a; /* coral: terminal prompts, live paths, active nodes — panel only */
+  --terracotta: #b4532a; /* earth: warm accent, highlighted category */
+  --ochre: #b7842a; /* earth: warnings and attention (ink text on its fill) */
+  --moss: #5b6b34; /* earth: success / verified */
+  --sand: #e6d8c0; /* earth: soft ground behind badges and notices */
+  --bark: #6b4a33; /* earth: deep neutral accent, secondary series */
+  --on-sand: #4a3524; /* text on sand */
+  --on-earth: #ffffff; /* text on moss / terracotta / bark fills (surface-raised) */
+  --on-ochre: #0e1116; /* text on ochre */
+
+  /* Neutral scale. Light: slight blue bias. Dark: warm plum bias. */
   --n-0: #ffffff;
-  --n-25: #fdfbfb;
-  --n-50: #f8f5f5;
-  --n-100: #f1ecec;
-  --n-200: #e6dfe0;
-  --n-300: #d4cbcd;
-  --n-400: #aaa0a3;
-  --n-500: #83797d;
-  --n-600: #6d6367;
-  --n-700: #4b4246;
-  --n-800: #2f282b;
-  --n-900: #1f191c;
+  --n-25: #fafbfc;
+  --n-50: #f5f6f8;
+  --n-100: #eceef2;
+  --n-200: #dde0e6;
+  --n-300: #cdd1d9;
+  --n-400: #8a909c;
+  --n-500: #5e6573;
+  --n-600: #4a5160;
+  --n-700: #2a2f39;
+  --n-800: #1b1f27;
+  --n-900: #0e1116;
 
-  /* Semantic surfaces and text. */
-  --bg: var(--n-50);
-  --surface: var(--n-0);
-  --surface-raised: var(--n-0);
-  --surface-sunken: var(--n-100);
-  --surface-hover: rgb(80 20 50 / 4.5%);
-  --surface-active: rgb(80 20 50 / 8%);
-  --text: var(--n-900);
-  --text-muted: var(--n-600);
-  --text-faint: var(--n-400);
+  /* App roles, mapped onto the design system. */
+  --bg: var(--ds-surface);
+  --surface: var(--ds-surface-raised);
+  --surface-raised: var(--ds-surface-raised);
+  --surface-sunken: #eceef2;
+  --surface-hover: rgb(14 17 22 / 5%);
+  --surface-active: rgb(14 17 22 / 9%);
+  --text: var(--ink);
+  --text-muted: var(--ink-muted);
+  --text-faint: var(--ink-subtle);
   --muted: var(--text-muted);
-  --border: var(--n-200);
-  --border-strong: var(--n-300);
-  --overlay: rgb(40 16 28 / 32%);
+  --border: var(--divider); /* cards and hairlines (borders, not shadows) */
+  --border-strong: var(--ds-border); /* controls */
+  --overlay: rgb(14 17 22 / 40%);
+  --accent: var(--primary);
+  --accent-hover: var(--primary-hover);
+  --accent-soft: rgb(217 45 58 / 9%);
+  --accent-contrast: var(--on-primary);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--primary); /* 2px primary ring, 2px offset */
 
-  /* Candy colours: the jellybean jar. Used for art, arch accents and status. */
-  --candy-cherry: #e5383b;
-  --candy-tangerine: #f76707;
-  --candy-lemon: #fcc419;
-  --candy-lime: #51cf66;
-  --candy-blueberry: #4c6ef5;
-  --candy-grape: #9c36b5;
-  --candy-berry: #d6336c;
-  /* The shine on a bean. */
-  --gloss: rgb(255 255 255 / 60%);
-  /* Shine on OS tiles and how strongly the hero's backdrop beans show. */
-  --tile-shine: 55%;
-  --scatter-opacity: 0.22;
+  /* Architecture tags: ARM = terracotta, x86 = bark (earth fills; tags are never red). */
+  --accent-arm: var(--terracotta);
+  --accent-arm-soft: var(--terracotta);
+  --accent-arm-text: var(--on-earth);
+  --accent-x86: var(--bark);
+  --accent-x86-soft: var(--bark);
+  --accent-x86-text: var(--on-earth);
 
-  /* Architecture accents: ARM = tangerine bean, x86 = blueberry bean. */
-  --accent-arm: #e8590c;
-  --accent-arm-soft: #fff0e3;
-  --accent-arm-text: #b8440a;
-  --accent-x86: #4263eb;
-  --accent-x86-soft: #eaeeff;
-  --accent-x86-text: #3049c8;
-
-  /* App accent (focus rings, primary buttons, selection): bubblegum pink, kept apart from the cherry-red danger. */
-  --accent: #d6336c;
-  --accent-hover: #c2255c;
-  --accent-soft: #ffe8f1;
-  --accent-contrast: #ffffff;
-  --focus-ring: 0 0 0 3px rgb(230 73 128 / 32%);
-
-  /* Status: lime, lemon, cherry. */
-  --success: #2b8a3e;
-  --success-soft: #e6f7e9;
-  --warning: #c27c00;
-  --warning-soft: #fff5d6;
-  --danger: #c41e1e;
-  --danger-hover: #a31515;
-  --danger-contrast: #ffffff;
-  --danger-soft: #ffe7e7;
+  /* Status: moss = success, ochre = attention, red = errors. */
+  --success: var(--moss);
+  --success-soft: rgb(91 107 52 / 12%);
+  --warning: var(--ochre);
+  --warning-soft: var(--sand);
+  --danger: var(--link);
+  --danger-hover: var(--link-hover);
+  --danger-contrast: var(--on-primary);
+  --danger-soft: rgb(217 45 58 / 9%);
   --ok: var(--success);
   --warn: var(--warning);
 
-  --shadow-sm: 0 1px 2px rgb(60 20 40 / 7%);
-  --shadow-md: 0 2px 8px rgb(60 20 40 / 8%), 0 1px 2px rgb(60 20 40 / 5%);
-  --shadow-lg: 0 14px 36px rgb(60 20 40 / 16%), 0 2px 6px rgb(60 20 40 / 6%);
+  /* No drop shadows: separation comes from borders. */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
 
-  /* OS mark tiles (OsIcon): pastel candy. */
-  --os-linux-fg: #2b2b30;
-  --os-linux-bg: #fff3bf;
-  --os-linux-detail: #fff3bf;
-  --os-windows-fg: #3b5bdb;
-  --os-windows-bg: #e3eaff;
-  --os-windows-detail: #e3eaff;
-  --os-bsd-fg: #c92a2a;
-  --os-bsd-bg: #ffe0e0;
-  --os-bsd-detail: #ffe0e0;
-  --os-generic-fg: #862e9c;
-  --os-generic-bg: #f6e8fb;
-  --os-generic-detail: #f6e8fb;
+  /* OS mark tiles: sand ground, earth-toned marks. */
+  --os-linux-fg: var(--on-sand);
+  --os-linux-bg: var(--sand);
+  --os-linux-detail: var(--sand);
+  --os-windows-fg: var(--bark);
+  --os-windows-bg: var(--sand);
+  --os-windows-detail: var(--sand);
+  --os-bsd-fg: var(--terracotta);
+  --os-bsd-bg: var(--sand);
+  --os-bsd-detail: var(--sand);
+  --os-generic-fg: var(--ink-muted);
+  --os-generic-bg: var(--sand);
+  --os-generic-detail: var(--sand);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    /* Neutral scale: liquorice — near-black with a plum tint. */
-    --n-0: #17131a;
-    --n-25: #1a161d;
-    --n-50: #1d1820;
-    --n-100: #252028;
-    --n-200: #3b3440;
-    --n-300: #4b4350;
-    --n-400: #716877;
-    --n-500: #918898;
-    --n-600: #a69eab;
-    --n-700: #cbc4cf;
-    --n-800: #e8e3ea;
-    --n-900: #f5f1f6;
+    /* Bran.Tech Design System v1 — named tokens (values from the system's colour table). */
+    --ds-surface: #16151a;
+    --ds-surface-raised: #1e1d23;
+    --ink: #f5f0f1;
+    --ink-strong: #e4dfe1;
+    --ink-muted: #a8a2a6;
+    --ink-subtle: #8e888c;
+    --placeholder: #857f87;
+    --ds-border: #36333b;
+    --divider: #2e2c33;
+    --primary: #d92d3a;
+    --primary-hover: #c41f2c;
+    --on-primary: #ffffff;
+    --link: #ff6b6b;
+    --link-hover: #ff9494;
+    --inverse: #f2eced;
+    --on-inverse: #16151a;
+    --panel: #0f0e11;
+    --panel-line: #4a3a40;
+    --panel-text: #b8b0b3;
+    --panel-heading: #f2eced;
+    --panel-tag: #d6ced0;
+    --panel-glow: #241114;
+    --panel-node: #8a5a62;
+    --panel-hover: rgb(242 236 237 / 6%);
+    --panel-active: rgb(242 236 237 / 10%);
+    --panel-edge: #26242b;
+    --highlight: #ff8a7a;
+    --terracotta: #d0714a;
+    --ochre: #d9a441;
+    --moss: #8fa35a;
+    --sand: #3a3128;
+    --bark: #a67c5b;
+    --on-sand: #e6d8c0;
+    --on-earth: #1e1d23;
+    --on-ochre: #0e1116;
 
-    --bg: var(--n-50);
-    --surface: #2a2430;
-    --surface-raised: #322b38;
-    --surface-sunken: #211c25;
-    --surface-hover: rgb(255 230 245 / 6%);
-    --surface-active: rgb(255 230 245 / 10%);
-    --text: var(--n-900);
-    --text-muted: var(--n-600);
-    --text-faint: var(--n-400);
+    /* Neutral scale. Light: slight blue bias. Dark: warm plum bias. */
+    --n-0: #121116;
+    --n-25: #141318;
+    --n-50: #16151a;
+    --n-100: #1e1d23;
+    --n-200: #2e2c33;
+    --n-300: #36333b;
+    --n-400: #857f87;
+    --n-500: #8e888c;
+    --n-600: #a8a2a6;
+    --n-700: #c9c3c6;
+    --n-800: #e4dfe1;
+    --n-900: #f5f0f1;
+
+    /* App roles, mapped onto the design system. */
+    --bg: var(--ds-surface);
+    --surface: var(--ds-surface-raised);
+    --surface-raised: var(--ds-surface-raised);
+    --surface-sunken: #121116;
+    --surface-hover: rgb(245 240 241 / 6%);
+    --surface-active: rgb(245 240 241 / 10%);
+    --text: var(--ink);
+    --text-muted: var(--ink-muted);
+    --text-faint: var(--ink-subtle);
     --muted: var(--text-muted);
-    --border: var(--n-200);
-    --border-strong: var(--n-300);
-    --overlay: rgb(0 0 0 / 55%);
+    --border: var(--divider);
+    --border-strong: var(--ds-border);
+    --overlay: rgb(0 0 0 / 60%);
+    --accent: var(--primary);
+    --accent-hover: var(--primary-hover);
+    --accent-soft: rgb(217 45 58 / 16%);
+    --accent-contrast: var(--on-primary);
+    --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--primary);
 
-    --candy-cherry: #ff6b6b;
-    --candy-tangerine: #ff922b;
-    --candy-lemon: #ffd43b;
-    --candy-lime: #69db7c;
-    --candy-blueberry: #748ffc;
-    --candy-grape: #da77f2;
-    --candy-berry: #f06595;
-    --gloss: rgb(255 255 255 / 45%);
-    --tile-shine: 7%;
-    --scatter-opacity: 0.34;
+    /* Architecture tags: ARM = terracotta, x86 = bark (earth fills; tags are never red). */
+    --accent-arm: var(--terracotta);
+    --accent-arm-soft: var(--terracotta);
+    --accent-arm-text: var(--on-earth);
+    --accent-x86: var(--bark);
+    --accent-x86-soft: var(--bark);
+    --accent-x86-text: var(--on-earth);
 
-    --accent-arm: #ff922b;
-    --accent-arm-soft: rgb(255 146 43 / 16%);
-    --accent-arm-text: #ffb470;
-    --accent-x86: #748ffc;
-    --accent-x86-soft: rgb(116 143 252 / 18%);
-    --accent-x86-text: #a5b6ff;
-
-    --accent: #f783ac;
-    --accent-hover: #faa2c1;
-    --accent-soft: rgb(240 101 149 / 16%);
-    --accent-contrast: #2d0a18;
-    --focus-ring: 0 0 0 3px rgb(247 131 172 / 40%);
-
-    --success: #69db7c;
-    --success-soft: rgb(105 219 124 / 14%);
-    --warning: #ffd43b;
-    --warning-soft: rgb(255 212 59 / 14%);
-    --danger: #fa5252;
-    --danger-hover: #ff6b6b;
-    --danger-contrast: #2b0a0a;
-    --danger-soft: rgb(255 107 107 / 15%);
+    /* Status: moss = success, ochre = attention, red = errors. */
+    --success: var(--moss);
+    --success-soft: rgb(143 163 90 / 16%);
+    --warning: var(--ochre);
+    --warning-soft: var(--sand);
+    --danger: var(--link);
+    --danger-hover: var(--link-hover);
+    --danger-contrast: var(--on-primary);
+    --danger-soft: rgb(217 45 58 / 16%);
     --ok: var(--success);
     --warn: var(--warning);
 
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
-    --shadow-md: 0 2px 8px rgb(0 0 0 / 45%);
-    --shadow-lg: 0 16px 40px rgb(0 0 0 / 55%), 0 2px 6px rgb(0 0 0 / 40%);
+    /* No drop shadows: separation comes from borders. */
+    --shadow-sm: none;
+    --shadow-md: none;
+    --shadow-lg: none;
 
-    --os-linux-fg: #fff3bf;
-    --os-linux-bg: #3d3520;
-    --os-linux-detail: #3d3520;
-    --os-windows-fg: #91a7ff;
-    --os-windows-bg: #232c4d;
-    --os-windows-detail: #232c4d;
-    --os-bsd-fg: #ff8787;
-    --os-bsd-bg: #4a2224;
-    --os-bsd-detail: #4a2224;
-    --os-generic-fg: #e599f7;
-    --os-generic-bg: #3a2342;
-    --os-generic-detail: #3a2342;
+    /* OS mark tiles: sand ground, earth-toned marks. */
+    --os-linux-fg: var(--on-sand);
+    --os-linux-bg: var(--sand);
+    --os-linux-detail: var(--sand);
+    --os-windows-fg: var(--bark);
+    --os-windows-bg: var(--sand);
+    --os-windows-detail: var(--sand);
+    --os-bsd-fg: var(--terracotta);
+    --os-bsd-bg: var(--sand);
+    --os-bsd-detail: var(--sand);
+    --os-generic-fg: var(--ink-muted);
+    --os-generic-bg: var(--sand);
+    --os-generic-detail: var(--sand);
   }
 }
 
@@ -187,85 +240,115 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  /* Neutral scale: liquorice — near-black with a plum tint. */
-  --n-0: #17131a;
-  --n-25: #1a161d;
-  --n-50: #1d1820;
-  --n-100: #252028;
-  --n-200: #3b3440;
-  --n-300: #4b4350;
-  --n-400: #716877;
-  --n-500: #918898;
-  --n-600: #a69eab;
-  --n-700: #cbc4cf;
-  --n-800: #e8e3ea;
-  --n-900: #f5f1f6;
+  /* Bran.Tech Design System v1 — named tokens (values from the system's colour table). */
+  --ds-surface: #16151a;
+  --ds-surface-raised: #1e1d23;
+  --ink: #f5f0f1;
+  --ink-strong: #e4dfe1;
+  --ink-muted: #a8a2a6;
+  --ink-subtle: #8e888c;
+  --placeholder: #857f87;
+  --ds-border: #36333b;
+  --divider: #2e2c33;
+  --primary: #d92d3a;
+  --primary-hover: #c41f2c;
+  --on-primary: #ffffff;
+  --link: #ff6b6b;
+  --link-hover: #ff9494;
+  --inverse: #f2eced;
+  --on-inverse: #16151a;
+  --panel: #0f0e11;
+  --panel-line: #4a3a40;
+  --panel-text: #b8b0b3;
+  --panel-heading: #f2eced;
+  --panel-tag: #d6ced0;
+  --panel-glow: #241114;
+  --panel-node: #8a5a62;
+  --panel-hover: rgb(242 236 237 / 6%);
+  --panel-active: rgb(242 236 237 / 10%);
+  --panel-edge: #26242b;
+  --highlight: #ff8a7a;
+  --terracotta: #d0714a;
+  --ochre: #d9a441;
+  --moss: #8fa35a;
+  --sand: #3a3128;
+  --bark: #a67c5b;
+  --on-sand: #e6d8c0;
+  --on-earth: #1e1d23;
+  --on-ochre: #0e1116;
 
-  --bg: var(--n-50);
-  --surface: #2a2430;
-  --surface-raised: #322b38;
-  --surface-sunken: #211c25;
-  --surface-hover: rgb(255 230 245 / 6%);
-  --surface-active: rgb(255 230 245 / 10%);
-  --text: var(--n-900);
-  --text-muted: var(--n-600);
-  --text-faint: var(--n-400);
+  /* Neutral scale. Light: slight blue bias. Dark: warm plum bias. */
+  --n-0: #121116;
+  --n-25: #141318;
+  --n-50: #16151a;
+  --n-100: #1e1d23;
+  --n-200: #2e2c33;
+  --n-300: #36333b;
+  --n-400: #857f87;
+  --n-500: #8e888c;
+  --n-600: #a8a2a6;
+  --n-700: #c9c3c6;
+  --n-800: #e4dfe1;
+  --n-900: #f5f0f1;
+
+  /* App roles, mapped onto the design system. */
+  --bg: var(--ds-surface);
+  --surface: var(--ds-surface-raised);
+  --surface-raised: var(--ds-surface-raised);
+  --surface-sunken: #121116;
+  --surface-hover: rgb(245 240 241 / 6%);
+  --surface-active: rgb(245 240 241 / 10%);
+  --text: var(--ink);
+  --text-muted: var(--ink-muted);
+  --text-faint: var(--ink-subtle);
   --muted: var(--text-muted);
-  --border: var(--n-200);
-  --border-strong: var(--n-300);
-  --overlay: rgb(0 0 0 / 55%);
+  --border: var(--divider);
+  --border-strong: var(--ds-border);
+  --overlay: rgb(0 0 0 / 60%);
+  --accent: var(--primary);
+  --accent-hover: var(--primary-hover);
+  --accent-soft: rgb(217 45 58 / 16%);
+  --accent-contrast: var(--on-primary);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--primary);
 
-  --candy-cherry: #ff6b6b;
-  --candy-tangerine: #ff922b;
-  --candy-lemon: #ffd43b;
-  --candy-lime: #69db7c;
-  --candy-blueberry: #748ffc;
-  --candy-grape: #da77f2;
-  --candy-berry: #f06595;
-  --gloss: rgb(255 255 255 / 45%);
-  --tile-shine: 7%;
-  --scatter-opacity: 0.34;
+  /* Architecture tags: ARM = terracotta, x86 = bark (earth fills; tags are never red). */
+  --accent-arm: var(--terracotta);
+  --accent-arm-soft: var(--terracotta);
+  --accent-arm-text: var(--on-earth);
+  --accent-x86: var(--bark);
+  --accent-x86-soft: var(--bark);
+  --accent-x86-text: var(--on-earth);
 
-  --accent-arm: #ff922b;
-  --accent-arm-soft: rgb(255 146 43 / 16%);
-  --accent-arm-text: #ffb470;
-  --accent-x86: #748ffc;
-  --accent-x86-soft: rgb(116 143 252 / 18%);
-  --accent-x86-text: #a5b6ff;
-
-  --accent: #f783ac;
-  --accent-hover: #faa2c1;
-  --accent-soft: rgb(240 101 149 / 16%);
-  --accent-contrast: #2d0a18;
-  --focus-ring: 0 0 0 3px rgb(247 131 172 / 40%);
-
-  --success: #69db7c;
-  --success-soft: rgb(105 219 124 / 14%);
-  --warning: #ffd43b;
-  --warning-soft: rgb(255 212 59 / 14%);
-  --danger: #fa5252;
-  --danger-hover: #ff6b6b;
-  --danger-contrast: #2b0a0a;
-  --danger-soft: rgb(255 107 107 / 15%);
+  /* Status: moss = success, ochre = attention, red = errors. */
+  --success: var(--moss);
+  --success-soft: rgb(143 163 90 / 16%);
+  --warning: var(--ochre);
+  --warning-soft: var(--sand);
+  --danger: var(--link);
+  --danger-hover: var(--link-hover);
+  --danger-contrast: var(--on-primary);
+  --danger-soft: rgb(217 45 58 / 16%);
   --ok: var(--success);
   --warn: var(--warning);
 
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
-  --shadow-md: 0 2px 8px rgb(0 0 0 / 45%);
-  --shadow-lg: 0 16px 40px rgb(0 0 0 / 55%), 0 2px 6px rgb(0 0 0 / 40%);
+  /* No drop shadows: separation comes from borders. */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
 
-  --os-linux-fg: #fff3bf;
-  --os-linux-bg: #3d3520;
-  --os-linux-detail: #3d3520;
-  --os-windows-fg: #91a7ff;
-  --os-windows-bg: #232c4d;
-  --os-windows-detail: #232c4d;
-  --os-bsd-fg: #ff8787;
-  --os-bsd-bg: #4a2224;
-  --os-bsd-detail: #4a2224;
-  --os-generic-fg: #e599f7;
-  --os-generic-bg: #3a2342;
-  --os-generic-detail: #3a2342;
+  /* OS mark tiles: sand ground, earth-toned marks. */
+  --os-linux-fg: var(--on-sand);
+  --os-linux-bg: var(--sand);
+  --os-linux-detail: var(--sand);
+  --os-windows-fg: var(--bark);
+  --os-windows-bg: var(--sand);
+  --os-windows-detail: var(--sand);
+  --os-bsd-fg: var(--terracotta);
+  --os-bsd-bg: var(--sand);
+  --os-bsd-detail: var(--sand);
+  --os-generic-fg: var(--ink-muted);
+  --os-generic-bg: var(--sand);
+  --os-generic-detail: var(--sand);
 }
 
 /* Theme-independent tokens. */
@@ -281,31 +364,32 @@
   --space-10: 40px;
   --space-12: 48px;
 
-  /* Radii. Cards use --radius (12 px). */
-  --radius-sm: 6px;
-  --radius-md: 8px;
+  /* Radii (design system): 10 px inputs, 12 px buttons/cards/panels, pill tags. */
+  --radius-sm: 10px;
+  --radius-md: 12px;
   --radius: 12px;
   --radius-lg: 16px;
   --radius-full: 999px;
 
-  /* Type scale. */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  /* Rounded headings (SF Pro Rounded on macOS): soft, like a bean. */
-  --font-display: ui-rounded, 'SF Pro Rounded', var(--font-sans);
-  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-base: 13px;
-  --text-md: 14px;
-  --text-lg: 16px;
-  --text-xl: 20px;
-  --text-2xl: 26px;
+  /* Type (design system): Space Grotesk display, Open Sans text, JetBrains Mono terminal/mono. */
+  --font-display: 'Space Grotesk', 'Open Sans', system-ui, sans-serif;
+  --font-sans: 'Open Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --tracking-display: -0.02em;
+  --text-xs: 12px; /* tag */
+  --text-sm: 13px; /* small, code */
+  --text-base: 14px; /* label */
+  --text-md: 15px; /* body */
+  --text-lg: 17px; /* body-lg */
+  --text-xl: 24px; /* heading-md */
+  --text-2xl: 32px; /* heading-lg */
+  --text-terminal: 18px;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
-  --leading-tight: 1.25;
-  --leading-normal: 1.45;
+  --leading-tight: 1.2;
+  --leading-normal: 1.47;
 
   /* Motion. */
   --ease: cubic-bezier(0.2, 0, 0, 1);

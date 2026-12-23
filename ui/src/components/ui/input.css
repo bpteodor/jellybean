@@ -2,8 +2,9 @@
 .m-input {
   font: inherit;
   font-size: var(--text-base);
-  height: 30px;
-  padding: 0 var(--space-2);
+  /* Desktop density: the design system's 48 px is for login forms. */
+  height: 34px;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--surface-raised);
@@ -12,7 +13,7 @@
   transition: border-color var(--duration-fast) var(--ease);
 }
 .m-input::placeholder {
-  color: var(--text-faint);
+  color: var(--placeholder);
 }
 .m-input:focus-visible {
   outline: none;

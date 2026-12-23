@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.fix.7 |
+| Last completed subtask | M3.fix.8 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -434,7 +434,7 @@ user agrees, leaves them running in the background; restyle with the user's **Br
 - [x] **M3.fix.7** Quit warning keeps VMs running
   The quit/close warning's default answer is "Keep Running" (quit, VMs stay up in the background); Shut Down
   and Cancel remain; test.
-- [ ] **M3.fix.8** Bran.Tech tokens, fonts & base components
+- [x] **M3.fix.8** Bran.Tech tokens, fonts & base components
   tokens.css from the design system (surface/panel/ink/primary red/earth tones, light + dark), bundled
   Space Grotesk / Open Sans / JetBrains Mono, borders instead of shadows, 2px offset focus ring, radius
   10/12/pill, mono tags in earth tones, round status dots; base components restyled.
@@ -882,3 +882,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M3 COMPLETE · review fixes M3.fix.1–5 done, awaiting review — see docs/reviews/M3.md
 2026-12-23 · M3.fix.6 · delete_vm is refused with Busy while the VM runs (QEMU holds its disks); the UI already greys Move to Trash out; test
 2026-12-23 · M3.fix.7 · quit/close warning with running VMs now defaults to Keep Running (quit, VMs stay up in the background, reconnected on the next launch); Shut Down and Cancel remain; message reworded; README; test
+2026-12-23 · M3.fix.8 · Bran.Tech Design System v1 tokens (surface/panel/ink/primary red/link/inverse/earth tones, light + dark, generated), bundled Space Grotesk / Open Sans / JetBrains Mono (@fontsource, Latin only, OFL), no shadows (borders), 2px offset focus ring, radius 10/12/pill; base components: buttons radius 12 + inverse variant + red danger, mono earth-tone tags (errors as red outline), round status dots, 34 px inputs, neutral info toasts, earth OS tiles

@@ -17,13 +17,17 @@ body,
 body {
   background: var(--bg);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: rgb(217 45 58 / 22%);
 }
 code,
 pre {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
 }
-/* Headings and titles use the rounded display face. */
+/* Headings and titles: Space Grotesk 600 with tight tracking (design system "display"). */
 h1,
 h2,
 h3,
@@ -33,4 +37,6 @@ h3,
 .toolbar__title,
 .crash__title {
   font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-display);
 }

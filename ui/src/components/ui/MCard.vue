@@ -32,7 +32,6 @@ export default defineComponent({
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
   min-width: 0;
 }
 .m-card--pad-none {
@@ -49,10 +48,10 @@ export default defineComponent({
 }
 .m-card--interactive {
   cursor: pointer;
-  transition: box-shadow var(--duration) var(--ease);
+  transition: border-color var(--duration) var(--ease);
 }
 .m-card--interactive:hover {
-  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
 }
 .m-card__header {
   display: flex;

@@ -35,7 +35,8 @@ export default defineComponent({
 
 <style scoped>
 .m-toast {
-  --toast-tone: var(--accent);
+  /* Info is neutral: red is kept for the main action and errors. */
+  --toast-tone: var(--ink-muted);
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);

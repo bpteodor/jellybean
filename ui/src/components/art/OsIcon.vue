@@ -91,31 +91,10 @@ export default defineComponent({
   flex: none;
   align-items: center;
   justify-content: center;
-  position: relative;
-  overflow: hidden;
-  /* A soft candy tile with a sugar-glass shine. */
-  border-radius: 32%;
+  /* An earth-toned tile, like the design system's logo tile (radius-sm). */
+  border-radius: 26%;
   background: var(--os-generic-bg);
   color: var(--os-generic-fg);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / var(--tile-shine)),
-    inset 0 -2px 4px rgb(0 0 0 / 6%);
-}
-.os-icon::after {
-  content: '';
-  position: absolute;
-  top: 7%;
-  left: 12%;
-  width: 46%;
-  height: 22%;
-  border-radius: 50%;
-  background: linear-gradient(
-    to bottom,
-    rgb(255 255 255 / var(--tile-shine)),
-    rgb(255 255 255 / 0%)
-  );
-  transform: rotate(-14deg);
-  pointer-events: none;
 }
 .os-icon svg {
   width: 72%;

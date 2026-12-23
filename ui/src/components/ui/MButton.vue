@@ -16,7 +16,7 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
+export type ButtonVariant = 'primary' | 'secondary' | 'inverse' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 /** The app's push button. Variants: primary, secondary (default), ghost, danger. */
@@ -49,10 +49,9 @@ export default defineComponent({
   gap: var(--space-2);
   font: inherit;
   font-size: var(--text-base);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   line-height: 1;
-  /* Bean-round ends. */
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   cursor: pointer;
   white-space: nowrap;
@@ -66,17 +65,16 @@ export default defineComponent({
   box-shadow: var(--focus-ring);
 }
 .m-button:disabled {
-  opacity: 0.45;
-  filter: saturate(0.35);
+  opacity: 0.4;
   cursor: default;
 }
 .m-button--sm {
-  height: 26px;
+  height: 28px;
   padding: 0 var(--space-2);
   font-size: var(--text-sm);
 }
 .m-button--md {
-  height: 32px;
+  height: 34px;
   padding: 0 var(--space-3);
 }
 .m-button--lg {
@@ -87,14 +85,6 @@ export default defineComponent({
 .m-button--block {
   display: flex;
   width: 100%;
-}
-.m-button--primary,
-.m-button--danger {
-  /* Candy shine: a light top half and a thin inner highlight. */
-  background-image: linear-gradient(to bottom, rgb(255 255 255 / 20%), rgb(255 255 255 / 0%) 60%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 35%),
-    var(--shadow-sm);
 }
 .m-button--primary {
   background-color: var(--accent);
@@ -107,7 +97,14 @@ export default defineComponent({
   background: var(--surface-raised);
   color: var(--text);
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-sm);
+}
+/* The design system's second solid action: black in light, off-white in dark. */
+.m-button--inverse {
+  background-color: var(--inverse);
+  color: var(--on-inverse);
+}
+.m-button--inverse:not(:disabled):hover {
+  background-color: var(--ink-strong);
 }
 .m-button--secondary:not(:disabled):hover {
   background: var(--surface-hover);
@@ -120,11 +117,12 @@ export default defineComponent({
   background: var(--surface-hover);
 }
 .m-button--danger {
-  background-color: var(--danger);
-  color: var(--danger-contrast);
+  /* Red is reserved for the main action and errors: a destructive confirm is both. */
+  background-color: var(--primary);
+  color: var(--on-primary);
 }
 .m-button--danger:not(:disabled):hover {
-  background-color: var(--danger-hover);
+  background-color: var(--primary-hover);
 }
 .m-button :deep(svg) {
   width: 15px;

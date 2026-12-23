@@ -43,20 +43,13 @@ export default defineComponent({
 </script>
 
 <style scoped>
-/* A tiny jellybean: a tilted, slightly kidney-shaped oval with a shine. */
 .m-status-dot {
   display: inline-block;
   flex: none;
-  width: 11px;
+  width: 8px;
   height: 8px;
-  border-radius: 55% 45% 50% 50% / 60% 55% 45% 40%;
-  transform: rotate(-20deg);
-  background-color: var(--n-400);
-  background-image: radial-gradient(
-    ellipse 40% 32% at 34% 30%,
-    var(--gloss) 0 55%,
-    transparent 100%
-  );
+  border-radius: 50%;
+  background-color: var(--ink-subtle);
 }
 .m-status-dot--success {
   background-color: var(--success);
@@ -65,7 +58,7 @@ export default defineComponent({
   background-color: var(--warning);
 }
 .m-status-dot--danger {
-  background-color: var(--danger);
+  background-color: var(--primary);
 }
 .m-status-dot--accent {
   background-color: var(--accent);
