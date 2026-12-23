@@ -329,7 +329,7 @@ Goal: start, monitor and stop real QEMU processes for both architectures, withou
 Test: run `scripts/fetch-test-images.sh`; attach the Alpine ISO to an ARM VM and an x86 VM, start both
 and watch "login:" appear in the serial panel; pause/resume/shut down; kill QEMU from Activity Monitor
 and see the crash view; `scripts/e2e.sh` passes.
-- [ ] **M2 REVIEW — approved by user**
+- [x] **M2 REVIEW — approved by user**
 
 ---
 
@@ -451,7 +451,7 @@ user agrees, leaves them running in the background; restyle with the user's **Br
 ### M3 REVIEW (user)
 Test: light and dark mode; `/gallery`; list search, context menu, keyboard nav; start an Alpine VM from
 the detail page and see the boot in the Serial tab; Native/Emulated badge correct.
-- [ ] **M3 REVIEW — approved by user**
+- [x] **M3 REVIEW — approved by user**
 
 ---
 
@@ -521,7 +521,7 @@ Goal: users create and edit VMs entirely from the UI.
 ### M4 REVIEW (user)
 Test: create an ARM Linux VM and an x86 Linux VM using only the wizard; edit settings and watch the
 command-line preview; clone one; start them and follow the boot in the Serial tab.
-- [ ] **M4 REVIEW — approved by user**
+- [x] **M4 REVIEW — approved by user**
 
 ---
 
