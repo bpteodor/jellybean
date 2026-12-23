@@ -5,6 +5,19 @@ Measurements behind the QEMU defaults Jellybean picks. All numbers come from one
 wall-clock times, so expect a few percent of noise; each is the median of three runs
 unless noted.
 
+## Summary: what Jellybean uses
+
+| Setting | Default | Why |
+|---|---|---|
+| TCG threading | `-accel tcg,thread=multi` | 12 % faster boot than single-threaded |
+| TCG translation cache | QEMU default | `tb-size` 256 MiB–2 GiB made no difference |
+| x86 CPU under TCG ("Best available") | `qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+3dnowprefetch` | x86-64-v2, ~15 % faster boot than `max` |
+| x86 CPU under TCG for Windows presets | `max` | compatibility first |
+| CPU on the hypervisor | `host` | the Mac's own CPU |
+| Disk cache | writeback (QEMU default) | ~2× faster writes than `cache=none`; flushes honoured |
+| Disk AIO | threads (QEMU default) | the only engine on macOS |
+| VirtIO disks | one `iothread` each | +65 % random reads, +43 % random writes |
+
 ## x86 guests under emulation (TCG)
 
 **Benchmark:** the Alpine 3.25.1 "virt" x86_64 live ISO, from QEMU start to the
