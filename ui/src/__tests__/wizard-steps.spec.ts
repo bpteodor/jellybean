@@ -14,6 +14,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 
 import ModeStep from '../components/wizard/steps/ModeStep.vue'
 import OsStep from '../components/wizard/steps/OsStep.vue'
+import BootStep from '../components/wizard/steps/BootStep.vue'
 import { useVmsStore } from '../stores/vms'
 import { useWizardStore } from '../stores/wizard'
 
@@ -74,5 +75,39 @@ describe('OsStep', () => {
     expect(wizard.draft?.os).toBe('windows')
     expect(w.get('[data-test="windows-note"]').text()).toContain('virtio-win')
     expect(w.get('[data-test="os-windows"]').attributes('aria-checked')).toBe('true')
+  })
+})
+
+describe('BootStep', () => {
+  it('picks an ISO or a disk image with the file dialog and offers BIOS only on x86', async () => {
+    const wizard = useWizardStore()
+    await wizard.chooseMode('virtualize')
+    await wizard.chooseOs('linux')
+    const w = mount(BootStep)
+    expect(w.find('[data-test="boot-firmware"]').exists()).toBe(false) // ARM: UEFI only
+    dialogOpen.mockResolvedValueOnce('/Users/me/alpine.iso')
+    await w.get('[data-test="choose-iso"]').trigger('click')
+    await flushPromises()
+    expect(wizard.isoPath).toBe('/Users/me/alpine.iso')
+    expect(w.get('[data-test="iso-path"]').text()).toBe('alpine.iso')
+    expect(wizard.valid.boot).toBe(true)
+
+    await w.get('[data-test="boot-import"]').trigger('click')
+    expect(wizard.valid.boot).toBe(false)
+    dialogOpen.mockResolvedValueOnce(null) // cancelled
+    await w.get('[data-test="choose-disk"]').trigger('click')
+    await flushPromises()
+    expect(wizard.importPath).toBeNull()
+    dialogOpen.mockResolvedValueOnce('/vms/old.vmdk')
+    await w.get('[data-test="choose-disk"]').trigger('click')
+    await flushPromises()
+    expect(wizard.importPath).toBe('/vms/old.vmdk')
+
+    await wizard.chooseMode('emulate')
+    await flushPromises()
+    const select = w.get('[data-test="boot-firmware"] select')
+    ;(select.element as HTMLSelectElement).value = '1'
+    await select.trigger('change')
+    expect(wizard.draft?.system.firmware).toBe('bios')
   })
 })

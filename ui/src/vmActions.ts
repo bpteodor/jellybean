@@ -7,12 +7,12 @@ import { useToastsStore } from './stores/toasts'
 import { useVmsStore, type VmConfig } from './stores/vms'
 
 /** File types offered by "Attach ISO…". */
-const ISO_FILTERS = [
+export const ISO_FILTERS = [
   { name: 'Disc images', extensions: ['iso', 'img'] },
   { name: 'All files', extensions: ['*'] },
 ]
 /** File types offered by "Import Disk…" (anything qemu-img can read). */
-const DISK_FILTERS = [
+export const DISK_FILTERS = [
   { name: 'Disk images', extensions: ['qcow2', 'img', 'raw', 'vmdk', 'vdi', 'vhd', 'vhdx'] },
   { name: 'All files', extensions: ['*'] },
 ]
