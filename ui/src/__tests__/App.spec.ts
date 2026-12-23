@@ -72,6 +72,16 @@ describe('App', () => {
     await flushPromises()
     await wrapper.get('[data-test="open-prefs"]').trigger('click')
     expect(useLayoutStore(pinia).prefsOpen).toBe(true)
+    useLayoutStore(pinia).openPrefs(false)
+    await flushPromises()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
+    await flushPromises()
+    expect(document.querySelector('[data-test="palette"]')).not.toBeNull()
+    ;(document.querySelector('[data-test="palette-about-host"]') as HTMLElement).click()
+    await flushPromises()
+    expect(document.querySelector('[data-test="palette"]')).toBeNull()
+    expect(useLayoutStore(pinia).hostOpen).toBe(true)
     wrapper.unmount()
   })
 

@@ -82,6 +82,7 @@
     <CloneDialog />
     <HostDialog :open="hostOpen" @update:open="openHost" />
     <PreferencesDialog :open="prefsOpen" @update:open="openPrefs" />
+    <CommandPalette v-model:open="paletteOpen" :commands="paletteCommands" />
     <MToastStack />
   </div>
 </template>
@@ -101,6 +102,8 @@ import { Info, PanelLeft, Settings } from 'lucide-vue-next'
 import PreferencesDialog from './components/prefs/PreferencesDialog.vue'
 import { usePrefsStore } from './stores/prefs'
 import HostDialog from './components/shell/HostDialog.vue'
+import CommandPalette from './components/shell/CommandPalette.vue'
+import { paletteCommands, type PaletteCommand } from './palette'
 import NewVmFlow from './components/wizard/NewVmFlow.vue'
 import CloneDialog from './components/shell/CloneDialog.vue'
 import OpsIndicator from './components/shell/OpsIndicator.vue'
@@ -123,6 +126,7 @@ export default defineComponent({
   components: {
     AppMark,
     AppToolbar,
+    CommandPalette,
     HostDialog,
     Info,
     MIconButton,
@@ -144,6 +148,7 @@ export default defineComponent({
       sidebarMin: SIDEBAR_MIN,
       sidebarMax: SIDEBAR_MAX,
       sidebarDefault: SIDEBAR_DEFAULT,
+      paletteOpen: false,
     }
   },
   computed: {
@@ -157,7 +162,26 @@ export default defineComponent({
       'prefsOpen',
       'pendingVmPage',
     ]),
-    ...mapState(useVmsStore, ['runOf', 'selectedId', 'selected']),
+    ...mapState(useVmsStore, ['runOf', 'selectedId', 'selected', 'vms']),
+    paletteCommands(): PaletteCommand[] {
+      const vms = this.vms.flatMap((e) =>
+        e.config
+          ? [{ id: e.config.id, name: e.config.name, state: this.runOf(e.config.id).state.state }]
+          : [],
+      )
+      return paletteCommands(vms, {
+        openVm: (id) => void this.$router.push({ name: 'vm', params: { id } }),
+        start: (id, name) => void runVmAction('start', id, name),
+        stop: (id, name) => void runVmAction('stop', id, name),
+        console: (id) => void this.openConsole(id),
+        settings: (id) => void this.openSettings(id),
+        newVm: () => this.openNewVm(),
+        importArchive: () => void this.importArchive(),
+        addExisting: () => void this.addExisting(),
+        preferences: () => this.openPrefs(),
+        aboutHost: () => this.openHost(),
+      })
+    },
     selectedName(): string | null {
       return this.selected?.config?.name ?? null
     },
@@ -225,6 +249,7 @@ export default defineComponent({
       'openHost',
       'openPrefs',
       'openSettings',
+      'openConsole',
       'clearPendingVmPage',
     ]),
     onResize() {
@@ -232,9 +257,13 @@ export default defineComponent({
     },
     /** ⌘, (Ctrl+, elsewhere) opens Preferences. */
     onShortcut(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === ',') {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      if (event.key === ',') {
         event.preventDefault()
         this.openPrefs()
+      } else if (event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        this.paletteOpen = !this.paletteOpen
       }
     },
     isStoppedState,
