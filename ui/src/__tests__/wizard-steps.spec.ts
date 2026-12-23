@@ -15,6 +15,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 import ModeStep from '../components/wizard/steps/ModeStep.vue'
 import OsStep from '../components/wizard/steps/OsStep.vue'
 import BootStep from '../components/wizard/steps/BootStep.vue'
+import HardwareStep, { memoryText } from '../components/wizard/steps/HardwareStep.vue'
 import { useVmsStore } from '../stores/vms'
 import { useWizardStore } from '../stores/wizard'
 
@@ -109,5 +110,38 @@ describe('BootStep', () => {
     ;(select.element as HTMLSelectElement).value = '1'
     await select.trigger('change')
     expect(wizard.draft?.system.firmware).toBe('bios')
+  })
+})
+
+describe('HardwareStep', () => {
+  it('limits the sliders to the host and marks the recommended values', async () => {
+    const wizard = useWizardStore()
+    await wizard.chooseMode('virtualize')
+    await wizard.chooseOs('linux')
+    const w = mount(HardwareStep)
+    const cores = w.get('[data-test="hw-cores"] input')
+    expect(cores.attributes('max')).toBe('8')
+    expect(w.get('[data-test="hw-cores"]').text()).toContain('2 cores')
+    expect(w.get('[data-test="hw-cores"] .m-slider__mark').text()).toBe('recommended')
+    const memory = w.get('[data-test="hw-memory"] input')
+    expect(memory.attributes('min')).toBe('512')
+    expect(memory.attributes('max')).toBe('13056') // 80 % of 16 GB, in 256 MiB steps
+    expect(w.get('[data-test="hw-memory"]').text()).toContain('2 GB')
+
+    ;(cores.element as HTMLInputElement).value = '4'
+    await cores.trigger('input')
+    ;(memory.element as HTMLInputElement).value = '1536'
+    await memory.trigger('input')
+    expect(wizard.draft?.system.cores).toBe(4)
+    expect(wizard.draft?.system.memory_mib).toBe(1536)
+    expect(w.get('[data-test="hw-memory"]').text()).toContain('1.5 GB')
+    expect(wizard.valid.hardware).toBe(true)
+  })
+
+  it('formats memory sizes', () => {
+    expect(memoryText(512)).toBe('512 MB')
+    expect(memoryText(1280)).toBe('1.25 GB')
+    expect(memoryText(8192)).toBe('8 GB')
+    expect(memoryText(13056)).toBe('12.8 GB')
   })
 })

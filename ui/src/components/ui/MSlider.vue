@@ -1,25 +1,36 @@
 <template>
   <MField :label="label" :input-id="id" :hint="hint">
-    <input
-      :id="id"
-      class="m-slider"
-      type="range"
-      :value="modelValue"
-      :min="min"
-      :max="max"
-      :step="step"
-      :disabled="disabled"
-      :aria-label="label ? undefined : ariaLabel"
-      :aria-valuetext="valueText"
-      :style="{ '--fill': `${fillPercent}%` }"
-      @input="onInput"
-    />
+    <span class="m-slider__track">
+      <input
+        :id="id"
+        class="m-slider"
+        type="range"
+        :value="modelValue"
+        :min="min"
+        :max="max"
+        :step="step"
+        :disabled="disabled"
+        :aria-label="label ? undefined : ariaLabel"
+        :aria-valuetext="valueText"
+        :style="{ '--fill': `${fillPercent}%` }"
+        @input="onInput"
+      />
+      <span v-if="marks.length" class="m-slider__marks" aria-hidden="true">
+        <span
+          v-for="mark in marks"
+          :key="mark.value"
+          class="m-slider__mark"
+          :style="{ left: `${percentOf(mark.value)}%` }"
+          >{{ mark.label }}</span
+        >
+      </span>
+    </span>
     <span v-if="showValue" class="m-slider__value">{{ valueText }}</span>
   </MField>
 </template>
 
 <script lang="ts">
-import { defineComponent } from 'vue'
+import { defineComponent, type PropType } from 'vue'
 import MField from './MField.vue'
 import { uid } from './uid'
 
@@ -37,6 +48,10 @@ export default defineComponent({
     unit: { type: String, default: '' },
     hint: { type: String, default: '' },
     showValue: { type: Boolean, default: true },
+    /** Labelled ticks under the track, e.g. a recommended value. */
+    marks: { type: Array as PropType<{ value: number; label: string }[]>, default: () => [] },
+    /** Formats the shown value (and aria-valuetext); overrides `unit`. */
+    format: { type: Function as PropType<(value: number) => string>, default: null },
     disabled: { type: Boolean, default: false },
   },
   emits: {
@@ -47,15 +62,19 @@ export default defineComponent({
   },
   computed: {
     valueText(): string {
+      if (this.format) return this.format(this.modelValue)
       return this.unit ? `${this.modelValue} ${this.unit}` : String(this.modelValue)
     },
     fillPercent(): number {
-      const span = this.max - this.min
-      if (span <= 0) return 0
-      return Math.min(100, Math.max(0, ((this.modelValue - this.min) / span) * 100))
+      return this.percentOf(this.modelValue)
     },
   },
   methods: {
+    percentOf(value: number): number {
+      const span = this.max - this.min
+      if (span <= 0) return 0
+      return Math.min(100, Math.max(0, ((value - this.min) / span) * 100))
+    },
     onInput(event: Event) {
       const value = Number((event.target as HTMLInputElement).value)
       if (Number.isFinite(value)) this.$emit('update:modelValue', value)
@@ -65,6 +84,37 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.m-slider__track {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 120px;
+}
+.m-slider__marks {
+  position: relative;
+  height: 16px;
+  margin: 0 8px;
+}
+.m-slider__mark {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  padding-top: 6px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.m-slider__mark::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1px;
+  height: 5px;
+  background: var(--ink-subtle);
+}
 .m-slider {
   flex: 1;
   min-width: 120px;

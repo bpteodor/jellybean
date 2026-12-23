@@ -44,6 +44,8 @@ export const useWizardStore = defineStore('wizard', {
     sharedDir: null as { path: string; readOnly: boolean } | null,
     /** The user typed a name: stop suggesting one. */
     nameEdited: false,
+    /** What the OS preset suggests, shown as marks on the sliders. */
+    recommended: null as { cores: number; memoryMib: number } | null,
     loadingPreset: false,
     error: null as string | null,
   }),
@@ -126,6 +128,10 @@ export const useWizardStore = defineStore('wizard', {
         const preset = await call(commands.vmPreset, arch, os)
         const name = this.nameEdited && this.draft ? this.draft.name : this.suggestName(arch, os)
         this.draft = { ...preset.config, name }
+        this.recommended = {
+          cores: preset.config.system.cores,
+          memoryMib: preset.config.system.memory_mib,
+        }
         this.diskGib = Math.max(DEFAULT_DISK_GIB, preset.disk_gib)
       } catch (error) {
         this.draft = null

@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.2.3 |
+| Last completed subtask | M4.2.4 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -473,7 +473,7 @@ Goal: users create and edit VMs entirely from the UI.
   Linux / Windows / Other cards; applies the matching preset; Windows shows a short drivers note.
 - [x] **M4.2.3** Boot media
   Pick an ISO (file dialog) or "Import existing disk image"; firmware choice UEFI/BIOS on x86 only.
-- [ ] **M4.2.4** Hardware
+- [x] **M4.2.4** Hardware
   Cores slider (1…host cores) and memory slider (512 MiB…80 % host RAM) with recommended marks.
 - [ ] **M4.2.5** Storage
   New disk size (default 64 GiB) with free-space check, or skip if a disk was imported.
@@ -893,3 +893,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.2.1 · wizard step 1: two large WizardChoice cards (radio semantics) — Virtualize <host arch> (hypervisor, tagged fast when native) and Emulate <other arch> (TCG, tagged slower) — set the draft's architecture; NewVmFlow wires the wizard store to the stepper; shared step styles; tests
 2026-12-23 · M4.2.2 · wizard step 2: Linux / Windows / Other cards with their OS marks; picking one applies the matching preset to the draft; Windows shows a short virtio-win drivers note (TPM/Secure Boot in M7); tests
 2026-12-23 · M4.2.3 · wizard step 3: boot from an installer/live ISO or an existing disk image (file dialogs, chosen file shown), or nothing for now; firmware UEFI / BIOS choice on x86 VMs only; tests
+2026-12-23 · M4.2.4 · wizard step 4: cores slider (1…host cores) and memory slider (512 MiB…80 % of host RAM, 256 MiB steps) with 'recommended' marks from the OS preset; MSlider gains marks and a format function; tests
