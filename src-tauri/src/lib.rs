@@ -75,6 +75,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::VmStateChanged,
             runner::VmThumbnail,
             runner::VmMedia,
+            runner::VmStats,
             serial::VmSerial,
             terminal::VmTerminal
         ])
@@ -133,6 +134,16 @@ pub fn run() {
                         Err(RecvError::Closed) => return,
                     }
                 }
+            });
+            // CPU and memory samples go to the UI as `vm-stats` events.
+            let handle = app.handle().clone();
+            let sampler = sup.clone();
+            tauri::async_runtime::spawn(async move {
+                sampler
+                    .sample_stats(jellybean_core::runner::STATS_INTERVAL, |stats| {
+                        let _ = runner::VmStats { stats }.emit(&handle);
+                    })
+                    .await;
             });
             // CD drive changes go to the UI as `vm-media` events.
             let handle = app.handle().clone();

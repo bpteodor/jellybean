@@ -8,7 +8,7 @@ use jellybean_core::library::Bundle;
 use jellybean_core::qemu::{build_args, pick_accel, AccelChoice, LaunchContext};
 use jellybean_core::runner::{
     lock, ports::allocate as console_ports, LaunchSpec, MediaState, ShutdownOutcome, Supervisor,
-    VmMediaEvent, VmState, VmStateEvent, SHUTDOWN_TIMEOUT, THUMB_FILE,
+    VmMediaEvent, VmSample, VmState, VmStateEvent, SHUTDOWN_TIMEOUT, THUMB_FILE,
 };
 use jellybean_core::{Error, Result};
 use serde::Serialize;
@@ -88,6 +88,13 @@ impl From<VmMediaEvent> for VmMedia {
             media: e.media,
         }
     }
+}
+
+/// CPU and memory use of every running VM's QEMU, sent every 2 s as `vm-stats`.
+#[derive(Debug, Clone, PartialEq, Serialize, Type, Event)]
+#[tauri_specta(event_name = "vm-stats")]
+pub struct VmStats {
+    pub stats: Vec<VmSample>,
 }
 
 /// What is in the CD drives of a running VM, as QEMU reports it (empty while it is

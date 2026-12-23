@@ -175,6 +175,7 @@ export const events = {
 	vmMedia: makeEvent<VmMedia_Serialize, VmMedia_Deserialize>("vm-media"),
 	vmSerial: makeEvent<VmSerial, VmSerial>("vm-serial"),
 	vmState: makeEvent<VmStateChanged_Serialize, VmStateChanged_Deserialize>("vm-state"),
+	vmStats: makeEvent<VmStats, VmStats>("vm-stats"),
 	vmTerminal: makeEvent<VmTerminal, VmTerminal>("vm-terminal"),
 	vmThumbnail: makeEvent<VmThumbnail, VmThumbnail>("vm-thumbnail"),
 };
@@ -894,6 +895,18 @@ export type VmPreset_Serialize = {
 	disk_gib: number,
 };
 
+/**  One sample of a VM's QEMU process. */
+export type VmSample = {
+	id: string,
+	/**
+	 *  CPU use in percent of one host core, like Activity Monitor (400 = four cores
+	 *  busy). The first sample of a run is 0: it needs two readings.
+	 */
+	cpu_percent: number | null,
+	/**  Resident memory of the QEMU process, in bytes. */
+	rss_bytes: number | null,
+};
+
 /**  New serial output of a VM. Sent to the UI as the `vm-serial` event. */
 export type VmSerial = {
 	id: string,
@@ -965,6 +978,11 @@ export type VmState_Serialize = { state: "stopped" } |
 code: number | null; 
 /**  The end of the QEMU log, to show why. */
 last_log_lines: string[] };
+
+/**  CPU and memory use of every running VM's QEMU, sent every 2 s as `vm-stats`. */
+export type VmStats = {
+	stats: VmSample[],
+};
 
 /**  Output of a VM's serial port for its terminal. Sent as the `vm-terminal` event. */
 export type VmTerminal = {

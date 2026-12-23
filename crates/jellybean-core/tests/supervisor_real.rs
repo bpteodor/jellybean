@@ -266,6 +266,18 @@ async fn swaps_cd_media_and_forwards_a_port_while_running() {
     let mut rx = sup.subscribe_media();
     sup.start(&bundle, &spec).unwrap();
     wait_for(&sup, id, VmState::Running).await;
+    // Live stats: the QEMU process is sampled.
+    let mut sampled = Vec::new();
+    let _ = tokio::time::timeout(
+        Duration::from_millis(700),
+        sup.sample_stats(Duration::from_millis(300), |s| sampled.push(s)),
+    )
+    .await;
+    assert!(sampled.len() >= 2, "{sampled:?}");
+    let last = &sampled.last().unwrap()[0];
+    assert_eq!(last.id, id);
+    assert!(last.rss_bytes > 32 << 20, "{last:?}");
+    assert!(last.cpu_percent >= 0.0, "{last:?}");
     // QEMU holds the forwarded port on loopback.
     assert!(std::net::TcpListener::bind(("127.0.0.1", host_port)).is_err());
     let media = |path: Option<&std::path::Path>, d: &str| MediaState {

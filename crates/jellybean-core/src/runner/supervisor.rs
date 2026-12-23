@@ -112,9 +112,9 @@ pub const CRASH_LOG_LINES: usize = 30;
 
 /// What the supervisor knows about one VM.
 #[derive(Debug)]
-struct Entry {
-    state: VmState,
-    pid: Option<u32>,
+pub(super) struct Entry {
+    pub(super) state: VmState,
+    pub(super) pid: Option<u32>,
     accel: Option<AccelChoice>,
     log: Option<PathBuf>,
     /// The app asked QEMU to go away, so an unclean exit is not a crash.
@@ -856,6 +856,11 @@ impl Supervisor {
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, Entry>> {
         self.vms.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// The VM table, for the sibling modules of the runner.
+    pub(super) fn lock_vms(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, Entry>> {
+        self.lock()
     }
 }
 
