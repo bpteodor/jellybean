@@ -13,8 +13,8 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 
 | Field | Value |
 |---|---|
-| Current milestone | **M3** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Current milestone | **M4** |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
 | Last completed subtask | M3.fix.11 |
 | Last updated | 2026-12-23 |
 
@@ -887,3 +887,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M3.fix.10 · app icon in the Bran.Tech style: near-black dotted panel squircle with a red radial glow and the key node (glow disc ringed in signal red at 100/35/15 %) holding a line-art jellybean with a coral >_ (assets/app-icon.svg → src-tauri/icons); in-app mark is the red logo tile with the same line-art bean; OS marks on sand tiles (M3.fix.8)
 2026-12-23 · M3.fix.11 · README: colours, screen area and delete-while-running wording, quit default; new main-window and settings screenshots in the Bran.Tech style; docs/reviews/M3.md round 2 (answers, design-system mapping, adaptations, how to test)
 2026-12-23 · M3 COMPLETE · review round 2 fixes M3.fix.6–11 done, awaiting review — see docs/reviews/M3.md
+2026-12-23 · M4 START · M3 approved by the user in chat (PLAN boxes for M2/M3 left for the user to tick)
