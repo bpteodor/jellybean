@@ -14,7 +14,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M7** |
-| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
 | Last completed subtask | M7.4.1 |
 | Last updated | 2026-12-23 |
 
@@ -1015,3 +1015,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M7.3.2 · Debian 13.8 amd64 (12 min) and Ubuntu Desktop 26.04.1 amd64 (85 min, half of it security updates; needs 4 GB+) install under TCG and boot to a login with network, Ubuntu to its graphical login screen; harness waits for the shell prompt on slow guests
 2026-12-23 · M7.3.5 · docs/compat.md: guest × arch × accel × status table with install/boot times, per-guest notes and the fixes made (USB CD PCI layout, IDE for DOS, faster x86 CPU)
 2026-12-23 · M7.4.1 · README: Installing Windows (swtpm, TPM, Secure Boot setup mode, drivers ISO, devices), Choosing native vs emulated, Host dialog optional tools, CPU model, Boot tab Security, IDE interface; M7 markers removed
+2026-12-23 · M7 COMPLETE
