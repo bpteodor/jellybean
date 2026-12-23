@@ -10,10 +10,14 @@ use crate::Arch;
 
 /// Whether a firmware file is the read-only code image or the per-VM variable store template.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum FirmwareRole {
     Code,
     Vars,
+    /// Code image built with Secure Boot (optional).
+    SecureCode,
+    /// Variable store template with Secure Boot keys already enrolled (optional).
+    SecureVars,
 }
 
 /// One firmware file Jellybean looks for.
@@ -24,6 +28,8 @@ pub struct FirmwareFile {
     pub file_name: String,
     /// Where it was found, if anywhere.
     pub path: Option<PathBuf>,
+    /// Nice to have (Secure Boot); its absence is not a problem.
+    pub optional: bool,
 }
 
 /// The firmware files found for a QEMU installation.
@@ -42,6 +48,36 @@ pub const FIRMWARE_FILES: [(Arch, FirmwareRole, &str); 4] = [
     (Arch::X86_64, FirmwareRole::Vars, "edk2-i386-vars.fd"),
 ];
 
+/// Optional Secure Boot files, with the names they go by in QEMU's own build and in
+/// common distribution packages (first found wins). Homebrew's QEMU ships only the x86
+/// secure code; nobody ships enrolled vars for it.
+pub const OPTIONAL_FIRMWARE_FILES: [(Arch, FirmwareRole, &[&str]); 4] = [
+    (
+        Arch::Aarch64,
+        FirmwareRole::SecureCode,
+        &["edk2-aarch64-secure-code.fd"],
+    ),
+    (
+        Arch::Aarch64,
+        FirmwareRole::SecureVars,
+        &["edk2-aarch64-secure-vars.fd", "edk2-arm-secure-vars.fd"],
+    ),
+    (
+        Arch::X86_64,
+        FirmwareRole::SecureCode,
+        &["edk2-x86_64-secure-code.fd"],
+    ),
+    (
+        Arch::X86_64,
+        FirmwareRole::SecureVars,
+        &[
+            "edk2-x86_64-secure-vars.fd",
+            "edk2-i386-secure-vars.fd",
+            "OVMF_VARS_4M.ms.fd",
+        ],
+    ),
+];
+
 impl FirmwareInfo {
     /// Path of a firmware file, if found.
     pub fn get(&self, arch: Arch, role: FirmwareRole) -> Option<&Path> {
@@ -51,11 +87,16 @@ impl FirmwareInfo {
             .and_then(|f| f.path.as_deref())
     }
 
-    /// File names that were not found.
+    /// Secure Boot is possible for `arch` (a Secure Boot code image exists).
+    pub fn secure_boot(&self, arch: Arch) -> bool {
+        self.get(arch, FirmwareRole::SecureCode).is_some()
+    }
+
+    /// Required file names that were not found.
     pub fn missing(&self) -> Vec<&str> {
         self.files
             .iter()
-            .filter(|f| f.path.is_none())
+            .filter(|f| f.path.is_none() && !f.optional)
             .map(|f| f.file_name.as_str())
             .collect()
     }
@@ -80,20 +121,35 @@ pub fn share_dirs_for(binary: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Looks for every file in [`FIRMWARE_FILES`] in the given directories (first hit wins).
+/// Looks for every file in [`FIRMWARE_FILES`] and [`OPTIONAL_FIRMWARE_FILES`] in the
+/// given directories (first hit wins).
 pub fn locate_firmware(share_dirs: &[PathBuf]) -> FirmwareInfo {
-    let files = FIRMWARE_FILES
+    let find = |name: &str| {
+        share_dirs
+            .iter()
+            .map(|d| d.join(name))
+            .find(|p| p.is_file())
+    };
+    let mut files: Vec<FirmwareFile> = FIRMWARE_FILES
         .iter()
         .map(|&(arch, role, name)| FirmwareFile {
             arch,
             role,
             file_name: name.to_string(),
-            path: share_dirs
-                .iter()
-                .map(|d| d.join(name))
-                .find(|p| p.is_file()),
+            path: find(name),
+            optional: false,
         })
         .collect();
+    for &(arch, role, names) in &OPTIONAL_FIRMWARE_FILES {
+        let hit = names.iter().find_map(|n| find(n).map(|p| (*n, p)));
+        files.push(FirmwareFile {
+            arch,
+            role,
+            file_name: hit.as_ref().map_or(names[0], |h| h.0).to_string(),
+            path: hit.map(|h| h.1),
+            optional: true,
+        });
+    }
     FirmwareInfo {
         share_dir: share_dirs.iter().find(|d| d.is_dir()).cloned(),
         files,
@@ -128,6 +184,23 @@ mod tests {
         );
         assert!(fw.get(Arch::X86_64, FirmwareRole::Vars).is_none());
         assert_eq!(fw.missing(), vec!["edk2-i386-vars.fd"]);
+        assert!(!fw.secure_boot(Arch::X86_64));
+    }
+
+    #[test]
+    fn optional_secure_boot_files_by_any_known_name() {
+        let share = tempfile::tempdir().unwrap();
+        fs::write(share.path().join("edk2-x86_64-secure-code.fd"), b"fw").unwrap();
+        fs::write(share.path().join("OVMF_VARS_4M.ms.fd"), b"vars").unwrap();
+        let fw = locate_firmware(&[share.path().to_path_buf()]);
+        assert!(fw.secure_boot(Arch::X86_64));
+        assert!(!fw.secure_boot(Arch::Aarch64));
+        assert_eq!(
+            fw.get(Arch::X86_64, FirmwareRole::SecureVars),
+            Some(share.path().join("OVMF_VARS_4M.ms.fd").as_path())
+        );
+        // Optional files never count as missing.
+        assert_eq!(fw.missing().len(), 4);
     }
 
     #[cfg(unix)]

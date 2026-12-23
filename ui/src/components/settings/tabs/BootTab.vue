@@ -9,6 +9,27 @@
       class="boot__firmware"
       data-test="set-firmware"
     />
+    <section class="tab__readonly" data-test="boot-security">
+      <h2 class="tab__label">Security</h2>
+      <div class="tab__toggle">
+        <MToggle
+          v-model="draft.system.secure_boot"
+          label="Secure Boot"
+          :disabled="locked || !secureBootAllowed"
+          data-test="set-secure-boot"
+        />
+        <span class="tab__hint" data-test="secure-boot-hint">{{ secureBootHint }}</span>
+      </div>
+      <div class="tab__toggle">
+        <MToggle
+          v-model="draft.system.tpm"
+          label="TPM 2.0"
+          :disabled="locked"
+          data-test="set-tpm"
+        />
+        <span class="tab__hint" data-test="tpm-hint">{{ tpmHint }}</span>
+      </div>
+    </section>
     <section class="tab__readonly">
       <h2 class="tab__label">Boot order</h2>
       <span class="tab__hint">
@@ -75,19 +96,52 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { ArrowDown, ArrowUp, Disc, GripVertical, HardDrive } from 'lucide-vue-next'
 import { useSettingsStore } from '../../../stores/settings'
+import { useVmsStore } from '../../../stores/vms'
 import MIconButton from '../../ui/MIconButton.vue'
 import MSelect from '../../ui/MSelect.vue'
-import { fileName, firmwareOptions, type Option } from '../options'
+import MToggle from '../../ui/MToggle.vue'
+import { fileName, firmwareOptions, secureBootSupport, type Option } from '../options'
 
-/** Firmware and the boot order (= the order of the drives). */
+/** Firmware, Secure Boot and TPM, and the boot order (= the order of the drives). */
 export default defineComponent({
   name: 'BootTab',
-  components: { ArrowDown, ArrowUp, Disc, GripVertical, HardDrive, MIconButton, MSelect },
+  components: { ArrowDown, ArrowUp, Disc, GripVertical, HardDrive, MIconButton, MSelect, MToggle },
   data() {
     return { dragging: null as number | null, over: null as number | null }
   },
   computed: {
     ...mapState(useSettingsStore, ['draft', 'locked']),
+    ...mapState(useVmsStore, ['hostInfo']),
+    secureBoot() {
+      return this.draft ? secureBootSupport(this.hostInfo, this.draft.arch) : null
+    },
+    /** Off is always allowed; on needs UEFI and firmware that has it (unknown host = allow). */
+    secureBootAllowed(): boolean {
+      if (!this.draft) return false
+      if (this.draft.system.secure_boot) return true
+      return this.draft.system.firmware === 'uefi' && this.secureBoot?.available !== false
+    },
+    secureBootHint(): string {
+      if (!this.draft) return ''
+      if (this.draft.system.firmware !== 'uefi') return 'Needs UEFI firmware.'
+      const arch = this.draft.arch === 'aarch64' ? 'ARM' : 'x86'
+      if (this.secureBoot?.available === false) {
+        return `This QEMU has no Secure Boot firmware for ${arch} VMs.`
+      }
+      return this.secureBoot?.enrolledKeys
+        ? 'Boots the Secure Boot firmware. New VMs get the standard keys enrolled.'
+        : 'Boots the Secure Boot firmware in setup mode: no keys are enrolled, so ' +
+            'it is available (enough for Windows 11 setup) but not enforced.'
+    },
+    tpmHint(): string {
+      if (this.hostInfo && !this.hostInfo.swtpm) {
+        return (
+          'swtpm is not installed, so a VM with a TPM will not start. ' +
+          'Install it with: brew install swtpm'
+        )
+      }
+      return 'A software TPM (swtpm), needed by Windows 11. Its state stays with the VM.'
+    },
     firmware(): Option[] {
       return this.draft ? firmwareOptions(this.draft.arch) : []
     },
@@ -95,6 +149,12 @@ export default defineComponent({
       return this.draft?.arch === 'x86_64'
         ? 'UEFI suits modern systems; BIOS (SeaBIOS) is for older ones.'
         : 'ARM VMs always boot with UEFI.'
+    },
+  },
+  watch: {
+    'draft.system.firmware'(firmware: string) {
+      // BIOS has no Secure Boot.
+      if (firmware !== 'uefi' && this.draft) this.draft.system.secure_boot = false
     },
   },
   methods: {

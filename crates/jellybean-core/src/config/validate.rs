@@ -100,6 +100,13 @@ pub fn validate_with(vm: &VmConfig, host_cpus: u32, host_memory_mib: u32) -> Vec
         ));
     }
 
+    if sys.secure_boot && sys.firmware != Firmware::Uefi {
+        issues.push(Issue::error(
+            "system.secure_boot",
+            "Secure Boot needs UEFI firmware.".into(),
+        ));
+    }
+
     let mut seen = HashSet::new();
     for d in &vm.drives {
         if d.id.trim().is_empty() {

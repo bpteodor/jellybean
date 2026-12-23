@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M7** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M7.1.1 |
+| Last completed subtask | M7.1.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -686,8 +686,10 @@ Goal: the main guests install and run well on both architectures; results are do
 ### M7.1 Windows support
 - [x] **M7.1.1** swtpm
   Detect `swtpm`; spawn it per VM with a socket in `run/`; add `-tpmdev emulator` + `tpm-tis`/`tpm-tis-device` (ARM).
-- [ ] **M7.1.2** Secure Boot firmware
+- [x] **M7.1.2** Secure Boot firmware
   Use `edk2-*-secure-code.fd` with enrolled-keys vars when present; toggle in Boot tab.
+  NOTE: Homebrew's QEMU ships Secure Boot firmware for x86 only, and no enrolled-keys vars for
+  either arch: x86 Secure Boot runs in setup mode (capable, not enforcing); ARM has none.
 - [ ] **M7.1.3** Windows 11 ARM preset
   `ramfb` display for setup, NVMe disk, `usb-storage` CD, virtio-win ISO attachable from the wizard.
 - [ ] **M7.1.4** Windows x86 preset
@@ -1000,3 +1002,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6 COMPLETE (review round 1)
 2026-12-23 · M7 START · M6 approved by the user in chat ("continue with M7"; PLAN box left for the user to tick)
 2026-12-23 · M7.1.1 · swtpm per VM: `[system] tpm` flag; host detects swtpm (Host page "Optional tools" with install hint); supervisor starts `swtpm socket --tpm2 --terminate` with state in `tpm/` and socket `run/swtpm.sock` before QEMU; `tpm-tis` (x86) / `tpm-tis-device,ppi=off` (ARM: hvf refuses the unaligned PPI region); real-QEMU test for both arches
+2026-12-23 · M7.1.2 · `[system] secure_boot`: optional firmware roles secure_code / secure_vars (found by known names, never a warning); x86 gets the secure code + `smm=on` + secure pflash + S3 off; new VMs use enrolled-keys vars when present, else setup mode; clear error where the firmware has none (ARM on Homebrew); Boot tab Security section with Secure Boot and TPM 2.0 toggles and host-aware hints; real-QEMU test boots x86 secure firmware with TPM

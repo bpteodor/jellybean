@@ -249,8 +249,17 @@ impl Bundle {
         if dst.exists() {
             return Ok(Some(dst));
         }
-        let template = firmware
-            .get(self.config.arch, FirmwareRole::Vars)
+        // With Secure Boot, a template with enrolled keys turns it on from the first
+        // boot. Without one the firmware starts in setup mode (Secure Boot capable,
+        // not enforcing).
+        let secure = self
+            .config
+            .system
+            .secure_boot
+            .then(|| firmware.get(self.config.arch, FirmwareRole::SecureVars))
+            .flatten();
+        let template = secure
+            .or_else(|| firmware.get(self.config.arch, FirmwareRole::Vars))
             .ok_or_else(|| {
                 Error::NotFound(format!(
                 "The UEFI variables template for {} guests was not found in QEMU's share folder.",

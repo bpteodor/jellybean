@@ -43,6 +43,9 @@ pub struct SystemConfig {
     /// A software TPM 2.0 (swtpm), needed by Windows 11.
     #[serde(default)]
     pub tpm: bool,
+    /// Boot with the Secure Boot build of the UEFI firmware (UEFI only).
+    #[serde(default)]
+    pub secure_boot: bool,
 }
 
 impl SystemConfig {
@@ -61,6 +64,7 @@ impl SystemConfig {
             firmware: Firmware::Uefi,
             accel_pref: AccelPref::Auto,
             tpm: false,
+            secure_boot: false,
         }
     }
 }

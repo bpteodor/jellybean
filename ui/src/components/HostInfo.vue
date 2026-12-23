@@ -84,9 +84,13 @@
         <h2>UEFI firmware</h2>
         <ul class="list">
           <li v-for="f in info.firmware.files" :key="f.file_name">
-            <span :class="f.path ? 'ok-text' : 'warn-text'">{{ f.path ? '✓' : '!' }}</span>
+            <span v-if="f.path" class="ok-text">✓</span>
+            <span v-else-if="f.optional" class="muted">–</span>
+            <span v-else class="warn-text">!</span>
             <code>{{ f.file_name }}</code>
-            <span class="muted">{{ f.path ?? 'not found' }}</span>
+            <span class="muted">
+              {{ f.path ?? (f.optional ? 'optional (Secure Boot), not found' : 'not found') }}
+            </span>
           </li>
         </ul>
       </div>

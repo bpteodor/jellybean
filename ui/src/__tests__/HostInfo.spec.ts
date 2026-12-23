@@ -54,6 +54,7 @@ const found: HostInfo = {
         role: 'code',
         file_name: 'edk2-aarch64-code.fd',
         path: '/opt/homebrew/share/qemu/edk2-aarch64-code.fd',
+        optional: false,
       },
     ],
   },

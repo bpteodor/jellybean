@@ -1,4 +1,4 @@
-import type { Arch } from '../../bindings'
+import type { Arch, HostInfo } from '../../bindings'
 
 export type Option = { value: string; label: string }
 
@@ -31,6 +31,20 @@ export const INTERFACE_OPTIONS: Option[] = [
 export function firmwareOptions(arch: Arch): Option[] {
   const uefi = { value: 'uefi', label: 'UEFI' }
   return arch === 'x86_64' ? [uefi, { value: 'bios', label: 'BIOS (SeaBIOS)' }] : [uefi]
+}
+
+/**
+ * What the host's firmware offers for Secure Boot on `arch`: a Secure Boot build, and
+ * a variable store with keys enrolled. `null` while the host is unknown.
+ */
+export function secureBootSupport(
+  host: HostInfo | null,
+  arch: Arch,
+): { available: boolean; enrolledKeys: boolean } | null {
+  if (!host) return null
+  const found = (role: string) =>
+    host.firmware.files.some((f) => f.arch === arch && f.role === role && f.path)
+  return { available: found('secure_code'), enrolledKeys: found('secure_vars') }
 }
 
 export function displayOptions(arch: Arch, current: string): Option[] {

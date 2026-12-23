@@ -1,4 +1,5 @@
-//! Starts real disk-less VMs of both architectures with a TPM through the supervisor:
+//! Starts real disk-less VMs of both architectures with a TPM (and Secure Boot where the
+//! firmware has it) through the supervisor:
 //! swtpm comes up, QEMU sees the TPM, its state lands in `tpm/`, and swtpm exits with
 //! QEMU. Skipped when QEMU, its firmware or swtpm is not installed.
 
@@ -55,6 +56,8 @@ async fn vms_with_a_tpm_start_and_stop_swtpm() {
         config.system.memory_mib = 256;
         config.system.cores = 1;
         config.system.tpm = true;
+        // Windows 11's other requirement, where this QEMU has the firmware for it.
+        config.system.secure_boot = host.firmware.secure_boot(arch);
         let entry = lib.create_vm(&config, None, &tools, limits).unwrap();
         let id = entry.config.as_ref().unwrap().id;
         let bundle = lib.find(id).unwrap();
@@ -62,6 +65,10 @@ async fn vms_with_a_tpm_start_and_stop_swtpm() {
         let sup = Supervisor::new();
         sup.start(&bundle, &spec).unwrap();
         wait_for(&sup, id, VmState::Running).await;
+        // The firmware gets going (the SMM variable store with Secure Boot) and the
+        // VM keeps running.
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(sup.state(id), VmState::Running, "{arch:?}");
         let swtpm_pid = tpm::live_swtpm_pid(&bundle.dir).expect("swtpm runs");
         let tpms = sup
             .qmp(id)

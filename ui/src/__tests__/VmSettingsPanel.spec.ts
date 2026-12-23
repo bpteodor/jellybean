@@ -51,6 +51,8 @@ function config(name = 'Alpine') {
       memory_mib: 2048,
       firmware: 'uefi',
       accel_pref: 'auto',
+      tpm: false,
+      secure_boot: false,
     },
     drives: [
       { id: 'disk0', kind: 'disk', interface: 'virtio', path: 'disks/disk0.qcow2' },
@@ -287,6 +289,67 @@ describe('settings panel', () => {
     q('[data-test="settings-save"]').click()
     await flushPromises()
     expect(commands.updateVm.mock.calls[0]![0].system.firmware).toBe('bios')
+  })
+
+  it('turns on Secure Boot and the TPM, with hints from the host', async () => {
+    commands.hostInfo.mockResolvedValue({
+      resources: { cpu_count: 8, memory_mib: 16384 },
+      vmnet: { shared: null, bridged: [] },
+      swtpm: null,
+      firmware: {
+        share_dir: '/q',
+        files: [
+          {
+            arch: 'x86_64',
+            role: 'secure_code',
+            file_name: 'edk2-x86_64-secure-code.fd',
+            path: '/q/edk2-x86_64-secure-code.fd',
+            optional: true,
+          },
+        ],
+      },
+    })
+    commands.updateVm.mockImplementation(async (c) => entry(c))
+    await mountPanel()
+    await useVmsStore().loadHost()
+    await openTab('Boot')
+    const sw = (name: string) => q(`[data-test="${name}"] [role="switch"]`) as HTMLButtonElement
+    expect(sw('set-secure-boot').disabled).toBe(false)
+    expect(q('[data-test="secure-boot-hint"]').textContent).toContain('setup mode')
+    expect(q('[data-test="tpm-hint"]').textContent).toContain('brew install swtpm')
+    sw('set-secure-boot').click()
+    sw('set-tpm').click()
+    await flushPromises()
+    // BIOS has no Secure Boot: switching turns it off.
+    setValue('[data-test="set-firmware"]', '1')
+    await flushPromises()
+    expect(sw('set-secure-boot').getAttribute('aria-checked')).toBe('false')
+    expect(sw('set-secure-boot').disabled).toBe(true)
+    expect(q('[data-test="secure-boot-hint"]').textContent).toContain('Needs UEFI')
+    setValue('[data-test="set-firmware"]', '0')
+    await flushPromises()
+    sw('set-secure-boot').click()
+    await flushPromises()
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    const saved = commands.updateVm.mock.calls[0]![0].system
+    expect([saved.secure_boot, saved.tpm]).toEqual([true, true])
+  })
+
+  it('offers no Secure Boot where the firmware lacks it', async () => {
+    commands.hostInfo.mockResolvedValue({
+      resources: { cpu_count: 8, memory_mib: 16384 },
+      vmnet: { shared: null, bridged: [] },
+      swtpm: '/opt/homebrew/bin/swtpm',
+      firmware: { share_dir: '/q', files: [] },
+    })
+    await mountPanel()
+    await useVmsStore().loadHost()
+    await openTab('Boot')
+    const sb = q('[data-test="set-secure-boot"] [role="switch"]') as HTMLButtonElement
+    expect(sb.disabled).toBe(true)
+    expect(q('[data-test="secure-boot-hint"]').textContent).toContain('no Secure Boot firmware')
+    expect(q('[data-test="tpm-hint"]').textContent).toContain('needed by Windows 11')
   })
 
   it('manages CD drives in the draft', async () => {

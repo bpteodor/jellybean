@@ -437,6 +437,8 @@ export type FirmwareFile_Deserialize = {
 	file_name: string,
 	/**  Where it was found, if anywhere. */
 	path?: string | null,
+	/**  Nice to have (Secure Boot); its absence is not a problem. */
+	optional: boolean,
 };
 
 /**  One firmware file Jellybean looks for. */
@@ -446,6 +448,8 @@ export type FirmwareFile_Serialize = {
 	file_name: string,
 	/**  Where it was found, if anywhere. */
 	path: string | null,
+	/**  Nice to have (Secure Boot); its absence is not a problem. */
+	optional: boolean,
 };
 
 /**  The firmware files found for a QEMU installation. */
@@ -466,7 +470,11 @@ export type FirmwareInfo_Serialize = {
 };
 
 /**  Whether a firmware file is the read-only code image or the per-VM variable store template. */
-export type FirmwareRole = "code" | "vars";
+export type FirmwareRole = "code" | "vars" | 
+/**  Code image built with Secure Boot (optional). */
+"secure_code" | 
+/**  Variable store template with Secure Boot keys already enrolled (optional). */
+"secure_vars";
 
 /**  What one guest architecture can use on this host. */
 export type GuestSupport = GuestSupport_Serialize | GuestSupport_Deserialize;
@@ -803,6 +811,8 @@ export type SystemConfig_Deserialize = {
 	accel_pref?: AccelPref,
 	/**  A software TPM 2.0 (swtpm), needed by Windows 11. */
 	tpm?: boolean,
+	/**  Boot with the Secure Boot build of the UEFI firmware (UEFI only). */
+	secure_boot?: boolean,
 };
 
 /**  The `[system]` section of `vm.toml`. */
@@ -817,6 +827,8 @@ export type SystemConfig_Serialize = {
 	accel_pref: AccelPref,
 	/**  A software TPM 2.0 (swtpm), needed by Windows 11. */
 	tpm: boolean,
+	/**  Boot with the Secure Boot build of the UEFI firmware (UEFI only). */
+	secure_boot: boolean,
 };
 
 /**  One virtual machine. */

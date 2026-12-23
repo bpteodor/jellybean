@@ -121,13 +121,41 @@ fn machine_type<'v>(vm: &'v VmConfig, default: &'v str) -> &'v str {
 }
 
 fn x86_64_machine(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
-    a.opt("-machine", machine_type(vm, "q35"));
+    let machine = machine_type(vm, "q35");
+    let secure = secure_boot(vm)?;
+    // The Secure Boot build keeps its variables safe in SMM: the machine needs SMM
+    // and the variable flash may only be written from it.
+    if secure {
+        a.opt("-machine", format!("{machine},smm=on"));
+    } else {
+        a.opt("-machine", machine);
+    }
     a.opt("-cpu", cpu_model(vm, ctx));
     match vm.system.firmware {
-        Firmware::Uefi => uefi_pflash(a, vm, ctx),
+        Firmware::Uefi => {
+            uefi_pflash(a, vm, ctx)?;
+            if secure {
+                a.opt("-global", "driver=cfi.pflash01,property=secure,value=on");
+                // S3 sleep is unsupported with the SMM variable store.
+                if machine.starts_with("q35") {
+                    a.opt("-global", "ICH9-LPC.disable_s3=1");
+                }
+            }
+            Ok(())
+        }
         // SeaBIOS is QEMU's default x86 firmware: nothing to add.
         Firmware::Bios => Ok(()),
     }
+}
+
+/// Secure Boot is on; refused with BIOS firmware.
+fn secure_boot(vm: &VmConfig) -> Result<bool> {
+    if vm.system.secure_boot && vm.system.firmware != Firmware::Uefi {
+        return Err(Error::InvalidConfig(
+            "Secure Boot needs UEFI firmware.".into(),
+        ));
+    }
+    Ok(vm.system.secure_boot)
 }
 
 fn aarch64_machine(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
@@ -404,18 +432,30 @@ fn network(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
     Ok(())
 }
 
-/// edk2 as two pflash drives: the shared code image (read-only) and the VM's own
-/// variable store (`efi/vars.qcow2`, created with the VM).
+/// edk2 as two pflash drives: the shared code image (read-only; the Secure Boot build
+/// when that is on) and the VM's own variable store (`efi/vars.qcow2`, created with
+/// the VM).
 fn uefi_pflash(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
-    let code = ctx
-        .firmware
-        .get(vm.arch, FirmwareRole::Code)
-        .ok_or_else(|| {
-            Error::NotFound(format!(
-                "The UEFI firmware for {} guests was not found in QEMU's share folder.",
-                vm.arch.qemu_system_binary()
-            ))
-        })?;
+    let code = if secure_boot(vm)? {
+        ctx.firmware
+            .get(vm.arch, FirmwareRole::SecureCode)
+            .ok_or_else(|| {
+                Error::NotFound(format!(
+                    "This QEMU has no Secure Boot firmware for {} guests. Turn Secure Boot \
+                     off in the VM's Boot settings.",
+                    arch_label(vm.arch)
+                ))
+            })?
+    } else {
+        ctx.firmware
+            .get(vm.arch, FirmwareRole::Code)
+            .ok_or_else(|| {
+                Error::NotFound(format!(
+                    "The UEFI firmware for {} guests was not found in QEMU's share folder.",
+                    vm.arch.qemu_system_binary()
+                ))
+            })?
+    };
     a.opt(
         "-drive",
         format!(
@@ -428,6 +468,13 @@ fn uefi_pflash(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
         format!("if=pflash,unit=1,format=qcow2,file={EFI_VARS_FILE}"),
     );
     Ok(())
+}
+
+fn arch_label(arch: Arch) -> &'static str {
+    match arch {
+        Arch::Aarch64 => "ARM",
+        Arch::X86_64 => "x86",
+    }
 }
 
 /// Splits user-supplied arguments with POSIX shell quoting rules.
@@ -486,17 +533,29 @@ pub(crate) mod tests {
     pub(crate) fn firmware() -> &'static FirmwareInfo {
         use crate::host::firmware::{FirmwareFile, FIRMWARE_FILES};
         static FW: std::sync::OnceLock<FirmwareInfo> = std::sync::OnceLock::new();
-        FW.get_or_init(|| FirmwareInfo {
-            share_dir: Some("/qemu/share".into()),
-            files: FIRMWARE_FILES
+        FW.get_or_init(|| {
+            let mut files: Vec<FirmwareFile> = FIRMWARE_FILES
                 .iter()
                 .map(|(arch, role, name)| FirmwareFile {
                     arch: *arch,
                     role: *role,
                     file_name: (*name).to_owned(),
                     path: Some(Path::new("/qemu/share").join(name)),
+                    optional: false,
                 })
-                .collect(),
+                .collect();
+            // As in Homebrew's QEMU: Secure Boot code for x86 only.
+            files.push(FirmwareFile {
+                arch: Arch::X86_64,
+                role: FirmwareRole::SecureCode,
+                file_name: "edk2-x86_64-secure-code.fd".into(),
+                path: Some("/qemu/share/edk2-x86_64-secure-code.fd".into()),
+                optional: true,
+            });
+            FirmwareInfo {
+                share_dir: Some("/qemu/share".into()),
+                files,
+            }
         })
     }
 
@@ -659,6 +718,7 @@ pub(crate) mod tests {
                 role: FirmwareRole::Code,
                 file_name: "edk2-aarch64-code.fd".into(),
                 path: Some("/odd,dir/edk2-aarch64-code.fd".into()),
+                optional: false,
             }],
         };
         let mut c = ctx(Accel::Hvf);
@@ -1024,6 +1084,32 @@ pub(crate) mod tests {
         v.system.tpm = true;
         let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
         assert!(all(&args, "-device").contains(&"tpm-tis-device,ppi=off,tpmdev=tpm0".into()));
+    }
+
+    #[test]
+    fn secure_boot_x86_uses_secure_code_and_smm() {
+        let mut v = vm(Arch::X86_64, OsKind::Linux);
+        v.system.secure_boot = true;
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert_eq!(value(&args, "-machine"), "q35,smm=on");
+        assert!(all(&args, "-drive")[0].ends_with("file=/qemu/share/edk2-x86_64-secure-code.fd"));
+        assert_eq!(
+            all(&args, "-global"),
+            [
+                "driver=cfi.pflash01,property=secure,value=on",
+                "ICH9-LPC.disable_s3=1"
+            ]
+        );
+        v.system.firmware = Firmware::Bios;
+        assert!(build_args(&v, &ctx(Accel::Tcg)).is_err());
+    }
+
+    #[test]
+    fn secure_boot_without_firmware_is_a_clear_error() {
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.system.secure_boot = true;
+        let err = build_args(&v, &ctx(Accel::Hvf)).unwrap_err().to_string();
+        assert!(err.contains("no Secure Boot firmware for ARM"), "{err}");
     }
 
     /// Golden command lines for every preset, native and emulated.
