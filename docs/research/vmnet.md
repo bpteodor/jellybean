@@ -90,6 +90,5 @@ setting:
 4. Host detection reports whether socket_vmnet's sockets are present, so Settings → Network can
    offer only modes that work.
 
-Blocker for doing this in this session: the network mode is part of `config/` (`NetworkMode`,
-validation, presets). This session's permission rules deny reading and editing
-`crates/jellybean-core/src/config/**`, so M6.2.4 cannot change the config schema here.
+Implemented in M6.fix.1–2 (review round 1): `NetworkMode::VmnetShared` / `VmnetBridged`, see
+`crates/jellybean-core/src/host/vmnet.rs`.

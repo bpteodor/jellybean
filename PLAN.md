@@ -14,8 +14,8 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M6** |
-| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.fix.4 |
+| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M6.fix.5 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -614,15 +614,13 @@ Goal: change media, network and sharing; take snapshots; see live stats.
   virtio-net-pci default; e1000e for Windows x86 presets; tests for the mapping.
   NOTE: the presets (M1) also give **x86_64 "Other"** an e1000e, not VirtIO. Kept and pinned in
   `tests/nic_models.rs` (an unknown x86 OS is likelier to have an Intel driver); changing it
-  means editing `config/presets.rs` + snapshots, which this session's permissions block
-  (`config/**`). Decide at the M6 review.
+  means editing `config/presets.rs` + snapshots. Decide at the M6 review.
 - [x] **M6.2.3** vmnet research (macOS)
   Document what `vmnet-shared`/`vmnet-bridged` need (root or entitlement) in `docs/research/vmnet.md`.
-- [~] **M6.2.4** Bridged / shared mode (experimental)
+- [x] **M6.2.4** Bridged / shared mode (experimental)
   Behind a setting flag, implement whichever option M6.2.3 shows is workable; else mark `[~]` with the reason.
-  BLOCKED: the workable option (socket_vmnet via `-netdev stream`, see docs/research/vmnet.md) needs a new
-  `NetworkMode` in `crates/jellybean-core/src/config/`, and this session's permission rules deny reading and
-  editing `config/**`. Unblock by allowing that folder (the rule is meant for a top-level `config/`).
+  NOTE: first marked blocked on a misread permission rule (it only covers a top-level `config/`);
+  built in review round 1 as M6.fix.1 (core) and M6.fix.2 (UI): socket_vmnet via `-netdev stream`.
 
 ### M6.3 Shared folders
 - [x] **M6.3.1** virtio-9p
@@ -670,7 +668,7 @@ the hero, into its own tab after Serial.
 - [x] **M6.fix.4** Screen tab
   The hero no longer shows the screen; a "Screen" tab after Serial shows the latest thumbnail (click
   opens the console) or an empty state; tests.
-- [ ] **M6.fix.5** Docs & review
+- [x] **M6.fix.5** Docs & review
   README and `docs/reviews/M6.md` updated; stale config/-permission notes removed.
 
 ### M6 REVIEW (user)
@@ -998,3 +996,5 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.fix.2 · Settings → Network: "Experimental: vmnet networking" switch (remembered) adds vmnet shared / bridged; bridged asks for the interface (default en0 or the first bridged socket found); a socket_vmnet panel says Ready with the socket, or shows the one-time setup commands with Copy and "Check again"; port forwards hidden for vmnet; spec grid names the mode; tests
 2026-12-23 · M6.fix.3 · settings editor is now `VmSettingsPanel.vue`, the "Settings" tab of the VM page (Overview · Settings · Snapshots · Serial); hero Settings, toolbar, sidebar menu open it via the layout store (App routes to the VM); a console window's Settings raises the main window (`open_vm_settings` → `show-vm-settings` event); the draft survives tab switches (tab marked while unsaved); going to another page with unsaved changes asks Save / Don't Save / Cancel; settings window, its label and capability removed; tests
 2026-12-23 · M6.fix.4 · the hero always shows its band art (no screen above the name); new `VmScreen.vue` as the "Screen" tab after Serial: latest thumbnail (faded when stopped, Paused badge), click or "Open Console" opens the console; empty states for waiting / never started / headless; tests
+2026-12-23 · M6.fix.5 · README: Settings tab (ways in, unsaved-changes question), Screen tab, console sliders button, "vmnet shared and bridged (experimental)" with socket_vmnet setup; review file: review fixes, How to test steps 6–8, results, known issues (vmnet not verified end to end: socket_vmnet not installed); stale config/-permission notes removed
+2026-12-23 · M6 COMPLETE (review round 1)

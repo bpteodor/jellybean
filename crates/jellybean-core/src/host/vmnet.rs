@@ -91,14 +91,13 @@ pub fn valid_interface(name: &str) -> bool {
     (1..=15).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-/// The setup commands for a bridged socket on `interface` (socket_vmnet's README: one
-/// launchd daemon per interface).
+/// The setup commands for a bridged socket on `interface`: one socket_vmnet instance per
+/// interface, run as root (the same commands Settings → Network shows).
 pub fn setup_bridged(interface: &str) -> String {
     format!(
         "brew install socket_vmnet\n\
-         # then add a launchd daemon that runs, as root:\n\
-         #   $(brew --prefix)/opt/socket_vmnet/bin/socket_vmnet --vmnet-mode=bridged \
-         --vmnet-interface={interface} $(brew --prefix)/var/run/{BRIDGED_PREFIX}{interface}"
+         sudo \"$(brew --prefix)/opt/socket_vmnet/bin/socket_vmnet\" --vmnet-mode=bridged \
+         --vmnet-interface={interface} \"$(brew --prefix)/var/run/{BRIDGED_PREFIX}{interface}\""
     )
 }
 

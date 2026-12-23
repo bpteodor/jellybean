@@ -113,19 +113,21 @@ setting.</sub>
   **Start** (▷), **Shut down** (□) and **Settings** (the sliders; only for a stopped VM, see
   [Changing VM settings](#changing-vm-settings)).
 - **VM page** — select a VM to see it:
-  - the **screen area** — the VM's screen, renewed every 5 seconds while it runs (click it to open
-    the [console](#using-the-console)); after the VM stops its last picture stays, dimmed. A VM that
-    never ran with a screen shows a dark band with the OS mark and a status line such as
-    `> running · native · hvf` instead. Then the VM's name, its state and, while it runs,
-    **Native · HVF** or **Emulated · TCG**;
+  - a dark band with the OS mark and a status line such as `> running · native · hvf`, then the
+    VM's name, its state and, while it runs, **Native · HVF** or **Emulated · TCG**;
   - the big round **Start** / **Shut down** button, and **Pause**/**Resume**, **Reset** and
     **Force stop** under the name — or **Settings** while the VM is stopped;
   - the **Overview** tab: a **Specifications** card (architecture and machine, CPU cores, memory,
     network and port forwards, firmware, and each drive with its size and how much of it is used),
     an **Activity** card while the VM runs (see
     [Watching a VM's CPU and memory](#watching-a-vms-cpu-and-memory)) and a **Notes** field;
+  - the **Settings** tab (see [Changing VM settings](#changing-vm-settings));
   - the **Snapshots** tab (see [Snapshots](#snapshots));
-  - the **Serial** tab: the guest's serial console, live (see below).
+  - the **Serial** tab: the guest's serial console, live (see below);
+  - the **Screen** tab: the VM's screen, renewed every 5 seconds while it runs. Click it (or
+    **Open Console**) to open the [console](#using-the-console). After the VM stops its last
+    picture stays, dimmed. A VM without a screen (Settings → Display → **Screen over VNC** off)
+    says it runs headless.
 - **Speed badge** — the **Native** / **Emulated** badge on the Specifications card says whether the
   VM uses the Mac's hypervisor (fast) or QEMU's emulator (several times slower). Hover over it for
   the reason. On an Apple Silicon Mac, ARM VMs are Native and x86 VMs are Emulated.
@@ -253,7 +255,7 @@ console (ARM on the hypervisor, x86_64 under TCG; it takes under a minute on an 
 
 Every VM with a screen has a console window: the guest's screen at full size, with your mouse and
 keyboard. **Starting a VM opens it.** To open it again, right-click the VM → **Open Console**, or
-click the screen picture on the VM's page. The window is titled *“<name> — Jellybean”*, and its
+click the picture on the VM page's **Screen** tab. The window is titled *“<name> — Jellybean”*, and its
 title bar has the architecture's colour (terracotta for ARM, brown for x86).
 
 While the guest boots you see *Connecting…*; if the connection drops (for example when the guest
@@ -273,7 +275,7 @@ says so and has a **Start** button.
 | Pointer | **Capture mouse**, see below. |
 | `1280×720` | The guest's current screen resolution. |
 | Fit / 1:1 / Full screen | Scaling, see below. |
-| Sliders | Opens the VM's settings. |
+| Sliders | Brings the main window forward on the VM's **Settings** tab. |
 
 **Scaling** — remembered for each VM:
 
@@ -326,12 +328,11 @@ you look at the screen.
 
 ### Changing VM settings
 
-Each VM's settings open in **their own window**: **Settings** on the VM page, the toolbar's
-**Settings** button, or right-click → **Edit Settings…**. Opening them again brings the window to the
-front. The window stays open beside the main window; when the VM changes elsewhere (for example
-**Attach ISO…**), it shows the change as long as you have no unsaved edits.
-
-![The settings window of a stopped VM, System tab](docs/img/vm-settings.png)
+Each VM's settings are the **Settings** tab of its page, between **Overview** and **Snapshots**.
+**Settings** under the VM's name, the toolbar's **Settings** button and right-click → **Edit
+Settings…** open that tab; the console window's sliders button brings the main window forward on it.
+When the VM changes elsewhere (for example **Attach ISO…**), the tab shows the change as long as you
+have no unsaved edits.
 
 - **General** — the name (renaming also renames the VM's folder), the operating system, the
   **Icon**, and **Notes**. The architecture is fixed once the VM exists.
@@ -349,24 +350,25 @@ front. The window stays open beside the main window; when the VM changes elsewhe
   changes happen at once, so they need the VM stopped and no unsaved edits.
 - **Display** — the display device (each with a short note on when to use it) and whether the
   screen is offered over VNC (for the console).
-- **Network** — **Shared (NAT)** or **No network**, the network card, the MAC address (**New
-  address** makes another one), and **port forwards**: protocol, host port and guest port. Forwards
-  listen on your Mac only (`127.0.0.1`), never on your network.
+- **Network** — **Shared (NAT)** or **No network** (and, with **Experimental: vmnet networking**
+  on, the vmnet modes; see [Networking](#networking-and-port-forwarding)), the network card, the MAC
+  address (**New address** makes another one), and **port forwards**: protocol, host port and guest
+  port. Forwards listen on your Mac only (`127.0.0.1`), never on your network.
 - **Sharing** — folders to share: path, the **tag** the guest mounts it by, and read-only, with
   the commands to mount them in the guest (see [Shared folders](#shared-folders)).
 - **Advanced** — the exact **QEMU command line** the VM would start with, for the settings as
   edited (unsaved changes included), with **Copy**. It is only shown: Jellybean starts QEMU with
   these arguments directly, never through a shell.
 
-Tabs with unsaved changes get a red dot, and the bottom says *Unsaved changes*. **Save** (or **⌘S**)
-saves them, **Revert** drops them. Problems are explained next to the field — an empty name, a port
+Tabs with unsaved changes get a red dot (the page's **Settings** tab too, while you look at another
+tab), and the bottom says *Unsaved changes*. **Save** (or **⌘S**) saves them, **Revert** drops them. Problems are explained next to the field — an empty name, a port
 outside 1–65535, the same host port twice, an invalid tag — and **Save** waits until they are fixed.
 Settings Jellybean can't use (for example more memory than allowed) are explained at the bottom
-and nothing is saved. Closing the window with unsaved changes asks **Save**, **Don't Save** or
-**Cancel**.
+and nothing is saved. Unsaved changes are kept while you switch between the page's tabs; selecting
+another VM (or going to another page) asks **Save**, **Don't Save** or **Cancel** first.
 
 While the VM runs, everything is read-only except **Notes**, which you can still change and save;
-the window says why. Shut the VM down to change the rest.
+the tab says why. Shut the VM down to change the rest.
 
 ### CDs and ISOs
 
@@ -404,8 +406,34 @@ ssh -p 2222 user@localhost
   x86 *Other* VMs default to Intel e1000e, which every guest knows.
 - **No network** gives the VM no network card at all.
 
-Bridged networking (the VM on your local network with its own address) is not available yet: macOS
-only allows it to apps with a special Apple entitlement or running as root.
+#### vmnet shared and bridged (experimental)
+
+macOS lets only root (or apps with a special Apple entitlement) use its VM network, so Jellybean
+goes through **socket_vmnet**, a small helper that runs as root and that you install once. Jellybean
+itself never asks for your password.
+
+1. Install and start it (shared mode):
+
+   ```sh
+   brew install socket_vmnet
+   sudo brew services start socket_vmnet
+   ```
+
+2. In Settings → Network, turn on **Experimental: vmnet networking** and choose a mode:
+   - **vmnet shared** — the guest gets its own address on a private network your Mac can reach
+     (`192.168.105.x`, from socket_vmnet's DHCP). SSH to that address directly; no port forwards.
+   - **vmnet bridged** — the guest joins your Mac's network (Wi-Fi or Ethernet) like another
+     computer. Type the Mac interface to join, usually `en0`. This needs a socket_vmnet instance
+     for that interface, for example (it runs until you stop it):
+
+     ```sh
+     sudo "$(brew --prefix)/opt/socket_vmnet/bin/socket_vmnet" --vmnet-mode=bridged \
+       --vmnet-interface=en0 "$(brew --prefix)/var/run/socket_vmnet.bridged.en0"
+     ```
+
+The Network tab says **Ready** when it finds the socket, or shows these commands with **Copy** and
+**Check again**. If the helper isn't running when you start the VM, it doesn't start, and the message
+says what to run. Port forwards don't apply in these modes.
 
 ### Shared folders
 
