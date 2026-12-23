@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M7** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M7.3.1 |
+| Last completed subtask | M7.3.4 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -708,9 +708,10 @@ Goal: the main guests install and run well on both architectures; results are do
   Debian and Ubuntu Server aarch64 install + boot with HVF; note issues.
 - [ ] **M7.3.2** Linux x86
   Debian x86_64 and Ubuntu Desktop x86_64 under TCG; note issues.
-- [ ] **M7.3.3** Windows
+- [~] **M7.3.3** Windows
   Windows 11 ARM to desktop (HVF); Windows x86 to installer (TCG). Needs user-supplied ISOs — ask if missing.
-- [ ] **M7.3.4** Other
+  BLOCKED: no Windows ISO on this machine and Microsoft's downloads can't be scripted; asked for in the M7 review. TPM, Secure Boot, presets and the drivers ISO are tested without Windows (tpm_real, args tests).
+- [x] **M7.3.4** Other
   FreeBSD aarch64 and a BIOS-only x86 guest (e.g. FreeDOS).
 - [ ] **M7.3.5** `docs/compat.md`
   Table guest × arch × accel × status (works / issues / broken) + fixes applied to presets.
@@ -1009,3 +1010,5 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M7.2.2 · fio benchmark in an ARM guest (tests/bench_disk.rs): writeback beats cache=none ~2× on writes, aio=threads is macOS's only engine; each VirtIO disk now gets its own iothread (+65 % rand read, +43 % rand write); snapshot test switched to a VirtIO disk, m4 flow re-run; numbers in docs/performance.md
 2026-12-23 · M7.2.3 · docs/performance.md: summary of the chosen defaults, TCG and disk tables with method and reproduce commands
 2026-12-23 · M7.3.1 · compat harness (tests/compat.rs: presets + supervisor, GRUB typed over QMP send-key, preseed/autoinstall from an in-test HTTP server, serial login check) and scripts/fetch-compat-images.sh; Debian 13.8 arm64 installs in ~105 s and Ubuntu Server 26.04.1 arm64 in ~4 min under hvf, both boot from disk with network; fixed: an ARM USB CD now always brings its virtio-scsi controller, so ejecting the ISO no longer shifts the NIC's PCI slot (Debian's network was DOWN after install)
+2026-12-23 · M7.3.3 · BLOCKED: needs user-supplied Windows 11 ISOs (ARM and x86)
+2026-12-23 · M7.3.4 · FreeBSD 15.2 aarch64 installs (pkgbase from the disc) and boots to a login with network under hvf; FreeDOS 1.4 installs and boots to C:\> under TCG with BIOS, the pc machine and the new IDE (legacy) drive interface (q35 AHCI makes its CD driver halt)
