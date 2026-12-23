@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M6** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.2.2 |
+| Last completed subtask | M6.2.3 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -616,10 +616,13 @@ Goal: change media, network and sharing; take snapshots; see live stats.
   `tests/nic_models.rs` (an unknown x86 OS is likelier to have an Intel driver); changing it
   means editing `config/presets.rs` + snapshots, which this session's permissions block
   (`config/**`). Decide at the M6 review.
-- [ ] **M6.2.3** vmnet research (macOS)
+- [x] **M6.2.3** vmnet research (macOS)
   Document what `vmnet-shared`/`vmnet-bridged` need (root or entitlement) in `docs/research/vmnet.md`.
-- [ ] **M6.2.4** Bridged / shared mode (experimental)
+- [~] **M6.2.4** Bridged / shared mode (experimental)
   Behind a setting flag, implement whichever option M6.2.3 shows is workable; else mark `[~]` with the reason.
+  BLOCKED: the workable option (socket_vmnet via `-netdev stream`, see docs/research/vmnet.md) needs a new
+  `NetworkMode` in `crates/jellybean-core/src/config/`, and this session's permission rules deny reading and
+  editing `config/**`. Unblock by allowing that folder (the rule is meant for a top-level `config/`).
 
 ### M6.3 Shared folders
 - [ ] **M6.3.1** virtio-9p
@@ -956,3 +959,5 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.1.2 · tray events: the supervisor reads the CD drives with `query-block` when QMP comes up and on every DEVICE_TRAY_MOVED, and sends them as `vm-media` events (+ `vm_media` command); media commands now take the device from `query-block`, which fixes USB CD-ROMs (their medium sits on an inner SCSI device, so `dev-<id>` was refused); the console toolbar shows the disc next to the CD/DVD button and the detail page shows the live disc and an open tray; real-QEMU supervisor test swaps discs in a USB and an empty CD drive on ARM
 2026-12-23 · M6.2.1 · port forwards: hostfwd (127.0.0.1 only) was already built from the config; start now checks every forward's host port can be bound (TCP/UDP) and refuses duplicates with a clear message before QEMU runs, and the screen's VNC/WebSocket ports avoid forwarded ports; detail page lists each forward (localhost:2222 → 22, protocol, SSH hint); real-QEMU test sees QEMU hold the forwarded port while running and free it after
 2026-12-23 · M6.2.2 · NIC per preset: tests/nic_models.rs pins the mapping (VirtIO everywhere; e1000e for x86_64 Windows and x86_64 Other) and checks the names are plain device names; real QEMU already accepts every preset's NIC (qemu_accepts_args); NOTE raised about x86 Other
+2026-12-23 · M6.2.3 · vmnet research in docs/research/vmnet.md: native vmnet-shared/bridged fail without root (tested), com.apple.vm.networking is restricted; socket_vmnet (root daemon, set up once by the user) + `-netdev stream,addr.type=unix` keeps QEMU unprivileged (QEMU connects, tested; not verified end to end without the daemon)
+2026-12-23 · M6.2.4 · BLOCKED: needs a NetworkMode change in core config/, which this session may not read or edit
