@@ -88,6 +88,7 @@ import AppToolbar from './components/shell/AppToolbar.vue'
 import SidebarResizer from './components/shell/SidebarResizer.vue'
 import VmSidebarList from './components/sidebar/VmSidebarList.vue'
 import { useVmsStore } from './stores/vms'
+import { useStatsStore } from './stores/stats'
 import MIconButton from './components/ui/MIconButton.vue'
 import { Info, PanelLeft } from 'lucide-vue-next'
 import HostDialog from './components/shell/HostDialog.vue'
@@ -167,15 +168,18 @@ export default defineComponent({
     void this.loadAppVersion()
     void this.ensureLibrary()
     void this.subscribeVms()
+    void this.subscribeStats()
     void this.loadThumbs()
   },
   unmounted() {
     window.removeEventListener('resize', this.onResize)
     this.unsubscribeVms()
+    this.unsubscribeStats()
   },
   methods: {
     ...mapActions(useAppStore, ['loadAppVersion']),
     ...mapActions(useVmsStore, { subscribeVms: 'subscribe', unsubscribeVms: 'unsubscribe' }),
+    ...mapActions(useStatsStore, { subscribeStats: 'subscribe', unsubscribeStats: 'unsubscribe' }),
     ...mapActions(useVmsStore, { ensureLibrary: 'ensureLoaded' }),
     ...mapActions(useVmsStore, ['loadThumbs']),
     ...mapActions(useLayoutStore, [

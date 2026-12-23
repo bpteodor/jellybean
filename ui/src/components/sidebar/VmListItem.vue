@@ -19,7 +19,18 @@
           <MBadge :tone="arch === 'aarch64' ? 'arm' : 'x86'" data-test="arch">{{
             archShort
           }}</MBadge>
-          <span class="vm-item__state">{{ stateLabel }}</span>
+          <span
+            v-if="hovered && cpu !== null"
+            class="vm-item__cpu"
+            :title="`CPU ${Math.round(cpu)} % of the VM's cores`"
+            data-test="cpu"
+          >
+            <span class="vm-item__cpu-bar"
+              ><span class="vm-item__cpu-fill" :style="{ width: `${cpuWidth}%` }"
+            /></span>
+            <span class="vm-item__cpu-text">{{ Math.round(cpu) }} %</span>
+          </span>
+          <span v-else class="vm-item__state">{{ stateLabel }}</span>
         </template>
       </span>
     </div>
@@ -71,10 +82,13 @@ export default defineComponent({
     error: { type: String as PropType<string | null>, default: null },
     /** The VM's latest screen thumbnail, shown on hover. */
     thumb: { type: String as PropType<string | null>, default: null },
+    /** CPU use in percent of the VM's cores while it runs; shown on hover. */
+    cpu: { type: Number as PropType<number | null>, default: null },
   },
   data() {
     return {
       preview: null as { x: number; y: number } | null,
+      hovered: false,
       hoverTimer: undefined as ReturnType<typeof setTimeout> | undefined,
     }
   },
@@ -88,6 +102,9 @@ export default defineComponent({
     stateLabel(): string {
       return STATE_LABEL[this.state]
     },
+    cpuWidth(): number {
+      return Math.min(100, Math.max(0, this.cpu ?? 0))
+    },
   },
   beforeUnmount() {
     clearTimeout(this.hoverTimer)
@@ -95,6 +112,7 @@ export default defineComponent({
   methods: {
     /** After a short hover, the thumbnail appears beside the row. */
     onEnter(event: MouseEvent) {
+      this.hovered = true
       if (!this.thumb) return
       const r = (event.currentTarget as HTMLElement).getBoundingClientRect()
       clearTimeout(this.hoverTimer)
@@ -103,6 +121,7 @@ export default defineComponent({
       }, PREVIEW_DELAY)
     },
     onLeave() {
+      this.hovered = false
       clearTimeout(this.hoverTimer)
       this.preview = null
     },
@@ -191,6 +210,32 @@ export default defineComponent({
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.vm-item__cpu {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.vm-item__cpu-bar {
+  overflow: hidden;
+  width: 48px;
+  height: 4px;
+  flex: none;
+  border-radius: 2px;
+  background: var(--border);
+}
+.vm-item__cpu-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width var(--duration-fast) var(--ease);
+}
+.vm-item__cpu-text {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
 }
 .vm-item__dot {
   margin-right: var(--space-1);

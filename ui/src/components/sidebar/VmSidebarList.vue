@@ -78,6 +78,7 @@
         :state="row.state"
         :error="row.error"
         :thumb="row.id ? (thumbs[row.id] ?? null) : null"
+        :cpu="row.cpu ?? null"
         :selected="row.id !== null && row.id === selectedId"
         :data-test="`vm-item-${row.key}`"
         @click="select(row)"
@@ -94,6 +95,7 @@ import { mapActions, mapState } from 'pinia'
 import { ArrowDownUp, Search as SearchIcon } from 'lucide-vue-next'
 import { useLayoutStore } from '../../stores/layout'
 import { useVmsStore } from '../../stores/vms'
+import { cpuShare, useStatsStore } from '../../stores/stats'
 import MIconButton from '../ui/MIconButton.vue'
 import MConfirmDialog from '../ui/MConfirmDialog.vue'
 import MMenu, { type MenuItem } from '../ui/MMenu.vue'
@@ -128,6 +130,7 @@ export default defineComponent({
       'drives',
       'thumbs',
     ]),
+    ...mapState(useStatsStore, ['latestOf']),
     deleteText(): string {
       const entry = this.deleting?.id ? this.entryOf(this.deleting.id) : undefined
       return entry ? deleteMessage(entry, this.vms, this.drives) : ''
@@ -159,6 +162,7 @@ export default defineComponent({
           state: this.runOf(c.id).state.state,
           error: null,
           lastUsed: entry.last_used,
+          cpu: this.cpuOf(c.id, c.system.cores),
         }
       })
     },
@@ -184,6 +188,11 @@ export default defineComponent({
     },
   },
   methods: {
+    /** The VM's latest CPU use in percent of its cores, or null without a sample. */
+    cpuOf(id: string, cores: number): number | null {
+      const s = this.latestOf(id)
+      return s ? cpuShare(s.cpu, cores) : null
+    },
     ...mapActions(useLayoutStore, [
       'setVmSort',
       'setVmQuery',

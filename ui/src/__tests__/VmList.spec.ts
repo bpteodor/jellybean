@@ -20,6 +20,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 import VmListItem from '../components/sidebar/VmListItem.vue'
 import VmSidebarList from '../components/sidebar/VmSidebarList.vue'
 import { useVmsStore } from '../stores/vms'
+import { useStatsStore } from '../stores/stats'
 import { syncSelection } from '../router'
 import { useToastsStore } from '../stores/toasts'
 
@@ -46,6 +47,21 @@ describe('VmListItem', () => {
     expect(broken.attributes('title')).toBe('bad toml')
     expect(broken.find('[data-test="dot"]').exists()).toBe(false)
   })
+
+  it('shows a CPU bar instead of the state while hovered', async () => {
+    const w = mount(VmListItem, { props: { name: 'Alpine', state: 'running', cpu: 37.4 } })
+    expect(w.find('[data-test="cpu"]').exists()).toBe(false)
+    await w.trigger('mouseenter')
+    expect(w.get('[data-test="cpu"]').text()).toBe('37 %')
+    expect(w.get('.vm-item__cpu-fill').attributes('style')).toContain('width: 37.4%')
+    expect(w.find('.vm-item__state').exists()).toBe(false)
+    await w.trigger('mouseleave')
+    expect(w.find('[data-test="cpu"]').exists()).toBe(false)
+    // No sample yet: the state stays.
+    const idle = mount(VmListItem, { props: { name: 'Deb', state: 'running' } })
+    await idle.trigger('mouseenter')
+    expect(idle.get('.vm-item__state').text()).toBe('Running')
+  })
 })
 
 function cfg(id: string, name: string, arch = 'x86_64') {
@@ -54,7 +70,7 @@ function cfg(id: string, name: string, arch = 'x86_64') {
     folder_name: name,
     error: null,
     last_used: null,
-    config: { id, name, arch, os: 'linux', icon: null, drives: [] },
+    config: { id, name, arch, os: 'linux', icon: null, drives: [], system: { cores: 2 } },
   }
 }
 
@@ -69,6 +85,8 @@ describe('VmSidebarList', () => {
     ])
     await useVmsStore().ensureLoaded()
     useVmsStore().applyState({ id: 'b', state: { state: 'paused' }, accel: null })
+    // CPU 150 % of one host core on a 2-core VM: 75 % of its cores.
+    useStatsStore().push([{ id: 'b', cpu_percent: 150, rss_bytes: 1 }])
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -86,6 +104,9 @@ describe('VmSidebarList', () => {
     ])
     expect(w.get('[data-test="vm-item-a"]').classes()).toContain('vm-item--selected')
     expect(w.get('[data-test="vm-item-b"] .vm-item__state').text()).toBe('Paused')
+    await w.get('[data-test="vm-item-b"]').trigger('mouseenter')
+    expect(w.get('[data-test="vm-item-b"] [data-test="cpu"]').text()).toBe('75 %')
+    await w.get('[data-test="vm-item-b"]').trigger('mouseleave')
     await w.get('[data-test="vm-item-b"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/vm/b')

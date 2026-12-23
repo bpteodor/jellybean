@@ -23,6 +23,7 @@ vi.mock('../bindings', () => ({
     vmSerial: { listen: vi.fn().mockResolvedValue(() => {}) },
     vmThumbnail: { listen: vi.fn().mockResolvedValue(() => {}) },
     vmMedia: { listen: vi.fn().mockResolvedValue(() => {}) },
+    vmStats: { listen: vi.fn().mockResolvedValue(() => {}) },
   },
 }))
 

@@ -13,6 +13,8 @@ export interface VmRow {
   error: string | null
   /** ISO time of the last start, if known. */
   lastUsed: string | null
+  /** CPU use in percent of the VM's cores, while it runs and was sampled. */
+  cpu?: number | null
 }
 
 export type VmSort = 'name' | 'lastUsed' | 'status'

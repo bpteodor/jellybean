@@ -16,6 +16,7 @@ import {
   type VmSerial,
   type VmStateChanged_Serialize,
 } from '../bindings'
+import { useStatsStore } from './stats'
 import { useOpsStore } from './ops'
 import { windowLabel } from '../platform'
 import { appendCapped, cleanSerial } from '../serial'
@@ -320,7 +321,10 @@ export const useVmsStore = defineStore('vms', {
     applyState(event: VmStateChanged_Serialize) {
       const before = this.states[event.id]?.state.state
       this.states[event.id] = { state: event.state, accel: event.accel ?? null }
-      if (!isActive(event.state.state)) delete this.media[event.id]
+      if (!isActive(event.state.state)) {
+        delete this.media[event.id]
+        useStatsStore().clear(event.id)
+      }
       if (event.state.state === 'starting' && before !== 'starting') this.touch(event.id)
     },
     // ---- backend events ----

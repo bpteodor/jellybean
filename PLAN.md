@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M6** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.5.1 |
+| Last completed subtask | M6.5.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -645,7 +645,7 @@ Goal: change media, network and sharing; take snapshots; see live stats.
 ### M6.5 Live stats
 - [x] **M6.5.1** Sampler
   Every 2 s sample CPU % and RSS of the QEMU pid (`sysinfo`); emit `vm-stats` events.
-- [ ] **M6.5.2** Sparklines
+- [x] **M6.5.2** Sparklines
   `MSparkline.vue` (SVG): 60-point CPU and RAM on the detail page; small CPU bar in the sidebar on hover.
 
 ### M6.6 Docs
@@ -969,3 +969,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.4.3 · list: per image from `qemu-img info -U` (stopped) or QMP `query-named-block-nodes` (running; the qcow2 node of each image), combined by name into VM snapshots (date, memory-state size, has_state, complete = on every image), oldest first; `list_snapshots` command; real-QEMU test lists running and stopped
 2026-12-23 · M6.4.4 · snapshot UI: a Snapshots tab on the detail page (VmSnapshots.vue + snapshots store): timeline newest first with name, date and contents (disks only / disks + memory size), Take Snapshot… dialog with a default name and the backend's name rules, Restore with a confirm that says what happens (running / stopped / stopped with memory state), Delete with confirm; the eligibility reasons (M6.4.1) and the shared-folder warning show in the card; Restore is off with a tooltip for disk-only snapshots while running and for incomplete ones; the list reloads when the VM starts or stops; tests
 2026-12-23 · M6.5.1 · sampler: every 2 s the CPU % (of one core, like Activity Monitor) and RSS of each running VM's QEMU pid via `sysinfo` (one System kept between samples for CPU deltas; dead pids left out; nothing sent while no VM runs); `vm-stats` event with all samples; unit tests + real-QEMU check
+2026-12-23 · M6.5.2 · sparklines: `MSparkline.vue` (SVG line + area, newest on the right, fixed 60-slot width); stats store keeps 60 samples per VM from `vm-stats` (cleared when the VM stops); "Activity" card on the detail page while running: CPU (share of the VM's cores) and memory (RSS against the RAM given) with current values; sidebar rows show a small CPU bar in place of the state while hovered; tests

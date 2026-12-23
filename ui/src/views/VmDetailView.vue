@@ -42,6 +42,12 @@
               :cds="cdDrivesOf(id)"
               :speed="speed"
             />
+            <VmLiveStats
+              v-if="state === 'running' || state === 'paused'"
+              :vm-id="id"
+              :cores="config.system.cores"
+              :memory-mib="config.system.memory_mib"
+            />
             <VmNotes :vm-id="id" :notes="config.notes" :save="saveNotes" />
           </div>
         </template>
@@ -75,6 +81,7 @@ import SerialPanel from '../components/SerialPanel.vue'
 import VmCrashPanel from '../components/detail/VmCrashPanel.vue'
 import VmHero from '../components/detail/VmHero.vue'
 import MTabs from '../components/ui/MTabs.vue'
+import VmLiveStats from '../components/detail/VmLiveStats.vue'
 import VmNotes from '../components/detail/VmNotes.vue'
 import VmSnapshots from '../components/detail/VmSnapshots.vue'
 import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
@@ -95,6 +102,7 @@ export default defineComponent({
     SerialPanel,
     VmCrashPanel,
     VmHero,
+    VmLiveStats,
     VmNotes,
     VmSnapshots,
     VmSpecGrid,
