@@ -240,6 +240,28 @@ export const useVmsStore = defineStore('vms', {
         throw apiError
       }
     },
+    /** Disk changes that act at once (the VM must be stopped); refresh sizes after. */
+    async changeDisks(id: string, change: () => Promise<VmEntry>): Promise<VmEntry> {
+      const entry = await change()
+      this.upsert(entry)
+      announceChange()
+      try {
+        this.drives[id] = await call(commands.vmDrives, id)
+      } catch {
+        delete this.drives[id]
+      }
+      return entry
+    },
+    async addDisk(id: string, iface: DriveInterface, sizeGib: number): Promise<VmEntry> {
+      return this.changeDisks(id, () => call(commands.addDisk, id, iface, sizeGib))
+    },
+    /** Removes a drive; a disk image inside the VM goes to the Trash. */
+    async removeDrive(id: string, driveId: string): Promise<VmEntry> {
+      return this.changeDisks(id, () => call(commands.removeDrive, id, driveId))
+    },
+    async resizeDisk(id: string, driveId: string, sizeGib: number): Promise<VmEntry> {
+      return this.changeDisks(id, () => call(commands.resizeDisk, id, driveId, sizeGib))
+    },
     /** Puts `iso` in the VM's first CD drive (see {@link drivesWithIso}) and saves. */
     async attachIso(config: VmConfig, iso: string): Promise<VmEntry> {
       return await this.update({ ...config, drives: drivesWithIso(config, iso) })

@@ -104,3 +104,10 @@ export function cpuOptions(arch: Arch, current: string): Option[] {
   if (current === 'max') return [{ value: 'max', label: 'Best available' }, ...base.slice(1)]
   return withCurrent(base, current)
 }
+
+/** CD drives: SATA, USB, or VirtIO (a SCSI CD on a virtio-scsi controller). */
+export const CD_INTERFACE_OPTIONS: Option[] = [
+  { value: 'sata', label: 'SATA' },
+  { value: 'usb', label: 'USB' },
+  { value: 'virtio', label: 'VirtIO SCSI' },
+]

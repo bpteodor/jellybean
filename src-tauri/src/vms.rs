@@ -7,7 +7,8 @@ use jellybean_core::host::firmware::{locate_firmware, share_dirs_for};
 use jellybean_core::host::resources::host_resources;
 use jellybean_core::host::QemuBinaries;
 use jellybean_core::library::{
-    discard_staged, fill_staged, DiskSource, DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry,
+    discard_staged, fill_staged, move_to_trash, DiskSource, DriveStatus, HostLimits, NewDiskSpec,
+    Tools, VmEntry,
 };
 use jellybean_core::runner::Supervisor;
 use jellybean_core::{Arch, Error, Library, QemuImg, Result};
@@ -303,6 +304,73 @@ pub async fn import_disk(
         .await
 }
 
+/// Refuses a disk change while QEMU runs the VM (it holds the images open).
+fn stopped(sup: &Supervisor, lib: &Library, id: Uuid, what: &str) -> Result<()> {
+    if !sup.state(id).is_active() {
+        return Ok(());
+    }
+    let name = lib
+        .get(id)?
+        .config
+        .map(|c| c.name)
+        .unwrap_or_else(|| "This VM".into());
+    Err(Error::Busy(format!(
+        "\"{name}\" is running. Shut it down to {what}."
+    )))
+}
+
+/// Adds a new empty disk of `size_gib` to a stopped VM.
+#[tauri::command]
+pub async fn add_disk(
+    state: State<'_, AppState>,
+    vm_id: Uuid,
+    interface: DriveInterface,
+    size_gib: u32,
+) -> Result<VmEntry> {
+    let sup = state.supervisor.clone();
+    state
+        .run(move |lib| {
+            stopped(&sup, lib, vm_id, "add a disk")?;
+            lib.add_disk(vm_id, interface, size_gib, tools().qemu_img.as_ref())
+        })
+        .await
+}
+
+/// Removes a drive from a stopped VM. A disk image inside the VM's folder goes to the
+/// Trash; ISOs and other files elsewhere are left alone.
+#[tauri::command]
+pub async fn remove_drive(
+    state: State<'_, AppState>,
+    vm_id: Uuid,
+    drive_id: String,
+) -> Result<VmEntry> {
+    let sup = state.supervisor.clone();
+    state
+        .run(move |lib| {
+            stopped(&sup, lib, vm_id, "remove a drive")?;
+            lib.remove_drive(vm_id, &drive_id, move_to_trash)
+        })
+        .await
+}
+
+/// Grows a disk of a stopped VM to `size_gib` (disks never shrink).
+#[tauri::command]
+pub async fn resize_disk(
+    state: State<'_, AppState>,
+    vm_id: Uuid,
+    drive_id: String,
+    size_gib: u32,
+) -> Result<VmEntry> {
+    let sup = state.supervisor.clone();
+    state
+        .run(move |lib| {
+            stopped(&sup, lib, vm_id, "resize its disk")?;
+            lib.resize_disk(vm_id, &drive_id, size_gib, tools().qemu_img.as_ref())?;
+            lib.get(vm_id)
+        })
+        .await
+}
+
 /// Format and size of each of the VM's drive images.
 #[tauri::command]
 pub async fn vm_drives(state: State<'_, AppState>, id: Uuid) -> Result<Vec<DriveStatus>> {
@@ -417,6 +485,7 @@ mod tests {
         edit_allowed(&sup, &lib, &changed).unwrap();
         rename_allowed(&sup, &lib, bundle.config.id, "Other").unwrap();
         delete_allowed(&sup, &lib, bundle.config.id).unwrap();
+        stopped(&sup, &lib, bundle.config.id, "add a disk").unwrap();
         tauri::async_runtime::block_on(async {
             sup.start(&bundle, &spec).unwrap();
             assert!(matches!(
@@ -433,6 +502,10 @@ mod tests {
                 delete_allowed(&sup, &lib, bundle.config.id),
                 Err(Error::Busy(_))
             ));
+            match stopped(&sup, &lib, bundle.config.id, "add a disk") {
+                Err(Error::Busy(m)) => assert!(m.ends_with("Shut it down to add a disk."), "{m}"),
+                other => panic!("{other:?}"),
+            }
             sup.kill(bundle.config.id).await.ok();
         });
         assert!(!sup.state(bundle.config.id).is_active());

@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use super::create::{discard_staged, fill_staged, DiskSource};
 use super::{Bundle, Library, VmEntry};
-use crate::config::{validate_with, DriveKind, Severity, VmConfig};
+use crate::config::{validate_with, DriveInterface, DriveKind, Severity, VmConfig};
 use crate::disk::QemuImg;
 use crate::host::FirmwareInfo;
 use crate::{Error, Result};
@@ -86,6 +86,55 @@ impl Library {
             discard_staged(&staged);
         }
         done
+    }
+
+    /// Adds a new empty disk of `size_gib` to VM `id`. The caller checks it is stopped.
+    pub fn add_disk(
+        &self,
+        id: Uuid,
+        interface: DriveInterface,
+        size_gib: u32,
+        img: Option<&QemuImg>,
+    ) -> Result<VmEntry> {
+        let img = img.ok_or_else(|| {
+            Error::NotFound("qemu-img was not found: install QEMU to create disks.".into())
+        })?;
+        if size_gib == 0 {
+            return Err(Error::InvalidConfig("Give the disk at least 1 GB.".into()));
+        }
+        let mut bundle = self.find(id)?;
+        bundle.add_new_disk(img, interface, size_gib)?;
+        Ok(entry(bundle))
+    }
+
+    /// Removes drive `drive_id` from VM `id`; a disk image inside the bundle goes to the
+    /// Trash through `trash` (an ISO elsewhere is left alone). The caller checks the VM is
+    /// stopped.
+    pub fn remove_drive(
+        &self,
+        id: Uuid,
+        drive_id: &str,
+        trash: impl FnOnce(&std::path::Path) -> Result<()>,
+    ) -> Result<VmEntry> {
+        let mut bundle = self.find(id)?;
+        if let Some(image) = bundle.remove_drive(drive_id)? {
+            trash(&image)?;
+        }
+        Ok(entry(bundle))
+    }
+
+    /// Grows disk `drive_id` of VM `id` to `size_gib`. The caller checks it is stopped.
+    pub fn resize_disk(
+        &self,
+        id: Uuid,
+        drive_id: &str,
+        size_gib: u32,
+        img: Option<&QemuImg>,
+    ) -> Result<()> {
+        let img = img.ok_or_else(|| {
+            Error::NotFound("qemu-img was not found: install QEMU to resize disks.".into())
+        })?;
+        self.find(id)?.resize_disk(img, drive_id, size_gib)
     }
 
     /// Saves changed settings. The name is kept (use [`Library::rename_vm`]) and the
@@ -241,6 +290,86 @@ mod tests {
 
     fn lib(tmp: &std::path::Path) -> Library {
         Library::open(tmp.join("VMs")).unwrap()
+    }
+
+    #[test]
+    fn remove_drive_trashes_only_images_inside_the_bundle() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = lib(tmp.path());
+        let mut vm = bios_vm("Drives");
+        let mut cd = crate::config::Drive::new_cdrom("cd0", DriveInterface::Sata);
+        cd.path = Some(tmp.path().join("installer.iso"));
+        vm.drives = vec![
+            crate::config::Drive::new_disk("disk0", DriveInterface::Virtio),
+            crate::config::Drive::new_disk("disk1", DriveInterface::Virtio),
+            cd,
+        ];
+        std::fs::write(tmp.path().join("installer.iso"), "iso").unwrap();
+        // No qemu-img needed: the bundle is made directly, the images written by hand.
+        vm.id = Uuid::new_v4();
+        let bundle = Bundle::create(&lib.root, &vm).unwrap();
+        for d in ["disk0", "disk1"] {
+            std::fs::write(bundle.dir.join(format!("disks/{d}.qcow2")), "img").unwrap();
+        }
+        let id = bundle.config.id;
+
+        let mut trashed = Vec::new();
+        let e = lib
+            .remove_drive(id, "disk1", |p| {
+                trashed.push(p.to_path_buf());
+                Ok(())
+            })
+            .unwrap();
+        let ids: Vec<_> = e.config.unwrap().drives.into_iter().map(|d| d.id).collect();
+        assert_eq!(ids, ["disk0", "cd0"]);
+        assert_eq!(trashed, [bundle.dir.join("disks/disk1.qcow2")]);
+
+        lib.remove_drive(id, "cd0", |_| panic!("ISOs are never trashed"))
+            .unwrap();
+        assert!(tmp.path().join("installer.iso").exists());
+        assert!(matches!(
+            lib.remove_drive(id, "nope", |_| Ok(())),
+            Err(Error::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn add_and_resize_disks() {
+        let tmp = tempfile::tempdir().unwrap();
+        let Some(tools) = real_tools(tmp.path()) else {
+            return;
+        };
+        let lib = lib(tmp.path());
+        let id = lib
+            .create_vm(&bios_vm("Grow"), None, &tools, LIMITS)
+            .unwrap()
+            .config
+            .unwrap()
+            .id;
+        let img = tools.qemu_img.as_ref();
+        assert!(matches!(
+            lib.add_disk(id, DriveInterface::Virtio, 0, img),
+            Err(Error::InvalidConfig(_))
+        ));
+        let e = lib.add_disk(id, DriveInterface::Nvme, 1, img).unwrap();
+        let disk = e.config.unwrap().drives.pop().unwrap();
+        assert_eq!(
+            (disk.id.as_str(), disk.interface),
+            ("disk0", DriveInterface::Nvme)
+        );
+        let path = e.path.join("disks/disk0.qcow2");
+        assert!(!e.path.join("disks/disk0.qcow2.part").exists());
+
+        lib.resize_disk(id, "disk0", 3, img).unwrap();
+        assert_eq!(img.unwrap().info(&path).unwrap().virtual_size, 3 << 30);
+        assert!(matches!(
+            lib.resize_disk(id, "disk0", 2, img),
+            Err(Error::InvalidConfig(_))
+        ));
+        assert!(matches!(
+            lib.add_disk(id, DriveInterface::Virtio, 1, None),
+            Err(Error::NotFound(_))
+        ));
     }
 
     #[test]

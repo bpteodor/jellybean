@@ -8,10 +8,15 @@ const commands = vi.hoisted(() => ({
   updateVm: vi.fn(),
   renameVm: vi.fn(),
   setVmNotes: vi.fn(),
+  addDisk: vi.fn(),
+  removeDrive: vi.fn(),
+  resizeDisk: vi.fn(),
   hostInfo: vi.fn().mockResolvedValue(null),
   getVmStates: vi.fn().mockResolvedValue([]),
 }))
 const noop = vi.hoisted(() => ({ listen: vi.fn().mockResolvedValue(() => {}) }))
+const dialogOpen = vi.hoisted(() => vi.fn())
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 vi.mock('../bindings', () => ({
   commands,
   events: { vmState: noop, vmSerial: noop, opProgress: noop, libraryChanged: noop },
@@ -253,6 +258,108 @@ describe('settings window', () => {
     await flushPromises()
     expect(commands.setVmNotes).toHaveBeenCalledWith('a', 'busy compiling')
     expect(commands.updateVm).not.toHaveBeenCalled()
+  })
+
+  it('sets the firmware and the boot order', async () => {
+    commands.updateVm.mockImplementation(async (c) => entry(c))
+    await mountWindow()
+    await openTab('Boot')
+    expect(field('[data-test="set-firmware"]').textContent).toContain('BIOS')
+    const order = () =>
+      [...document.querySelectorAll('[data-test="boot-order"] li')].map((li) =>
+        li.getAttribute('data-test'),
+      )
+    expect(order()).toEqual(['boot-disk0', 'boot-cd0'])
+    q('[data-test="boot-up-cd0"]').click()
+    await flushPromises()
+    expect(order()).toEqual(['boot-cd0', 'boot-disk0'])
+    expect((q('[data-test="boot-up-cd0"]') as HTMLButtonElement).disabled).toBe(true)
+
+    // Drag and drop does the same.
+    const items = document.querySelectorAll('[data-test="boot-order"] li')
+    items[0]!.dispatchEvent(new Event('dragstart'))
+    items[1]!.dispatchEvent(new Event('drop'))
+    await flushPromises()
+    expect(order()).toEqual(['boot-disk0', 'boot-cd0'])
+
+    setValue('[data-test="set-firmware"]', '1')
+    await flushPromises()
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    expect(commands.updateVm.mock.calls[0]![0].system.firmware).toBe('bios')
+  })
+
+  it('manages CD drives in the draft', async () => {
+    commands.updateVm.mockImplementation(async (c) => entry(c))
+    await mountWindow()
+    await openTab('Drives')
+    q('[data-test="add-cd"]').click()
+    await flushPromises()
+    dialogOpen.mockResolvedValueOnce('/isos/debian.iso')
+    q('[data-test="choose-cd1"]').click()
+    await flushPromises()
+    q('[data-test="remove-cd0"]').click()
+    await flushPromises()
+    // Disk changes wait until the draft is saved.
+    expect(q('[data-test="disk-blocked"]').textContent).toContain('Save or revert')
+    expect((q('[data-test="add-disk"]') as HTMLButtonElement).disabled).toBe(true)
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    const drives = commands.updateVm.mock.calls[0]![0].drives
+    expect(drives.map((d: { id: string }) => d.id)).toEqual(['disk0', 'cd1'])
+    expect(drives[1]).toMatchObject({ kind: 'cdrom', interface: 'sata', path: '/isos/debian.iso' })
+  })
+
+  it('adds, resizes and removes disks at once', async () => {
+    const withDisk = config()
+    withDisk.drives.push({
+      id: 'disk1',
+      kind: 'disk',
+      interface: 'nvme',
+      path: 'disks/disk1.qcow2',
+    })
+    commands.addDisk.mockResolvedValue(entry(withDisk))
+    commands.resizeDisk.mockResolvedValue(entry(withDisk))
+    commands.removeDrive.mockResolvedValue(entry())
+    commands.vmDrives.mockResolvedValue([
+      {
+        drive_id: 'disk0',
+        kind: 'disk',
+        path: '/x',
+        error: null,
+        info: { virtual_size: 20 * 1024 ** 3 },
+      },
+    ])
+    const { store } = await mountWindow()
+    await store.load()
+    await openTab('Drives')
+    expect(q('[data-test="set-drive-disk0"]').textContent).toContain('20 GB')
+
+    q('[data-test="add-disk"]').click()
+    await flushPromises()
+    q('[data-test="add-disk-form"] button[type="submit"]').click()
+    await flushPromises()
+    expect(commands.addDisk).toHaveBeenCalledWith('a', 'virtio', 32)
+    expect(q('[data-test="set-drive-disk1"]')).not.toBeNull()
+
+    q('[data-test="resize-disk0"]').click()
+    await flushPromises()
+    const size = q('[data-test="resize-form-disk0"] input') as HTMLInputElement
+    expect(size.value).toBe('36') // 20 GB + 16
+    q('[data-test="resize-form-disk0"] button[type="submit"]').click()
+    await flushPromises()
+    expect(commands.resizeDisk).toHaveBeenCalledWith('a', 'disk0', 36)
+
+    q('[data-test="remove-disk1"]').click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('disk1.qcow2 moves to the Trash')
+    const confirm = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Remove',
+    )!
+    confirm.click()
+    await flushPromises()
+    expect(commands.removeDrive).toHaveBeenCalledWith('a', 'disk1')
+    expect(q('[data-test="set-drive-disk1"]')).toBeNull()
   })
 
   it('is read-only while the VM runs', async () => {

@@ -31,7 +31,7 @@
       >
         <template #general><GeneralTab /></template>
         <template #system><SystemTab /></template>
-        <template #boot><PlannedTab text="Boot settings come next." /></template>
+        <template #boot><BootTab /></template>
         <template #drives><DrivesTab /></template>
         <template #display><DisplayTab /></template>
         <template #network><NetworkTab /></template>
@@ -67,6 +67,7 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState, mapWritableState } from 'pinia'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import OsIcon from './components/art/OsIcon.vue'
+import BootTab from './components/settings/tabs/BootTab.vue'
 import DisplayTab from './components/settings/tabs/DisplayTab.vue'
 import DrivesTab from './components/settings/tabs/DrivesTab.vue'
 import GeneralTab from './components/settings/tabs/GeneralTab.vue'
@@ -86,6 +87,7 @@ import { STATE_LABEL } from './vmState'
 export default defineComponent({
   name: 'SettingsApp',
   components: {
+    BootTab,
     DisplayTab,
     DrivesTab,
     GeneralTab,

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { toApiError } from '../api'
-import type { VmConfig_Serialize } from '../bindings'
+import type { DriveInterface, VmConfig_Serialize } from '../bindings'
 import { isActive, useVmsStore } from './vms'
 
 export type SettingsTab =
@@ -65,6 +65,15 @@ export const useSettingsStore = defineStore('settings', {
     dirty(): boolean {
       return this.configChanged || this.nameChanged
     },
+    /**
+     * Why disks can't be added, removed or resized now (they change files at once, so the
+     * VM must be stopped and the draft saved first); '' when they can.
+     */
+    diskChangesBlocked(): string {
+      if (this.locked) return 'Shut the VM down to change its disks.'
+      if (this.dirty) return 'Save or revert your changes first.'
+      return ''
+    },
     /** Notes can be saved any time; everything else only while the VM is stopped. */
     canSave(): boolean {
       if (!this.dirty || this.saving) return false
@@ -93,6 +102,58 @@ export const useSettingsStore = defineStore('settings', {
      */
     refresh() {
       if (!this.dirty && !this.saving) this.revert()
+    },
+    /** Runs a disk change that acts at once, then takes the new config. */
+    async changeDisks(run: (vms: ReturnType<typeof useVmsStore>, id: string) => Promise<unknown>) {
+      if (!this.vmId || this.diskChangesBlocked || this.saving) return false
+      this.saving = true
+      this.error = null
+      try {
+        await run(useVmsStore(), this.vmId)
+        return true
+      } catch (error) {
+        this.error = toApiError(error).message
+        return false
+      } finally {
+        this.saving = false
+        this.revert()
+      }
+    },
+    addDisk(iface: DriveInterface, sizeGib: number) {
+      return this.changeDisks((vms, id) => vms.addDisk(id, iface, sizeGib))
+    },
+    removeDrive(driveId: string) {
+      return this.changeDisks((vms, id) => vms.removeDrive(id, driveId))
+    },
+    resizeDisk(driveId: string, sizeGib: number) {
+      return this.changeDisks((vms, id) => vms.resizeDisk(id, driveId, sizeGib))
+    },
+    /** Moves drive `from` to position `to` (the boot order follows the drive order). */
+    moveDrive(from: number, to: number) {
+      const drives = this.draft?.drives
+      if (!drives || from === to || to < 0 || to >= drives.length) return
+      const [drive] = drives.splice(from, 1)
+      if (drive) drives.splice(to, 0, drive)
+    },
+    /** Adds an empty CD drive (or with `iso`): SATA on x86, USB on ARM. */
+    addCdrom(iso: string | null = null) {
+      const d = this.draft
+      if (!d) return
+      let n = 0
+      while (d.drives.some((x) => x.id === `cd${n}`)) n++
+      d.drives.push({
+        id: `cd${n}`,
+        kind: 'cdrom',
+        interface: d.arch === 'x86_64' ? 'sata' : 'usb',
+        path: iso,
+        read_only: true,
+        removable: true,
+      })
+    },
+    /** Removes a CD drive from the draft (disks go through `removeDrive`). */
+    removeCdrom(driveId: string) {
+      const d = this.draft
+      if (d) d.drives = d.drives.filter((x) => !(x.id === driveId && x.kind === 'cdrom'))
     },
     /** Saves the settings, then the name. Returns whether everything was saved. */
     async save(): Promise<boolean> {

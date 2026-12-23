@@ -100,20 +100,7 @@ impl Bundle {
 
     /// Moves the bundle to the system Trash (recoverable by the user).
     pub fn delete_to_trash(self) -> Result<()> {
-        let mut ctx = trash::TrashContext::default();
-        #[cfg(target_os = "macos")]
-        {
-            use trash::macos::{DeleteMethod, TrashContextExtMacos};
-            // NSFileManager needs no Finder automation permission (the Finder
-            // method would prompt the user and can hang without a GUI session).
-            ctx.set_delete_method(DeleteMethod::NsFileManager);
-        }
-        ctx.delete(&self.dir).map_err(|e| {
-            Error::Io(std::io::Error::other(format!(
-                "Could not move {} to the Trash: {e}",
-                self.dir.display()
-            )))
-        })
+        move_to_trash(&self.dir)
     }
 
     /// The first free drive id `<prefix>0`, `<prefix>1`, …
@@ -169,6 +156,64 @@ impl Bundle {
             return Err(e);
         }
         Ok(())
+    }
+
+    /// Creates a new empty qcow2 disk of `size_gib` in `disks/`, adds it and saves.
+    pub fn add_new_disk(
+        &mut self,
+        img: &QemuImg,
+        interface: DriveInterface,
+        size_gib: u32,
+    ) -> Result<Drive> {
+        let drive = self.reserve_disk(interface)?;
+        let dst = drive.resolve(&self.dir).expect("new disks have a path");
+        let mut part = dst.clone().into_os_string();
+        part.push(".part");
+        let made = img
+            .create_qcow2(&dst, size_gib)
+            .and_then(|()| self.attach_drive(drive.clone()));
+        let _ = std::fs::remove_file(&part);
+        if let Err(e) = made {
+            let _ = std::fs::remove_file(&dst);
+            return Err(e);
+        }
+        Ok(drive)
+    }
+
+    /// Removes drive `id` from the config and saves. Returns the image to throw away: a
+    /// disk image inside the bundle (an ISO or a file elsewhere is never touched).
+    pub fn remove_drive(&mut self, id: &str) -> Result<Option<PathBuf>> {
+        let index = self
+            .config
+            .drives
+            .iter()
+            .position(|d| d.id == id)
+            .ok_or_else(|| Error::NotFound(format!("This VM has no drive \"{id}\".")))?;
+        let drive = self.config.drives.remove(index);
+        if let Err(e) = self.save() {
+            self.config.drives.insert(index, drive);
+            return Err(e);
+        }
+        let inside = drive.kind == crate::config::DriveKind::Disk
+            && drive.path.as_ref().is_some_and(|p| p.is_relative());
+        Ok(inside
+            .then(|| drive.resolve(&self.dir))
+            .flatten()
+            .filter(|p| p.exists()))
+    }
+
+    /// Grows disk `id` to `size_gib`. The caller makes sure the VM is stopped.
+    pub fn resize_disk(&self, img: &QemuImg, id: &str, size_gib: u32) -> Result<()> {
+        let drive = self
+            .config
+            .drives
+            .iter()
+            .find(|d| d.id == id && d.kind == crate::config::DriveKind::Disk)
+            .ok_or_else(|| Error::NotFound(format!("This VM has no disk \"{id}\".")))?;
+        let path = drive
+            .resolve(&self.dir)
+            .ok_or_else(|| Error::NotFound(format!("Disk \"{id}\" has no image.")))?;
+        img.resize(&path, u64::from(size_gib) << 30)
     }
 
     /// Imports a disk image into `disks/<id>.qcow2`, adds it as a drive and saves.
@@ -247,6 +292,24 @@ impl Bundle {
         std::fs::rename(&tmp, self.config_path())?;
         Ok(())
     }
+}
+
+/// Moves a file or folder to the system Trash (recoverable by the user).
+pub fn move_to_trash(path: &Path) -> Result<()> {
+    let mut ctx = trash::TrashContext::default();
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        // NSFileManager needs no Finder automation permission (the Finder
+        // method would prompt the user and can hang without a GUI session).
+        ctx.set_delete_method(DeleteMethod::NsFileManager);
+    }
+    ctx.delete(path).map_err(|e| {
+        Error::Io(std::io::Error::other(format!(
+            "Could not move {} to the Trash: {e}",
+            path.display()
+        )))
+    })
 }
 
 /// `<root>/<name>.jellybean`.

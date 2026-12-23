@@ -29,6 +29,15 @@ export const commands = {
 	 * failure the staging folder is removed and nothing appears in the library.
 	 */
 	createVmFrom: (opId: string, config: VmConfig_Deserialize, disk: DiskSource, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("create_vm_from", { opId, config, disk }, options),
+	/** Adds a new empty disk of `size_gib` to a stopped VM. */
+	addDisk: (vmId: string, _interface: DriveInterface, sizeGib: number, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("add_disk", { vmId, interface: _interface, sizeGib }, options),
+	/**
+	 * Removes a drive from a stopped VM. A disk image inside the VM's folder goes to the
+	 * Trash; ISOs and other files elsewhere are left alone.
+	 */
+	removeDrive: (vmId: string, driveId: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("remove_drive", { vmId, driveId }, options),
+	/** Grows a disk of a stopped VM to `size_gib` (disks never shrink). */
+	resizeDisk: (vmId: string, driveId: string, sizeGib: number, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("resize_disk", { vmId, driveId, sizeGib }, options),
 	/** Saves edited settings (not the name: see `rename_vm`). Refused while the VM runs. */
 	updateVm: (config: VmConfig_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("update_vm", { config }, options),
 	/** Saves the VM's notes. Allowed while it runs: notes don't change the hardware. */

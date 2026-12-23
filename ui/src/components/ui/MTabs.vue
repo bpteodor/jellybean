@@ -156,6 +156,7 @@ export default defineComponent({
   flex: none;
   gap: 2px;
   width: 168px;
+  overflow-y: auto;
   padding: var(--space-4) var(--space-3);
   border-bottom: none;
   border-right: 1px solid var(--border);
