@@ -319,3 +319,101 @@ async fn next_media(
         .unwrap()
         .media
 }
+
+/// Takes, restores and deletes snapshots of a real running UEFI ARM VM, then restores a
+/// live snapshot while it is stopped and checks the next start resumes from it.
+#[tokio::test]
+async fn snapshots_of_a_running_and_a_stopped_vm() {
+    use jellybean_core::library::{NewDiskSpec, EFI_VARS_FILE};
+    use jellybean_core::snapshot::{eligibility, restore_offline, take_offline, LOADVM_FILE};
+    let tmp = tempfile::tempdir().unwrap();
+    let host = HostInfo::detect(&SearchPaths::from_env(None, None), tmp.path());
+    let (Some(img_bin), true) = (
+        host.binaries.img.clone(),
+        host.firmware.missing().is_empty(),
+    ) else {
+        eprintln!("skipped: qemu-img or edk2 firmware not found");
+        return;
+    };
+    let Ok(spec) = LaunchSpec::from_host(&host, Arch::Aarch64) else {
+        eprintln!("skipped: no qemu-system-aarch64");
+        return;
+    };
+    let img = QemuImg::new(img_bin);
+    let lib = Library::open(tmp.path().join("VMs")).unwrap();
+    let mut config = preset(Arch::Aarch64, OsKind::Other);
+    config.name = "Snaps".into();
+    config
+        .drives
+        .retain(|d| d.kind == jellybean_core::config::DriveKind::Disk);
+    config.network.mode = NetworkMode::None;
+    config.display.vnc = false;
+    config.system.memory_mib = 256;
+    config.system.cores = 1;
+    let tools = Tools {
+        qemu_img: Some(img.clone()),
+        firmware: host.firmware.clone(),
+    };
+    let limits = HostLimits {
+        cpus: 64,
+        memory_mib: 1 << 20,
+    };
+    let entry = lib
+        .create_vm(&config, Some(NewDiskSpec { size_gib: 1 }), &tools, limits)
+        .unwrap();
+    let id = entry.config.as_ref().unwrap().id;
+    let bundle = lib.find(id).unwrap();
+    let e = eligibility(&bundle.config);
+    assert!(e.allowed, "{e:?}");
+    let disk = bundle.config.drives[0].resolve(&bundle.dir).unwrap();
+    let vars = bundle.dir.join(EFI_VARS_FILE);
+    let tags = |p: &std::path::Path| -> Vec<(String, bool)> {
+        img.snapshots(p)
+            .unwrap()
+            .into_iter()
+            .map(|s| (s.name, s.vm_state_size > 0))
+            .collect()
+    };
+
+    let sup = Supervisor::new();
+    let first = sup.start(&bundle, &spec).unwrap();
+    wait_for(&sup, id, VmState::Running).await;
+    if let Err(e) = sup.snapshot_save(&bundle, "live one").await {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        panic!(
+            "{e}\n{}",
+            std::fs::read_to_string(&first.log).unwrap_or_default()
+        );
+    }
+    // Memory state goes into the first disk; the UEFI variables are covered too.
+    assert_eq!(tags(&disk), [("live one".to_owned(), true)]);
+    assert_eq!(tags(&vars), [("live one".to_owned(), false)]);
+    wait_for(&sup, id, VmState::Running).await;
+    let dup = sup.snapshot_save(&bundle, "live one").await.unwrap_err();
+    assert!(dup.to_string().contains("already exists"), "{dup}");
+    sup.snapshot_load(&bundle, "live one").await.unwrap();
+    sup.snapshot_save(&bundle, "second").await.unwrap();
+    sup.snapshot_delete(&bundle, "second").await.unwrap();
+    assert_eq!(tags(&disk).len(), 1);
+    sup.kill(id).await.unwrap();
+
+    // Stopped: a disk-only snapshot, and restoring the live one resumes it next start.
+    take_offline(&bundle, &img, "cold").unwrap();
+    assert_eq!(tags(&disk)[1], ("cold".to_owned(), false));
+    restore_offline(&bundle, &img, "live one").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(bundle.dir.join(LOADVM_FILE)).unwrap(),
+        "live one"
+    );
+    let started = sup.start(&bundle, &spec).unwrap();
+    assert!(!bundle.dir.join(LOADVM_FILE).exists());
+    wait_for(&sup, id, VmState::Running).await;
+    let log = std::fs::read_to_string(&started.log).unwrap();
+    // Started paused for the snapshot, then running: QEMU loaded it (no error in the log).
+    assert!(log.contains(" -S"), "{log}");
+    assert!(!log.contains("snapshot"), "{log}");
+    // A disk-only snapshot can't be loaded into a running VM.
+    let err = sup.snapshot_load(&bundle, "cold").await.unwrap_err();
+    eprintln!("loading a disk-only snapshot live: {err}");
+    sup.kill(id).await.unwrap();
+}

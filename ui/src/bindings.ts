@@ -120,6 +120,19 @@ export const commands = {
 	/** Whether the VM can take snapshots; when not, the reasons to show. */
 	snapshotEligibility: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SnapshotEligibility_Serialize>("snapshot_eligibility", { id }, options),
 	/**
+	 * Takes snapshot `name` of the VM, running (disks, memory and devices) or stopped
+	 * (disks only).
+	 */
+	takeSnapshot: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("take_snapshot", { id, name }, options),
+	/**
+	 * Restores snapshot `name`. A running VM jumps back to it at once (it needs memory
+	 * state); a stopped VM gets its disks back and, if the snapshot has memory state,
+	 * resumes from it on the next start.
+	 */
+	restoreSnapshot: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_snapshot", { id, name }, options),
+	/** Deletes snapshot `name` from the VM's images. */
+	deleteSnapshot: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_snapshot", { id, name }, options),
+	/**
 	 * Streams the VM's `run/serial.log` as `vm-serial` events: first up to 64 KiB of what
 	 * is there, then new output as QEMU writes it, across reboots, until `serial_untail`.
 	 * Calling it again starts over with the backlog.

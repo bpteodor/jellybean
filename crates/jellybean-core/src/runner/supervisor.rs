@@ -129,6 +129,8 @@ struct Entry {
     console_password: Option<String>,
     /// The CD drives as QEMU last reported them.
     media: Vec<RemovableDevice>,
+    /// When this run's QEMU was started (or adopted).
+    started_at: Option<std::time::Instant>,
 }
 
 impl Entry {
@@ -144,6 +146,7 @@ impl Entry {
             console: None,
             console_password: None,
             media: Vec::new(),
+            started_at: None,
         }
     }
 
@@ -238,7 +241,7 @@ impl Supervisor {
         } else {
             None
         };
-        let args = build_args(
+        let mut args = build_args(
             vm,
             &LaunchContext {
                 bundle_dir: &bundle.dir,
@@ -253,6 +256,15 @@ impl Supervisor {
         ports::clear(&bundle.dir);
         if let Some(p) = &console {
             ports::save(&bundle.dir, p)?;
+        }
+        // A snapshot restored while the VM was stopped: start paused, and once QMP is up
+        // load its memory state into the disk it lives in, then run. This start only.
+        let resume = crate::snapshot::take_pending_loadvm(&bundle.dir).and_then(|tag| {
+            let vmstate = crate::snapshot::eligibility(vm).vmstate?;
+            Some((tag, vmstate))
+        });
+        if resume.is_some() {
+            args.push("-S".to_owned());
         }
         let (log, file) = logs::new_log(
             &bundle.dir.join("logs"),
@@ -281,6 +293,7 @@ impl Supervisor {
         entry.console = console;
         entry.console_password = None;
         entry.media.clear();
+        entry.started_at = Some(std::time::Instant::now());
         entry.run += 1;
         let run = entry.run;
         let _ = self.events.send(entry.event(vm.id));
@@ -288,7 +301,7 @@ impl Supervisor {
         tokio::spawn(self.clone().watch(vm.id, run, child));
         tokio::spawn(
             self.clone()
-                .monitor(vm.id, run, bundle.dir.join(QMP_SOCKET), false),
+                .monitor(vm.id, run, bundle.dir.join(QMP_SOCKET), false, resume),
         );
         Ok(Started { pid, accel, log })
     }
@@ -316,13 +329,14 @@ impl Supervisor {
         entry.console = ports::load(&bundle.dir);
         entry.console_password = None;
         entry.media.clear();
+        entry.started_at = Some(std::time::Instant::now());
         entry.run += 1;
         let run = entry.run;
         let _ = self.events.send(entry.event(id));
         drop(vms);
         tokio::spawn(
             self.clone()
-                .monitor(id, run, bundle.dir.join(QMP_SOCKET), true),
+                .monitor(id, run, bundle.dir.join(QMP_SOCKET), true, None),
         );
         true
     }
@@ -330,7 +344,18 @@ impl Supervisor {
     /// Connects QMP, reads the initial run state, then follows QEMU's events:
     /// STOP → Paused, RESUME → Running, SHUTDOWN → Stopping. For an adopted VM the
     /// end of the connection means QEMU exited.
-    async fn monitor(self, id: Uuid, run: u64, socket: PathBuf, adopted: bool) {
+    ///
+    /// With `resume` (snapshot tag, memory-state drive), QEMU was started paused: the
+    /// snapshot is loaded and the guest started. If loading fails the guest boots from
+    /// its (already restored) disks.
+    async fn monitor(
+        self,
+        id: Uuid,
+        run: u64,
+        socket: PathBuf,
+        adopted: bool,
+        resume: Option<(String, String)>,
+    ) {
         let qmp = match Qmp::connect(&socket, CONNECT_TIMEOUT).await {
             Ok(q) => q,
             Err(_) => {
@@ -360,6 +385,12 @@ impl Supervisor {
                         .thumbnails(id, run, dir.to_path_buf(), qmp.clone()),
                 );
             }
+        }
+        if let Some((tag, vmstate)) = resume {
+            if let Err(e) = crate::snapshot::ops::load_at_start(&qmp, &tag, &vmstate).await {
+                eprintln!("Could not resume snapshot \"{tag}\" of {id}: {e}");
+            }
+            let _ = qmp.cont().await;
         }
         if let Ok(status) = qmp.query_status().await {
             self.update(id, run, run_state(&status));
@@ -520,6 +551,15 @@ impl Supervisor {
             .and_then(|e| e.console)
     }
 
+    /// How long the VM's QEMU has been running (or since it was adopted).
+    pub fn uptime(&self, id: Uuid) -> Option<Duration> {
+        self.lock()
+            .get(&id)
+            .filter(|e| e.state.is_active())
+            .and_then(|e| e.started_at)
+            .map(|t| t.elapsed())
+    }
+
     /// The VM's QMP connection, while it runs and QMP is up.
     pub fn qmp(&self, id: Uuid) -> Option<Qmp> {
         self.lock().get(&id).and_then(|e| e.qmp.clone())
@@ -642,7 +682,7 @@ impl Supervisor {
     }
 
     /// The VM's QMP connection when its state is one of `allowed`.
-    fn qmp_in(&self, id: Uuid, allowed: &[VmState], action: &str) -> Result<Qmp> {
+    pub(crate) fn qmp_in(&self, id: Uuid, allowed: &[VmState], action: &str) -> Result<Qmp> {
         let vms = self.lock();
         let entry = vms
             .get(&id)

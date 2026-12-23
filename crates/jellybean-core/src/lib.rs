@@ -14,6 +14,6 @@ pub mod snapshot;
 
 pub use arch::Arch;
 pub use config::{OsKind, VmConfig, SCHEMA_VERSION};
-pub use disk::{format_size, parse_progress, DiskInfo, QemuImg};
+pub use disk::{format_size, parse_progress, DiskInfo, ImageSnapshot, QemuImg, SnapshotOp};
 pub use error::{Error, ErrorKind, Result};
 pub use library::Library;

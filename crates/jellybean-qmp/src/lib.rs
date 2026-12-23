@@ -251,6 +251,106 @@ impl Qmp {
             .map(drop)
     }
 
+    /// Runs a background job command (`arguments` must hold its `job-id`) and waits until
+    /// the job concludes. A failed job becomes [`QmpError::Command`] with class
+    /// `JobFailed` and QEMU's message. The concluded job is dismissed either way.
+    pub async fn run_job(&self, command: &str, arguments: Value) -> Result<()> {
+        let job = arguments
+            .get("job-id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| QmpError::Protocol(format!("{command} needs a job-id")))?
+            .to_owned();
+        // Subscribe first: the job may conclude before the command's reply arrives.
+        let mut events = self.events();
+        self.execute(command, Some(arguments)).await?;
+        loop {
+            match events.recv().await {
+                Ok(ev) if ev.name == "JOB_STATUS_CHANGE" => {
+                    let mine = ev.data.get("id").and_then(Value::as_str) == Some(&job);
+                    let status = ev.data.get("status").and_then(Value::as_str);
+                    if mine && matches!(status, Some("concluded" | "null")) {
+                        break;
+                    }
+                }
+                Ok(_) => {}
+                // Missed events: ask QEMU directly.
+                Err(broadcast::error::RecvError::Lagged(_)) => {
+                    if self.job_status(&job).await?.as_deref() == Some("concluded") {
+                        break;
+                    }
+                }
+                Err(broadcast::error::RecvError::Closed) => return Err(QmpError::Disconnected),
+            }
+        }
+        let error = self.job_error(&job).await?;
+        let _ = self
+            .execute("job-dismiss", Some(json!({ "id": job })))
+            .await;
+        match error {
+            Some(desc) => Err(QmpError::Command {
+                class: "JobFailed".into(),
+                desc,
+            }),
+            None => Ok(()),
+        }
+    }
+
+    async fn job_entry(&self, job: &str) -> Result<Option<Value>> {
+        let jobs = self.execute("query-jobs", None).await?;
+        Ok(jobs
+            .as_array()
+            .and_then(|a| {
+                a.iter()
+                    .find(|j| j.get("id").and_then(Value::as_str) == Some(job))
+            })
+            .cloned())
+    }
+
+    async fn job_status(&self, job: &str) -> Result<Option<String>> {
+        Ok(self
+            .job_entry(job)
+            .await?
+            .and_then(|j| j.get("status").and_then(Value::as_str).map(str::to_owned)))
+    }
+
+    async fn job_error(&self, job: &str) -> Result<Option<String>> {
+        Ok(self
+            .job_entry(job)
+            .await?
+            .and_then(|j| j.get("error").and_then(Value::as_str).map(str::to_owned)))
+    }
+
+    /// Saves snapshot `tag` of the block nodes `devices` (and, with `vmstate`, the
+    /// machine's memory and device state, stored in that node) and waits for it.
+    pub async fn snapshot_save(
+        &self,
+        job_id: &str,
+        tag: &str,
+        vmstate: &str,
+        devices: &[String],
+    ) -> Result<()> {
+        let args = json!({ "job-id": job_id, "tag": tag, "vmstate": vmstate, "devices": devices });
+        self.run_job("snapshot-save", args).await
+    }
+
+    /// Restores snapshot `tag` (disks, memory and device state) and waits for it.
+    pub async fn snapshot_load(
+        &self,
+        job_id: &str,
+        tag: &str,
+        vmstate: &str,
+        devices: &[String],
+    ) -> Result<()> {
+        let args = json!({ "job-id": job_id, "tag": tag, "vmstate": vmstate, "devices": devices });
+        self.run_job("snapshot-load", args).await
+    }
+
+    /// Deletes snapshot `tag` from the block nodes `devices` and waits for it.
+    pub async fn snapshot_delete(&self, job_id: &str, tag: &str, devices: &[String]) -> Result<()> {
+        let args = json!({ "job-id": job_id, "tag": tag, "devices": devices });
+        self.run_job("snapshot-delete", args).await
+    }
+
     /// Makes QEMU exit at once. QEMU may close the socket before its reply arrives,
     /// which counts as success.
     pub async fn quit(&self) -> Result<()> {
@@ -700,6 +800,77 @@ pub(crate) mod tests {
                 "force": true
             })
         );
+    }
+
+    /// A fake that runs jobs: answers the command, then sends the job's events (with
+    /// the concluded one before the reply when `early`), and reports `error` for it.
+    async fn job_fake(dir: &Path, error: Option<&'static str>, early: bool) -> Qmp {
+        ready(dir, move |mut lines, mut w| async move {
+            let mut job = String::new();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let cmd: Value = serde_json::from_str(&line).unwrap();
+                let id = cmd["id"].clone();
+                let ret = match cmd["execute"].as_str().unwrap() {
+                    "query-jobs" => {
+                        let mut j = json!({ "id": job, "status": "concluded", "type": "snapshot-save" });
+                        if let Some(e) = error {
+                            j["error"] = json!(e);
+                        }
+                        json!([j])
+                    }
+                    _ => json!({}),
+                };
+                let reply = format!("{}\n", json!({ "return": ret, "id": id }));
+                let ev = |status: &str, job: &str| {
+                    format!(
+                        "{}\n",
+                        json!({ "event": "JOB_STATUS_CHANGE", "data": { "id": job, "status": status }, "timestamp": {} })
+                    )
+                };
+                if let Some(j) = cmd["arguments"]["job-id"].as_str() {
+                    job = j.to_owned();
+                    let other = ev("concluded", "someone-else");
+                    let done = ev("concluded", &job);
+                    let out = if early {
+                        format!("{other}{done}{reply}")
+                    } else {
+                        format!("{reply}{}{other}{done}", ev("running", &job))
+                    };
+                    w.write_all(out.as_bytes()).await.unwrap();
+                } else {
+                    w.write_all(reply.as_bytes()).await.unwrap();
+                }
+            }
+        })
+        .await
+    }
+
+    #[tokio::test]
+    async fn jobs_wait_until_concluded_and_report_errors() {
+        let tmp = tempfile::tempdir().unwrap();
+        let qmp = job_fake(tmp.path(), None, false).await;
+        qmp.snapshot_save("j1", "first", "disk0", &["disk0".into()])
+            .await
+            .unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let qmp = job_fake(tmp.path(), None, true).await;
+        qmp.snapshot_delete("j2", "first", &["disk0".into()])
+            .await
+            .unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let qmp = job_fake(tmp.path(), Some("Snapshot 'first' already exists"), false).await;
+        let err = qmp
+            .snapshot_load("j3", "first", "disk0", &[])
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&err, QmpError::Command { class, desc } if class == "JobFailed" && desc.contains("already exists")),
+            "{err:?}"
+        );
+        assert!(matches!(
+            qmp.run_job("snapshot-save", json!({})).await,
+            Err(QmpError::Protocol(_))
+        ));
     }
 
     #[tokio::test]

@@ -40,6 +40,39 @@ pub fn parse_info(json: &str) -> Result<DiskInfo> {
         .map_err(|e| Error::Qemu(format!("Unexpected qemu-img info output: {e}")))
 }
 
+/// One internal snapshot of a qcow2 image, as `qemu-img info` reports it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ImageSnapshot {
+    pub id: String,
+    pub name: String,
+    /// Bytes of saved memory and device state; 0 for a disk-only snapshot.
+    #[serde(rename = "vm-state-size", default)]
+    pub vm_state_size: u64,
+    /// When it was taken, seconds since the Unix epoch.
+    #[serde(rename = "date-sec", default)]
+    pub date_sec: u64,
+}
+
+/// What [`QemuImg::snapshot`] does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SnapshotOp {
+    Create,
+    Apply,
+    Delete,
+}
+
+/// The `snapshots` of `qemu-img info --output=json` (none when the key is absent).
+pub fn parse_snapshots(json: &str) -> Result<Vec<ImageSnapshot>> {
+    #[derive(Deserialize)]
+    struct Info {
+        #[serde(default)]
+        snapshots: Vec<ImageSnapshot>,
+    }
+    serde_json::from_str::<Info>(json)
+        .map(|i| i.snapshots)
+        .map_err(|e| Error::Qemu(format!("Unexpected qemu-img info output: {e}")))
+}
+
 /// A `qemu-img` binary.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QemuImg {
@@ -122,6 +155,41 @@ impl QemuImg {
             ],
         )?;
         parse_info(&out)
+    }
+
+    /// The internal snapshots stored in a qcow2 image (`-U`: also while a VM runs).
+    pub fn snapshots(&self, path: &Path) -> Result<Vec<ImageSnapshot>> {
+        let out = run_capture(
+            &self.bin,
+            &[
+                "info".as_ref(),
+                "-U".as_ref(),
+                "--output=json".as_ref(),
+                path.as_os_str(),
+            ],
+        )?;
+        parse_snapshots(&out)
+    }
+
+    /// Creates (`-c`), applies (`-a`) or deletes (`-d`) internal snapshot `tag` of a qcow2
+    /// image. The image must not be in use by a running VM.
+    pub fn snapshot(&self, op: SnapshotOp, path: &Path, tag: &str) -> Result<()> {
+        let flag = match op {
+            SnapshotOp::Create => "-c",
+            SnapshotOp::Apply => "-a",
+            SnapshotOp::Delete => "-d",
+        };
+        run_capture(
+            &self.bin,
+            &[
+                "snapshot".as_ref(),
+                "-q".as_ref(),
+                flag.as_ref(),
+                tag.as_ref(),
+                path.as_os_str(),
+            ],
+        )?;
+        Ok(())
     }
 
     /// Grows an image to `new_size` bytes. Shrinking is refused (it would cut off
@@ -322,6 +390,48 @@ pub(crate) mod tests {
             eprintln!("qemu-img not found: skipping integration test");
         }
         bins.img.map(QemuImg::new)
+    }
+
+    #[test]
+    fn snapshots_are_created_listed_applied_and_deleted() {
+        let Some(img) = real_qemu_img() else { return };
+        let tmp = tempfile::tempdir().unwrap();
+        let disk = tmp.path().join("d.qcow2");
+        img.create_qcow2(&disk, 1).unwrap();
+        assert!(img.snapshots(&disk).unwrap().is_empty());
+        img.snapshot(SnapshotOp::Create, &disk, "before update")
+            .unwrap();
+        img.snapshot(SnapshotOp::Create, &disk, "after").unwrap();
+        let list = img.snapshots(&disk).unwrap();
+        let names: Vec<_> = list.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["before update", "after"]);
+        assert_eq!(list[0].vm_state_size, 0);
+        assert!(list[0].date_sec > 1_700_000_000);
+        img.snapshot(SnapshotOp::Apply, &disk, "before update")
+            .unwrap();
+        img.snapshot(SnapshotOp::Delete, &disk, "after").unwrap();
+        assert_eq!(img.snapshots(&disk).unwrap().len(), 1);
+        assert!(matches!(
+            img.snapshot(SnapshotOp::Apply, &disk, "gone"),
+            Err(Error::Qemu(_))
+        ));
+    }
+
+    #[test]
+    fn parses_snapshot_lists() {
+        let json = r#"{"format": "qcow2", "snapshots": [{"icount": 0, "vm-clock-nsec": 5, "name": "first",
+            "date-sec": 1798026158, "date-nsec": 353707000, "vm-clock-sec": 0, "id": "1", "vm-state-size": 4096}]}"#;
+        assert_eq!(
+            parse_snapshots(json).unwrap(),
+            [ImageSnapshot {
+                id: "1".into(),
+                name: "first".into(),
+                vm_state_size: 4096,
+                date_sec: 1798026158
+            }]
+        );
+        assert!(parse_snapshots(r#"{"format": "raw"}"#).unwrap().is_empty());
+        assert!(parse_snapshots("nope").is_err());
     }
 
     #[test]
