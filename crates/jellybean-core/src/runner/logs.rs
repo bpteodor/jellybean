@@ -38,7 +38,12 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 
 /// Creates `logs/qemu-<timestamp>.log` (with `-2`, `-3`, … if taken), writes a header
 /// with the command line, and deletes all but the newest [`KEEP_LOGS`] logs.
-pub fn new_log(logs_dir: &Path, now: SystemTime, header: &str) -> Result<(PathBuf, File)> {
+pub fn new_log(
+    logs_dir: &Path,
+    now: SystemTime,
+    header: &str,
+    keep: usize,
+) -> Result<(PathBuf, File)> {
     std::fs::create_dir_all(logs_dir)?;
     let stamp = timestamp(now);
     let mut n = 1;
@@ -57,7 +62,7 @@ pub fn new_log(logs_dir: &Path, now: SystemTime, header: &str) -> Result<(PathBu
     };
     file.write_all(header.as_bytes())?;
     file.flush()?;
-    prune(logs_dir, KEEP_LOGS)?;
+    prune(logs_dir, keep.max(1))?;
     Ok((path, file))
 }
 
@@ -217,7 +222,7 @@ mod tests {
         for i in 0..7 {
             // Two starts in the same second get -2.
             let t = t0 + Duration::from_secs(i / 2);
-            made.push(new_log(tmp.path(), t, "# header\n").unwrap().0);
+            made.push(new_log(tmp.path(), t, "# header\n", KEEP_LOGS).unwrap().0);
         }
         let mut left: Vec<_> = std::fs::read_dir(tmp.path())
             .unwrap()

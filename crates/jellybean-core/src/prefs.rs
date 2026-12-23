@@ -22,8 +22,26 @@ pub enum Theme {
     Dark,
 }
 
+/// What quitting Jellybean does while VMs run.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum QuitAction {
+    /// Ask each time (Keep Running / Shut Down / Cancel).
+    #[default]
+    Ask,
+    /// Shut every VM down, then quit.
+    ShutDown,
+    /// Quit and leave the VMs running; Jellybean reconnects when it opens again.
+    KeepRunning,
+}
+
+/// Shutdown timeout limits, in seconds.
+pub const SHUTDOWN_TIMEOUT_RANGE: std::ops::RangeInclusive<u32> = 5..=600;
+/// How many QEMU logs a VM may keep.
+pub const KEEP_LOGS_RANGE: std::ops::RangeInclusive<u32> = 1..=100;
+
 /// Everything the Preferences window sets.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(default)]
 pub struct Preferences {
     /// A folder with `qemu-system-*` and `qemu-img`, searched before `PATH` and Homebrew.
@@ -35,6 +53,28 @@ pub struct Preferences {
     /// Memory for new VMs instead of the preset's, in MiB.
     pub default_memory_mib: Option<u32>,
     pub theme: Theme,
+    /// Quitting while VMs run.
+    pub on_quit: QuitAction,
+    /// How long a shutdown waits for the guest to power off before offering (or, on
+    /// quit, doing) a forced stop.
+    pub shutdown_timeout_secs: u32,
+    /// QEMU logs kept per VM (one per start); older ones are deleted.
+    pub keep_logs: u32,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Preferences {
+            qemu_dir: None,
+            library_dir: None,
+            default_cores: None,
+            default_memory_mib: None,
+            theme: Theme::System,
+            on_quit: QuitAction::Ask,
+            shutdown_timeout_secs: crate::runner::SHUTDOWN_TIMEOUT.as_secs() as u32,
+            keep_logs: crate::runner::logs::KEEP_LOGS as u32,
+        }
+    }
 }
 
 impl Preferences {
@@ -97,7 +137,26 @@ impl Preferences {
                 )));
             }
         }
+        if !SHUTDOWN_TIMEOUT_RANGE.contains(&self.shutdown_timeout_secs) {
+            return Err(Error::InvalidConfig(format!(
+                "The shutdown timeout must be between {} and {} seconds.",
+                SHUTDOWN_TIMEOUT_RANGE.start(),
+                SHUTDOWN_TIMEOUT_RANGE.end()
+            )));
+        }
+        if !KEEP_LOGS_RANGE.contains(&self.keep_logs) {
+            return Err(Error::InvalidConfig(format!(
+                "Keep between {} and {} logs per VM.",
+                KEEP_LOGS_RANGE.start(),
+                KEEP_LOGS_RANGE.end()
+            )));
+        }
         Ok(())
+    }
+
+    /// How long a shutdown waits for the guest.
+    pub fn shutdown_timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(self.shutdown_timeout_secs.into())
     }
 
     /// The library folder in use.
@@ -145,6 +204,9 @@ mod tests {
             default_cores: Some(4),
             default_memory_mib: Some(4096),
             theme: Theme::Dark,
+            on_quit: QuitAction::KeepRunning,
+            shutdown_timeout_secs: 30,
+            keep_logs: 12,
         };
         p.save(&path).unwrap();
         assert_eq!(Preferences::load(&path).unwrap(), p);
@@ -159,6 +221,9 @@ mod tests {
         let p = Preferences::load(&path).unwrap();
         assert_eq!(p.theme, Theme::Light);
         assert_eq!(p.default_cores, None);
+        assert_eq!(p.on_quit, QuitAction::Ask);
+        assert_eq!(p.shutdown_timeout_secs, 60);
+        assert_eq!(p.keep_logs, 5);
         std::fs::write(&path, "theme = 3").unwrap();
         let e = Preferences::load(&path).unwrap_err();
         assert!(e.to_string().contains("can't be read"), "{e}");
@@ -172,7 +237,7 @@ mod tests {
             library_dir: Some(tmp.path().join("VMs")),
             default_cores: Some(8),
             default_memory_mib: Some(64),
-            theme: Theme::System,
+            ..Preferences::default()
         };
         ok.validate(HOST).unwrap();
         let bad = [
@@ -194,6 +259,14 @@ mod tests {
             },
             Preferences {
                 default_memory_mib: Some(16384),
+                ..ok.clone()
+            },
+            Preferences {
+                shutdown_timeout_secs: 4,
+                ..ok.clone()
+            },
+            Preferences {
+                keep_logs: 0,
                 ..ok.clone()
             },
         ];

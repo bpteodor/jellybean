@@ -4,7 +4,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use jellybean_core::runner::SHUTDOWN_TIMEOUT;
+use std::time::Duration;
+
+use jellybean_core::prefs::QuitAction;
 use tauri::{AppHandle, ExitRequestApi, Manager};
 use tauri_plugin_dialog::{
     DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
@@ -47,8 +49,8 @@ impl Choice {
     }
 }
 
-/// The question for `running` VMs.
-pub fn message(running: usize) -> String {
+/// The question for `running` VMs; `timeout` is how long a shutdown waits.
+pub fn message(running: usize, timeout: Duration) -> String {
     let what = if running == 1 {
         "A virtual machine is still running.".to_string()
     } else {
@@ -58,12 +60,13 @@ pub fn message(running: usize) -> String {
         "{what}\n\nKeep Running quits Jellybean and leaves them running in the background; \
          Jellybean reconnects to them when it opens again. Shut Down asks each guest to \
          power off first (forcing it after {} s).",
-        SHUTDOWN_TIMEOUT.as_secs()
+        timeout.as_secs()
     )
 }
 
 /// Handles `RunEvent::ExitRequested`: lets the app exit when no VM runs or the user
-/// already chose; otherwise holds the exit and asks.
+/// already chose; otherwise holds the exit and does what Preferences say (ask by
+/// default).
 pub fn on_exit_requested(app: &AppHandle, api: &ExitRequestApi) {
     let state = app.state::<AppState>();
     let gate = state.quit.clone();
@@ -74,13 +77,24 @@ pub fn on_exit_requested(app: &AppHandle, api: &ExitRequestApi) {
     if running == 0 {
         return;
     }
+    let prefs = crate::prefs::current();
+    if prefs.on_quit == QuitAction::KeepRunning {
+        // Let this exit through: the VMs keep running.
+        gate.approved.store(true, Ordering::SeqCst);
+        return;
+    }
     api.prevent_exit();
     if gate.asking.swap(true, Ordering::SeqCst) {
         return;
     }
+    let timeout = prefs.shutdown_timeout();
     let app = app.clone();
+    if prefs.on_quit == QuitAction::ShutDown {
+        shut_down_and_exit(app, gate, timeout);
+        return;
+    }
     app.dialog()
-        .message(message(running))
+        .message(message(running, timeout))
         .title("Quit Jellybean?")
         .kind(MessageDialogKind::Warning)
         // The first button is the default: keep the VMs running.
@@ -95,15 +109,18 @@ pub fn on_exit_requested(app: &AppHandle, api: &ExitRequestApi) {
                 gate.approved.store(true, Ordering::SeqCst);
                 app.exit(0);
             }
-            Choice::ShutDown => {
-                let supervisor = app.state::<AppState>().supervisor.clone();
-                tauri::async_runtime::spawn(async move {
-                    supervisor.stop_all(SHUTDOWN_TIMEOUT).await;
-                    gate.approved.store(true, Ordering::SeqCst);
-                    app.exit(0);
-                });
-            }
+            Choice::ShutDown => shut_down_and_exit(app, gate, timeout),
         });
+}
+
+/// Shuts every VM down (forcing those that take longer than `timeout`), then exits.
+fn shut_down_and_exit(app: AppHandle, gate: QuitGate, timeout: Duration) {
+    let supervisor = app.state::<AppState>().supervisor.clone();
+    tauri::async_runtime::spawn(async move {
+        supervisor.stop_all(timeout).await;
+        gate.approved.store(true, Ordering::SeqCst);
+        app.exit(0);
+    });
 }
 
 #[cfg(test)]
@@ -134,9 +151,11 @@ mod tests {
 
     #[test]
     fn message_counts_vms() {
-        assert!(message(1).starts_with("A virtual machine is still running."));
-        assert!(message(3).starts_with("3 virtual machines are still running."));
-        assert!(message(2).contains("60 s"));
-        assert!(message(1).contains("Keep Running quits Jellybean and leaves them running"));
+        let t = Duration::from_secs(60);
+        assert!(message(1, t).starts_with("A virtual machine is still running."));
+        assert!(message(3, t).starts_with("3 virtual machines are still running."));
+        assert!(message(2, t).contains("60 s"));
+        assert!(message(2, Duration::from_secs(15)).contains("15 s"));
+        assert!(message(1, t).contains("Keep Running quits Jellybean and leaves them running"));
     }
 }

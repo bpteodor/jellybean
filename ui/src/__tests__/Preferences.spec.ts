@@ -44,6 +44,9 @@ const base: Preferences_Serialize = {
   default_cores: null,
   default_memory_mib: null,
   theme: 'system',
+  on_quit: 'ask',
+  shutdown_timeout_secs: 60,
+  keep_logs: 5,
 }
 
 const host = {
@@ -131,6 +134,39 @@ describe('Preferences', () => {
     select.dispatchEvent(new Event('change'))
     await flushPromises()
     expect(q('[role="dialog"] [role="alert"]').textContent).toContain('Nope.')
+  })
+
+  it('saves what quitting does, the shutdown timeout and log retention', async () => {
+    await openDialog()
+    await showTab('Behaviour')
+    const select = q('[data-test="pref-on-quit"] select') as HTMLSelectElement
+    select.value = '2'
+    select.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(m.setPreferences).toHaveBeenLastCalledWith({ ...base, on_quit: 'keep_running' })
+    expect(q('[role="dialog"]').textContent).toContain('reconnects')
+
+    vi.useFakeTimers()
+    const timeout = q('[data-test="pref-timeout"] input') as HTMLInputElement
+    timeout.value = '2'
+    timeout.dispatchEvent(new Event('input'))
+    await vi.advanceTimersByTimeAsync(600)
+    expect(q('[data-test="pref-timeout"]').textContent).toContain('Between 5 and 600 seconds.')
+    expect(m.setPreferences).toHaveBeenCalledTimes(1)
+    timeout.value = '30'
+    timeout.dispatchEvent(new Event('input'))
+    const logs = q('[data-test="pref-keep-logs"] input') as HTMLInputElement
+    logs.value = '12'
+    logs.dispatchEvent(new Event('input'))
+    await vi.advanceTimersByTimeAsync(600)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(m.setPreferences).toHaveBeenLastCalledWith({
+      ...base,
+      on_quit: 'keep_running',
+      shutdown_timeout_secs: 30,
+      keep_logs: 12,
+    })
   })
 
   it('moves the library after confirming, with what will happen', async () => {

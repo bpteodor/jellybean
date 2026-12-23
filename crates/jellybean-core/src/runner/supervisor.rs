@@ -34,6 +34,8 @@ pub struct LaunchSpec {
     pub vmnet: VmnetInfo,
     /// The `swtpm` binary, for VMs with a TPM.
     pub swtpm: Option<PathBuf>,
+    /// QEMU logs to keep in the bundle, this start's included.
+    pub keep_logs: usize,
 }
 
 impl LaunchSpec {
@@ -55,6 +57,7 @@ impl LaunchSpec {
             // Looked up again: the daemon may have been set up since the host was detected.
             vmnet: vmnet::detect(),
             swtpm: host.swtpm.clone(),
+            keep_logs: logs::KEEP_LOGS,
         })
     }
 }
@@ -290,6 +293,7 @@ impl Supervisor {
             &bundle.dir.join("logs"),
             SystemTime::now(),
             &log_header(&spec.binary, &args, &bundle.dir, &accel),
+            spec.keep_logs,
         )?;
         if let Some(bin) = swtpm {
             super::tpm::start(&bundle.dir, bin)?;
@@ -965,6 +969,7 @@ pub(crate) mod tests {
             extra_args: String::new(),
             vmnet: VmnetInfo::default(),
             swtpm: None,
+            keep_logs: logs::KEEP_LOGS,
         }
     }
 

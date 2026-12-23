@@ -8,7 +8,7 @@ use jellybean_core::library::Bundle;
 use jellybean_core::qemu::{build_args, pick_accel, AccelChoice, LaunchContext};
 use jellybean_core::runner::{
     lock, ports::allocate as console_ports, LaunchSpec, MediaState, ShutdownOutcome, Supervisor,
-    VmMediaEvent, VmSample, VmState, VmStateEvent, SHUTDOWN_TIMEOUT, THUMB_FILE,
+    VmMediaEvent, VmSample, VmState, VmStateEvent, THUMB_FILE,
 };
 use jellybean_core::{Error, Result};
 use serde::Serialize;
@@ -167,15 +167,18 @@ pub async fn kill_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
     state.supervisor.kill(id).await
 }
 
-/// Asks the guest to power off and waits up to `timeout_secs` (default 60) for QEMU to
-/// exit. `timed_out` means the guest still runs: the UI offers a force stop.
+/// Asks the guest to power off and waits up to `timeout_secs` (default: the
+/// Preferences' shutdown timeout) for QEMU to exit. `timed_out` means the guest still runs: the UI offers a force stop.
 #[tauri::command]
 pub async fn shutdown_vm(
     state: State<'_, AppState>,
     id: Uuid,
     timeout_secs: Option<u32>,
 ) -> Result<ShutdownOutcome> {
-    let timeout = timeout_secs.map_or(SHUTDOWN_TIMEOUT, |s| Duration::from_secs(s.into()));
+    let timeout = timeout_secs.map_or_else(
+        || crate::prefs::current().shutdown_timeout(),
+        |s| Duration::from_secs(s.into()),
+    );
     state.supervisor.shutdown(id, timeout).await
 }
 
@@ -213,7 +216,8 @@ pub async fn screenshot_vm(state: State<'_, AppState>, id: Uuid, path: String) -
 async fn start(state: &AppState, id: Uuid) -> Result<bool> {
     let bundle = state.run(move |lib| lib.find(id)).await?;
     let host = detect_host().await?;
-    let spec = LaunchSpec::from_host(&host, bundle.config.arch)?;
+    let mut spec = LaunchSpec::from_host(&host, bundle.config.arch)?;
+    spec.keep_logs = crate::prefs::current().keep_logs as usize;
     state.supervisor.start(&bundle, &spec)?;
     Ok(state.supervisor.console(id).is_some())
 }
@@ -348,6 +352,7 @@ pub(crate) mod tests {
             extra_args: String::new(),
             vmnet: jellybean_core::host::VmnetInfo::default(),
             swtpm: None,
+            keep_logs: 5,
         };
         (bundle, spec)
     }
@@ -399,7 +404,11 @@ pub(crate) mod tests {
         assert!(matches!(r, Err(Error::NotFound(_))), "{r:?}");
         let r = tauri::async_runtime::block_on(state.supervisor.kill(id));
         assert!(matches!(r, Err(Error::NotFound(_))), "{r:?}");
-        let r = tauri::async_runtime::block_on(state.supervisor.shutdown(id, SHUTDOWN_TIMEOUT));
+        let r = tauri::async_runtime::block_on(
+            state
+                .supervisor
+                .shutdown(id, jellybean_core::runner::SHUTDOWN_TIMEOUT),
+        );
         assert!(matches!(r, Err(Error::NotFound(_))), "{r:?}");
     }
 

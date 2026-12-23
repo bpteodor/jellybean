@@ -9,10 +9,17 @@
       class="prefs-dialog__tabs"
     >
       <template #general><GeneralPrefs /></template>
+      <template #behaviour><BehaviourPrefs /></template>
       <template #library><LibraryPrefs /></template>
       <template #qemu><QemuPrefs /></template>
     </MTabs>
-    <p v-if="error && tab === 'general'" class="prefs-dialog__error" role="alert">{{ error }}</p>
+    <p
+      v-if="error && (tab === 'general' || tab === 'behaviour')"
+      class="prefs-dialog__error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
   </MDialog>
 </template>
 
@@ -23,16 +30,17 @@ import { usePrefsStore } from '../../stores/prefs'
 import { useVmsStore } from '../../stores/vms'
 import MDialog from '../ui/MDialog.vue'
 import MTabs, { type TabItem } from '../ui/MTabs.vue'
+import BehaviourPrefs from './BehaviourPrefs.vue'
 import GeneralPrefs from './GeneralPrefs.vue'
 import LibraryPrefs from './LibraryPrefs.vue'
 import QemuPrefs from './QemuPrefs.vue'
 
-export type PrefsTab = 'general' | 'library' | 'qemu'
+export type PrefsTab = 'general' | 'behaviour' | 'library' | 'qemu'
 
 /** The app's Preferences (⌘,). Every change is saved at once; there is no Save button. */
 export default defineComponent({
   name: 'PreferencesDialog',
-  components: { GeneralPrefs, LibraryPrefs, MDialog, MTabs, QemuPrefs },
+  components: { BehaviourPrefs, GeneralPrefs, LibraryPrefs, MDialog, MTabs, QemuPrefs },
   props: {
     open: { type: Boolean, required: true },
   },
@@ -44,6 +52,7 @@ export default defineComponent({
       tab: 'general' as PrefsTab,
       tabs: [
         { id: 'general', label: 'General' },
+        { id: 'behaviour', label: 'Behaviour' },
         { id: 'library', label: 'Library' },
         { id: 'qemu', label: 'QEMU' },
       ] as TabItem[],

@@ -103,8 +103,8 @@ export const commands = {
 	/** Force-stops the VM: QMP `quit`, then SIGKILL after 5 s. */
 	killVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("kill_vm", { id }, options),
 	/**
-	 * Asks the guest to power off and waits up to `timeout_secs` (default 60) for QEMU to
-	 * exit. `timed_out` means the guest still runs: the UI offers a force stop.
+	 * Asks the guest to power off and waits up to `timeout_secs` (default: the
+	 * Preferences' shutdown timeout) for QEMU to exit. `timed_out` means the guest still runs: the UI offers a force stop.
 	 */
 	shutdownVm: (id: string, timeoutSecs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<ShutdownOutcome>("shutdown_vm", { id, timeoutSecs }, options),
 	/** Pauses the VM. Its state changes when QEMU confirms (a `vm-state` event). */
@@ -771,6 +771,15 @@ export type Preferences_Deserialize = {
 	/**  Memory for new VMs instead of the preset's, in MiB. */
 	default_memory_mib?: number | null,
 	theme?: Theme,
+	/**  Quitting while VMs run. */
+	on_quit?: QuitAction,
+	/**
+	 *  How long a shutdown waits for the guest to power off before offering (or, on
+	 *  quit, doing) a forced stop.
+	 */
+	shutdown_timeout_secs?: number,
+	/**  QEMU logs kept per VM (one per start); older ones are deleted. */
+	keep_logs?: number,
 };
 
 /**  Everything the Preferences window sets. */
@@ -784,6 +793,15 @@ export type Preferences_Serialize = {
 	/**  Memory for new VMs instead of the preset's, in MiB. */
 	default_memory_mib: number | null,
 	theme: Theme,
+	/**  Quitting while VMs run. */
+	on_quit: QuitAction,
+	/**
+	 *  How long a shutdown waits for the guest to power off before offering (or, on
+	 *  quit, doing) a forced stop.
+	 */
+	shutdown_timeout_secs: number,
+	/**  QEMU logs kept per VM (one per start); older ones are deleted. */
+	keep_logs: number,
 };
 
 export type Protocol = "tcp" | "udp";
@@ -811,6 +829,15 @@ export type QemuVersion = {
 	minor: number,
 	patch: number,
 };
+
+/**  What quitting Jellybean does while VMs run. */
+export type QuitAction = 
+/**  Ask each time (Keep Running / Shut Down / Cancel). */
+"ask" | 
+/**  Shut every VM down, then quit. */
+"shut_down" | 
+/**  Quit and leave the VMs running; Jellybean reconnects when it opens again. */
+"keep_running";
 
 /**  A host folder shared with the guest (virtio-9p / virtiofs, M6). */
 export type SharedDir = SharedDir_Serialize | SharedDir_Deserialize;
