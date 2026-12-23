@@ -4,6 +4,7 @@ pub mod commands;
 pub mod quit;
 pub mod runner;
 pub mod serial;
+pub mod snapshots;
 pub mod state;
 pub mod terminal;
 pub mod vms;
@@ -54,6 +55,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::vm_media,
             runner::get_vm_states,
             runner::qemu_command_preview,
+            snapshots::snapshot_eligibility,
             serial::serial_tail,
             serial::serial_untail,
             terminal::terminal_attach,

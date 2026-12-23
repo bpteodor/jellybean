@@ -10,6 +10,7 @@ pub mod library;
 pub mod paths;
 pub mod qemu;
 pub mod runner;
+pub mod snapshot;
 
 pub use arch::Arch;
 pub use config::{OsKind, VmConfig, SCHEMA_VERSION};

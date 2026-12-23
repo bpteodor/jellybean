@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M6** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.3.3 |
+| Last completed subtask | M6.4.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -633,7 +633,7 @@ Goal: change media, network and sharing; take snapshots; see live stats.
   Verify read/write on ARM and x86 Linux guests; note results in the review file.
 
 ### M6.4 Snapshots
-- [ ] **M6.4.1** Eligibility
+- [x] **M6.4.1** Eligibility
   Snapshots allowed only if every writable drive (incl. UEFI vars) is qcow2; else the UI explains why.
 - [ ] **M6.4.2** Take / restore / delete
   QMP `snapshot-save` / `snapshot-load` / `snapshot-delete` jobs; wait on job events; works running or stopped.
@@ -964,3 +964,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.3.1 · virtio-9p: each shared folder becomes `-fsdev local,id=fsdev<n>,path=…,security_model=mapped-xattr[,readonly=on]` + `-device virtio-9p-pci,fsdev=fsdev<n>,mount_tag=<tag>`; real QEMU accepts a writable and a read-only share on every preset (ARM and x86); tests
 2026-12-23 · M6.3.2 · Settings → Sharing: "How to mount in the guest" with the exact mount line (`sudo mkdir -p /mnt/<tag> && sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=524288[,ro] <tag> /mnt/<tag>`) and the /etc/fstab line per share, each with Copy; Windows/Other caveats; the old "can't see them yet" note is gone; tests
 2026-12-23 · M6.3.3 · shared folders verified in real guests (tests/shared_folders.rs, ignored, in scripts/e2e.sh): Alpine ARM64 (HVF) and x86_64 (TCG) mount both shares with the Sharing tab's command, read Mac files, write files and folders back, keep chown/chmod (mapped-xattr), and a read-only share refuses writes even when mounted without `ro`; results in docs/reviews/M6.md
+2026-12-23 · M6.4.1 · snapshot eligibility (core `snapshot` module + `snapshot_eligibility` command): allowed only when every writable disk is qcow2 (by extension, as QEMU opens it) and one exists to hold the memory state; read-only disks and CD-ROMs don't count; UEFI vars (efi/vars.qcow2) always covered; reasons and a shared-folder warning (9p blocks live saves) for the UI, which shows them in the M6.4.4 snapshot card; tests

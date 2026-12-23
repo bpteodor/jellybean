@@ -117,6 +117,8 @@ export const commands = {
 	 * unsaved changes included. Nothing is started or written.
 	 */
 	qemuCommandPreview: (config: VmConfig_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CommandPreview>("qemu_command_preview", { config }, options),
+	/** Whether the VM can take snapshots; when not, the reasons to show. */
+	snapshotEligibility: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SnapshotEligibility_Serialize>("snapshot_eligibility", { id }, options),
 	/**
 	 * Streams the VM's `run/serial.log` as `vm-serial` events: first up to 64 KiB of what
 	 * is there, then new output as QEMU writes it, across reboots, until `serial_untail`.
@@ -697,6 +699,41 @@ export type ShutdownOutcome =
 "stopped" | 
 /**  The guest did not power off in time; it still runs. */
 "timed_out";
+
+/**  Whether the VM can take snapshots, and why not. */
+export type SnapshotEligibility = SnapshotEligibility_Serialize | SnapshotEligibility_Deserialize;
+
+/**  Whether the VM can take snapshots, and why not. */
+export type SnapshotEligibility_Deserialize = {
+	allowed: boolean,
+	/**  Why snapshots are off, for the UI (empty when allowed). */
+	reasons: string[],
+	/**
+	 *  Things that may make a snapshot of the *running* VM fail (it still works while
+	 *  stopped).
+	 */
+	warnings: string[],
+	/**  The drives the snapshot covers (every writable image, plus `efi-vars` on UEFI). */
+	drives: string[],
+	/**  The disk QEMU stores the memory state in: the first writable disk. */
+	vmstate?: string | null,
+};
+
+/**  Whether the VM can take snapshots, and why not. */
+export type SnapshotEligibility_Serialize = {
+	allowed: boolean,
+	/**  Why snapshots are off, for the UI (empty when allowed). */
+	reasons: string[],
+	/**
+	 *  Things that may make a snapshot of the *running* VM fail (it still works while
+	 *  stopped).
+	 */
+	warnings: string[],
+	/**  The drives the snapshot covers (every writable image, plus `efi-vars` on UEFI). */
+	drives: string[],
+	/**  The disk QEMU stores the memory state in: the first writable disk. */
+	vmstate: string | null,
+};
 
 /**  The `[system]` section of `vm.toml`. */
 export type SystemConfig = SystemConfig_Serialize | SystemConfig_Deserialize;
