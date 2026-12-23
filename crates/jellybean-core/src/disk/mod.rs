@@ -80,6 +80,35 @@ impl QemuImg {
         Ok(())
     }
 
+    /// Creates a qcow2 overlay at `path` on top of `backing` (a linked clone): the new
+    /// image starts empty and reads everything it doesn't have from `backing`, which
+    /// must then never change. `backing` is stored as an absolute path.
+    pub fn create_overlay(&self, path: &Path, backing: &Path) -> Result<()> {
+        if path.exists() {
+            return Err(Error::InvalidConfig(format!(
+                "{} already exists.",
+                path.display()
+            )));
+        }
+        let backing = std::fs::canonicalize(backing)?;
+        let format = self.info(&backing)?.format;
+        run_capture(
+            &self.bin,
+            &[
+                "create".as_ref(),
+                "-q".as_ref(),
+                "-f".as_ref(),
+                "qcow2".as_ref(),
+                "-b".as_ref(),
+                backing.as_os_str(),
+                "-F".as_ref(),
+                format.as_ref(),
+                path.as_os_str(),
+            ],
+        )?;
+        Ok(())
+    }
+
     /// Reads format and sizes of an image. Uses `-U` (force-share) so it also
     /// works while a VM has the image open.
     pub fn info(&self, path: &Path) -> Result<DiskInfo> {
@@ -355,6 +384,26 @@ pub(crate) mod tests {
         assert_eq!(format_size(3 * GIB), "3 GiB");
         assert_eq!(format_size(3 * GIB / 2), "1.5 GiB");
         assert_eq!(format_size(512 * 1024 * 1024), "512 MiB");
+    }
+
+    #[test]
+    fn overlays_point_at_their_backing_image() {
+        let Some(img) = real_qemu_img() else {
+            return;
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().join("base.qcow2");
+        img.create_qcow2(&base, 2).unwrap();
+        let top = tmp.path().join("top.qcow2");
+        img.create_overlay(&top, &base).unwrap();
+        let info = img.info(&top).unwrap();
+        assert_eq!(info.virtual_size, 2 * GIB);
+        let backing = info.backing_file.unwrap();
+        assert_eq!(
+            std::fs::canonicalize(backing).unwrap(),
+            std::fs::canonicalize(&base).unwrap()
+        );
+        assert!(img.create_overlay(&top, &base).is_err(), "never overwrites");
     }
 
     #[test]

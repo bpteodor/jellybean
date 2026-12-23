@@ -73,6 +73,7 @@
       </main>
     </div>
     <NewVmFlow />
+    <CloneDialog />
     <HostDialog :open="hostOpen" @update:open="openHost" />
     <MToastStack />
   </div>
@@ -91,6 +92,7 @@ import MIconButton from './components/ui/MIconButton.vue'
 import { Info, PanelLeft } from 'lucide-vue-next'
 import HostDialog from './components/shell/HostDialog.vue'
 import NewVmFlow from './components/wizard/NewVmFlow.vue'
+import CloneDialog from './components/shell/CloneDialog.vue'
 import OpsIndicator from './components/shell/OpsIndicator.vue'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
 import MToastStack from './components/ui/MToastStack.vue'
@@ -115,6 +117,7 @@ export default defineComponent({
     MIconButton,
     MToastStack,
     NewVmFlow,
+    CloneDialog,
     OpsIndicator,
     PanelLeft,
     SidebarResizer,

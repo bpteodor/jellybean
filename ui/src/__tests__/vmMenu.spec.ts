@@ -9,7 +9,7 @@ function enabled(state: Parameters<typeof vmMenuItems>[0]) {
 
 describe('vmMenuItems', () => {
   it('enables actions per state', () => {
-    const whenStopped = ['start', 'edit', 'attachIso', 'importDisk', 'finder', 'delete']
+    const whenStopped = ['start', 'edit', 'clone', 'attachIso', 'importDisk', 'finder', 'delete']
     expect(enabled('stopped')).toEqual(whenStopped)
     expect(enabled('crashed')).toEqual(whenStopped)
     expect(enabled('running')).toEqual(['stop', 'pause', 'finder'])
@@ -18,7 +18,7 @@ describe('vmMenuItems', () => {
     expect(enabled('stopping')).toEqual(['finder'])
   })
 
-  it('always lists the full set, Clone disabled until M4', () => {
+  it('always lists the full set', () => {
     const ids = vmMenuItems('stopped').map((i) => i.id)
     expect(ids).toEqual([
       'start',

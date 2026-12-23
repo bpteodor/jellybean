@@ -7,8 +7,8 @@ use jellybean_core::host::firmware::{locate_firmware, share_dirs_for};
 use jellybean_core::host::resources::host_resources;
 use jellybean_core::host::QemuBinaries;
 use jellybean_core::library::{
-    discard_staged, fill_staged, move_to_trash, DiskSource, DriveStatus, HostLimits, NewDiskSpec,
-    Tools, VmEntry,
+    copy_name, discard_staged, fill_clone, fill_staged, move_to_trash, Bundle, DiskSource,
+    DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry,
 };
 use jellybean_core::runner::Supervisor;
 use jellybean_core::{Arch, Error, Library, QemuImg, Result};
@@ -91,9 +91,52 @@ pub async fn create_vm_from(
     config: VmConfig,
     disk: DiskSource,
 ) -> Result<VmEntry> {
+    let staged = state
+        .run(move |lib| lib.stage_vm(&config, limits(lib)))
+        .await?;
+    finish_staged(&app, &state, op_id, staged, move |staged, progress| {
+        fill_staged(staged, &disk, &tools(), progress)
+    })
+    .await
+}
+
+/// Copies a stopped VM: a full copy of its disks, or (`linked`) qcow2 overlays that read
+/// from the original's disks — those must then stay unchanged. The copy gets a new id and
+/// MAC address; ISOs are shared. Emits `op-progress` for `op_id`.
+#[tauri::command]
+pub async fn clone_vm(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    vm_id: Uuid,
+    name: String,
+    linked: bool,
+) -> Result<VmEntry> {
+    let sup = state.supervisor.clone();
+    let (source, staged) = state
+        .run(move |lib| {
+            stopped(&sup, lib, vm_id, "clone it")?;
+            lib.stage_clone(vm_id, &name, limits(lib))
+        })
+        .await?;
+    finish_staged(&app, &state, op_id, staged, move |staged, progress| {
+        fill_clone(&source, staged, linked, &tools(), progress)
+    })
+    .await
+}
+
+/// Phases 2 and 3 of creating or cloning: runs `fill` on the staged bundle without the
+/// library lock (progress as `op-progress`, 5–95 %), then publishes it. Any failure
+/// removes the staging folder.
+async fn finish_staged(
+    app: &AppHandle,
+    state: &State<'_, AppState>,
+    op_id: String,
+    staged: Bundle,
+    fill: impl FnOnce(&mut Bundle, &mut dyn FnMut(f32)) -> Result<()> + Send + 'static,
+) -> Result<VmEntry> {
     let emit = {
         let app = app.clone();
-        let op_id = op_id.clone();
         move |percent: f32| {
             let _ = OpProgress {
                 op_id: op_id.clone(),
@@ -102,15 +145,11 @@ pub async fn create_vm_from(
             .emit(&app);
         }
     };
-    let staged = state
-        .run(move |lib| lib.stage_vm(&config, limits(lib)))
-        .await?;
-
-    let fill = {
+    let filling = {
         let mut staged = staged.clone();
         let emit = emit.clone();
         tauri::async_runtime::spawn_blocking(move || {
-            // Every whole percent at most (phase 1 is the first 5 %).
+            // Every whole percent at most (staging was the first 5 %).
             let mut last = -1.0_f32;
             let mut on_progress = |p: f32| {
                 let overall = 5.0 + p * 0.9;
@@ -119,10 +158,10 @@ pub async fn create_vm_from(
                     emit(overall);
                 }
             };
-            fill_staged(&mut staged, &disk, &tools(), &mut on_progress).map(|()| staged)
+            fill(&mut staged, &mut on_progress).map(|()| staged)
         })
     };
-    let filled = match fill.await {
+    let filled = match filling.await {
         Ok(Ok(filled)) => filled,
         Ok(Err(e)) => {
             discard_staged(&staged);
@@ -130,10 +169,9 @@ pub async fn create_vm_from(
         }
         Err(e) => {
             discard_staged(&staged);
-            return Err(Error::Busy(format!("The create task failed: {e}")));
+            return Err(Error::Busy(format!("The background task failed: {e}")));
         }
     };
-
     let entry = state
         .run(move |lib| {
             let result = lib.publish_staged(filled.clone());
@@ -145,6 +183,22 @@ pub async fn create_vm_from(
         .await?;
     emit(100.0);
     Ok(entry)
+}
+
+/// A name for a copy of VM `id` that no VM uses yet ("Alpine copy", "Alpine copy 2", …).
+#[tauri::command]
+pub async fn suggest_clone_name(state: State<'_, AppState>, id: Uuid) -> Result<String> {
+    state
+        .run(move |lib| {
+            let names: Vec<String> = lib
+                .list()?
+                .into_iter()
+                .filter_map(|e| e.config.map(|c| c.name))
+                .collect();
+            let source = lib.get(id)?.config.map(|c| c.name).unwrap_or_default();
+            Ok(copy_name(&source, &names))
+        })
+        .await
 }
 
 /// Saves edited settings (not the name: see `rename_vm`). Refused while the VM runs.

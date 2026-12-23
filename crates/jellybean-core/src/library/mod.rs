@@ -9,6 +9,7 @@ use crate::config::VmConfig;
 use crate::Result;
 
 mod bundle;
+mod clone;
 mod create;
 mod migrate;
 mod ops;
@@ -17,6 +18,7 @@ pub use bundle::{
     bundle_dir, from_toml, move_to_trash, sanitize_name, to_toml, Bundle, BUNDLE_EXT, CONFIG_FILE,
     EFI_VARS_FILE, SUBDIRS,
 };
+pub use clone::{copy_name, fill_clone, random_mac};
 pub use create::{discard_staged, fill_staged, DiskSource, STAGING_PREFIX};
 pub use migrate::migrate;
 pub use ops::{DriveStatus, HostLimits, NewDiskSpec, Tools};

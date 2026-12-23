@@ -49,6 +49,8 @@ export const useLayoutStore = defineStore('layout', {
     vmQuery: '',
     /** App-level dialogs. */
     hostOpen: false,
+    /** The VM the Clone dialog copies (null = closed). */
+    cloneVmId: null as string | null,
   }),
   getters: {
     narrow: (state): boolean => state.windowWidth < NARROW_BELOW,
@@ -102,6 +104,9 @@ export const useLayoutStore = defineStore('layout', {
           message: toApiError(error).message,
         })
       }
+    },
+    openClone(id: string | null) {
+      this.cloneVmId = id
     },
     openHost(open = true) {
       this.hostOpen = open

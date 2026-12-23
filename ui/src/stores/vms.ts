@@ -193,6 +193,25 @@ export const useVmsStore = defineStore('vms', {
         throw apiError
       }
     },
+    /**
+     * Clones a stopped VM (a full copy, or `linked` to the original's disks), tracked as
+     * operation `opId` in the ops store, then reloads the library.
+     */
+    async cloneVm(id: string, name: string, linked: boolean, opId: string): Promise<VmEntry> {
+      const ops = useOpsStore()
+      ops.start(`Cloning as ${name}`, opId)
+      try {
+        const entry = await call(commands.cloneVm, opId, id, name, linked)
+        ops.finish(opId)
+        await this.load()
+        announceChange()
+        return entry
+      } catch (error) {
+        const apiError = toApiError(error)
+        ops.fail(opId, apiError.message)
+        throw apiError
+      }
+    },
     async update(config: VmConfig): Promise<VmEntry> {
       const entry = await call(commands.updateVm, config)
       this.upsert(entry)

@@ -29,6 +29,14 @@ export const commands = {
 	 * failure the staging folder is removed and nothing appears in the library.
 	 */
 	createVmFrom: (opId: string, config: VmConfig_Deserialize, disk: DiskSource, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("create_vm_from", { opId, config, disk }, options),
+	/**
+	 * Copies a stopped VM: a full copy of its disks, or (`linked`) qcow2 overlays that read
+	 * from the original's disks — those must then stay unchanged. The copy gets a new id and
+	 * MAC address; ISOs are shared. Emits `op-progress` for `op_id`.
+	 */
+	cloneVm: (opId: string, vmId: string, name: string, linked: boolean, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("clone_vm", { opId, vmId, name, linked }, options),
+	/** A name for a copy of VM `id` that no VM uses yet ("Alpine copy", "Alpine copy 2", …). */
+	suggestCloneName: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("suggest_clone_name", { id }, options),
 	/** Adds a new empty disk of `size_gib` to a stopped VM. */
 	addDisk: (vmId: string, _interface: DriveInterface, sizeGib: number, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("add_disk", { vmId, interface: _interface, sizeGib }, options),
 	/**

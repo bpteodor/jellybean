@@ -170,7 +170,7 @@ export default defineComponent({
     },
   },
   methods: {
-    ...mapActions(useLayoutStore, ['setVmSort', 'setVmQuery', 'openSettings']),
+    ...mapActions(useLayoutStore, ['setVmSort', 'setVmQuery', 'openSettings', 'openClone']),
     select(row: VmRow) {
       if (row.id && row.id !== this.selectedId) void this.$router.push(`/vm/${row.id}`)
     },
@@ -248,6 +248,9 @@ export default defineComponent({
           break
         case 'edit':
           this.openSettings(id)
+          break
+        case 'clone':
+          this.openClone(id)
           break
         case 'attachIso':
         case 'importDisk': {

@@ -27,6 +27,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::vm_preset,
             vms::create_vm,
             vms::create_vm_from,
+            vms::clone_vm,
+            vms::suggest_clone_name,
             vms::add_disk,
             vms::remove_drive,
             vms::resize_disk,
