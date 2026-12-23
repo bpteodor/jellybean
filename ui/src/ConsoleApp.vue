@@ -14,6 +14,7 @@
         {{ stateText }}
       </span>
       <span class="console__spacer" data-tauri-drag-region />
+      <ConsoleToolbar />
     </header>
 
     <main class="console__screen">
@@ -34,6 +35,7 @@
         :key="screenKey"
         :url="screenUrl"
         :password="access.password"
+        :scale="scale"
         @auth-failed="onAuthFailed"
       />
       <p v-else class="console__message" data-test="console-waiting">Waiting for the screen…</p>
@@ -47,12 +49,14 @@ import { defineComponent } from 'vue'
 import { mapState } from 'pinia'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import OsIcon from './components/art/OsIcon.vue'
+import ConsoleToolbar from './components/console/ConsoleToolbar.vue'
 import VncConsole from './components/console/VncConsole.vue'
 import MButton from './components/ui/MButton.vue'
 import MToastStack from './components/ui/MToastStack.vue'
 import { call } from './api'
 import { commands, type ConsoleAccess } from './bindings'
 import { isMac } from './platform'
+import { useConsoleStore } from './stores/console'
 import { isActive, useVmsStore, type VmConfig } from './stores/vms'
 import { runVmAction } from './vmActions'
 import { STATE_LABEL } from './vmState'
@@ -60,7 +64,7 @@ import { STATE_LABEL } from './vmState'
 /** A VM's console window: its screen under a title bar tinted with the architecture colour. */
 export default defineComponent({
   name: 'ConsoleApp',
-  components: { OsIcon, MButton, MToastStack, VncConsole },
+  components: { ConsoleToolbar, OsIcon, MButton, MToastStack, VncConsole },
   props: {
     vmId: { type: String, required: true },
   },
@@ -72,10 +76,12 @@ export default defineComponent({
       /** Bumped to reconnect from scratch. */
       screenKey: 0,
       accessTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+      unlistenResize: null as null | (() => void),
     }
   },
   computed: {
     ...mapState(useVmsStore, ['loaded', 'entryOf', 'runOf']),
+    ...mapState(useConsoleStore, ['scale', 'fullscreen']),
     config(): VmConfig | null {
       return this.entryOf(this.vmId)?.config ?? null
     },
@@ -103,6 +109,9 @@ export default defineComponent({
     },
   },
   watch: {
+    fullscreen(on: boolean) {
+      void this.applyFullscreen(on)
+    },
     wantsScreen: {
       handler(wanted: boolean) {
         clearTimeout(this.accessTimer)
@@ -118,12 +127,18 @@ export default defineComponent({
       immediate: true,
     },
   },
+  created() {
+    useConsoleStore().load(this.vmId)
+  },
   async mounted() {
+    if (this.fullscreen) void this.applyFullscreen(true)
+    await this.followFullscreen()
     const vms = useVmsStore()
     void vms.subscribe()
     await vms.ensureLoaded()
   },
   beforeUnmount() {
+    this.unlistenResize?.()
     clearTimeout(this.accessTimer)
     useVmsStore().unsubscribe()
   },
@@ -150,6 +165,27 @@ export default defineComponent({
     },
     async start() {
       if (this.config) await runVmAction('start', this.vmId, this.config.name)
+    },
+    async applyFullscreen(on: boolean) {
+      try {
+        const win = getCurrentWindow()
+        if ((await win.isFullscreen()) !== on) await win.setFullscreen(on)
+      } catch {
+        // Not in Tauri (browser preview, tests).
+      }
+    },
+    /** Leaving full screen with the window controls or Esc updates the toolbar too. */
+    async followFullscreen() {
+      try {
+        const win = getCurrentWindow()
+        this.unlistenResize = await win.onResized(async () => {
+          const on = await win.isFullscreen()
+          const store = useConsoleStore()
+          if (on !== store.fullscreen) store.setFullscreen(on)
+        })
+      } catch {
+        // Not in Tauri.
+      }
     },
     setTitle(title: string) {
       document.title = title

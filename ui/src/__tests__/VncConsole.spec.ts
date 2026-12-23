@@ -108,6 +108,14 @@ describe('VncConsole', () => {
     expect(last().options.credentials?.password).toBe('newpass1')
   })
 
+  it('scales to fit or shows 1:1', async () => {
+    const w = mountVnc()
+    expect(last().scaleViewport).toBe(true)
+    await w.setProps({ scale: 'actual' })
+    expect(last().scaleViewport).toBe(false)
+    expect(rfbs).toHaveLength(1)
+  })
+
   it('disconnects for good when unmounted', () => {
     const w = mountVnc()
     w.unmount()

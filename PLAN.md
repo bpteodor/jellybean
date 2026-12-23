@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M5** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.2.2 |
+| Last completed subtask | M5.2.3 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -544,7 +544,7 @@ Goal: see and use the guest screen in an app window.
 - [x] **M5.2.2** noVNC view
   `VncConsole.vue` (Options API) wraps noVNC `RFB`: connect in `mounted`, disconnect in `beforeUnmount`,
   reconnect on drop, "Connecting…" overlay.
-- [ ] **M5.2.3** Scaling
+- [x] **M5.2.3** Scaling
   Modes: Fit to window, 1:1, Fullscreen; remembered per VM.
 - [ ] **M5.2.4** Toolbar
   Power menu (shutdown/force/reset), pause/resume, Ctrl+Alt+Del, screenshot to file, settings; auto-hides in fullscreen.
@@ -922,3 +922,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5.1.3 · per-boot VNC password: once QMP is up (after a start or an adoption) the supervisor sets a random 8-character password with set_password and keeps it in memory; Supervisor::console_access gives the WebSocket port + password for the console window; tests incl. real QEMU (VNC offers password auth only; adoption sets a new password)
 2026-12-23 · M5.2.1 · console window: one per VM (label console-<id>, title '<name> — Jellybean'), overlay title bar drawn by the UI and tinted with the arch accent (ARM terracotta, x86 bark), name/arch/state; stopped VMs get a Start button, headless VMs an explanation; open_vm_console command + 'Open Console' in the VM menu; console_access only answers the VM's own console window; tests
 2026-12-23 · M5.2.2 · noVNC view: VncConsole.vue (Options API) wraps noVNC 1.7 RFB — connects in mounted with this boot's password, disconnects in beforeUnmount, reconnects after drops with back-off (0.5→5 s) behind a Connecting…/Reconnecting… overlay, stops and asks for a fresh password on an auth failure; the console window polls console_access until the screen is ready; build target safari15 (noVNC uses top-level await); tests + real-QEMU check of password auth over the WebSocket
+2026-12-23 · M5.2.3 · scaling: Fit to window (noVNC scaleViewport), 1:1 (native size, scrolls when larger) and Full screen (Tauri window full screen, kept in sync when left with Esc / the green button) as toggles on the console title bar; remembered per VM in localStorage (console store); tests

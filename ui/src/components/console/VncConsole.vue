@@ -9,8 +9,9 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, markRaw } from 'vue'
+import { defineComponent, markRaw, type PropType } from 'vue'
 import RFB from '@novnc/novnc'
+import type { ScaleMode } from '../../stores/console'
 
 export type VncStatus = 'connecting' | 'connected' | 'reconnecting' | 'failed'
 
@@ -30,6 +31,8 @@ export default defineComponent({
     /** The `ws://` URL of QEMU's VNC WebSocket. */
     url: { type: String, required: true },
     password: { type: String, required: true },
+    /** Fit to the window, or 1:1 with scrollbars when larger. */
+    scale: { type: String as PropType<ScaleMode>, default: 'fit' },
   },
   emits: {
     /** The connection state changed. */
@@ -65,6 +68,9 @@ export default defineComponent({
     password() {
       this.reconnectNow()
     },
+    scale() {
+      if (this.rfb) this.applyScale(this.rfb)
+    },
   },
   mounted() {
     this.connect()
@@ -78,13 +84,17 @@ export default defineComponent({
     connect() {
       const target = this.$refs.screen as HTMLElement
       const rfb = markRaw(new RFB(target, this.url, { credentials: { password: this.password } }))
-      rfb.scaleViewport = true
+      this.applyScale(rfb)
       rfb.background = '#000'
       rfb.addEventListener('connect', this.onConnect)
       rfb.addEventListener('disconnect', this.onDisconnect)
       rfb.addEventListener('credentialsrequired', this.onCredentials)
       rfb.addEventListener('securityfailure', this.onSecurityFailure)
       this.rfb = rfb
+    },
+    applyScale(rfb: RFB) {
+      rfb.clipViewport = false
+      rfb.scaleViewport = this.scale === 'fit'
     },
     /** Disconnects without reconnecting. */
     drop() {
