@@ -89,12 +89,13 @@ Project layout: `crates/jellybean-core` (VM model and host detection), `crates/j
 
 ![The Jellybean main window: VM list on the left, the selected VM's page on the right](docs/img/main-window.png)
 
-<sub>Screenshot with sample VMs. Light and dark mode follow your macOS setting.</sub>
+<sub>Screenshot with sample VMs. The sidebar is always dark; the rest follows your macOS light/dark
+setting.</sub>
 
-- **Sidebar** — every VM in your library with its OS mark, a colour-coded architecture badge
-  (**ARM** tangerine, **x86** blueberry), its state and a little jellybean status dot (green running,
-  yellow paused or busy, red crashed). A bundle whose `vm.toml` can't be read shows **Can't open**; hover over it for the
-  reason.
+- **Sidebar** — every VM in your library with its OS mark, a colour-coded architecture tag
+  (**ARM** terracotta, **x86** brown), its state and a status dot (green running, ochre paused or
+  busy, red crashed). A bundle whose `vm.toml` can't be read shows **Can't open**; hover over it for
+  the reason.
   - **Search** — type part of a name, an OS (`linux`, `windows`, `bsd`) or an architecture
     (`arm`, `aarch64`, `x86`, `amd64`); every word must match. **Esc** clears the field.
   - **Sort** — the arrows button next to the search field: by **Name**, **Last used** (the last
@@ -110,8 +111,10 @@ Project layout: `crates/jellybean-core` (VM model and host detection), `crates/j
 - **Toolbar** — the selected VM's name, and **New VM** (+), **Start** (▷), **Shut down** (□) and
   **Settings** (the sliders; only for a stopped VM, see [Changing VM settings](#changing-vm-settings)).
 - **VM page** — select a VM to see it:
-  - the **screen area** (the OS mark for now; the live screen comes with the console in M5), the
-    VM's name, its state and — while it runs — **Native · HVF** or **Emulated · TCG**;
+  - the **screen area** — for now a dark band with the OS mark and a status line such as
+    `> running · native · hvf` (the dashed line moves while the VM runs; the live screen comes with
+    the console in M5) — then the VM's name, its state and, while it runs, **Native · HVF** or
+    **Emulated · TCG**;
   - the big round **Start** / **Shut down** button, and **Pause**/**Resume**, **Reset** and
     **Force stop** under the name — or **Settings** while the VM is stopped;
   - the **Overview** tab: a **Specifications** card (architecture and machine, CPU cores, memory,
@@ -308,7 +311,8 @@ qcow2 format (the default for disks Jellybean creates).
 ### Cloning and deleting
 
 - **Delete** — right-click a stopped VM → **Move to Trash…** (or select it and press **⌫**), then
-  confirm. The VM's folder goes to the macOS Trash, so you can still get it back from there.
+  confirm. The VM's folder goes to the macOS Trash, so you can still get it back from there. A
+  running VM can't be deleted; shut it down first.
 
 > 🚧 Planned for M4 — **Clone** (right-click → Clone): *full copy* (independent) or *linked clone*
 > (shares the original disk, uses less space; the original must stay).

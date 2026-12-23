@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.fix.10 |
+| Last completed subtask | M3.fix.11 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -445,7 +445,7 @@ user agrees, leaves them running in the background; restyle with the user's **Br
 - [x] **M3.fix.10** App icon & marks
   App icon and mark in the design system's style (signal-red tile, line-art jellybean with the `>_`
   chevron); OS marks on earth-toned tiles.
-- [ ] **M3.fix.11** Docs & review
+- [x] **M3.fix.11** Docs & review
   README screenshots and wording, `docs/reviews/M3.md` round 2.
 
 ### M3 REVIEW (user)
@@ -885,3 +885,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M3.fix.8 · Bran.Tech Design System v1 tokens (surface/panel/ink/primary red/link/inverse/earth tones, light + dark, generated), bundled Space Grotesk / Open Sans / JetBrains Mono (@fontsource, Latin only, OFL), no shadows (borders), 2px offset focus ring, radius 10/12/pill; base components: buttons radius 12 + inverse variant + red danger, mono earth-tone tags (errors as red outline), round status dots, 34 px inputs, neutral info toasts, earth OS tiles
 2026-12-23 · M3.fix.9 · Bran.Tech imagery: sidebar on the near-black panel (dark tokens inside, red active bar), NetworkGraph panel image (28 px dot grid, idle nodes, dashed coral live path while the VM runs, glow disc ringed in red) with the OS mark as the centre node in the VM page header, MTerminalLine (JetBrains Mono, blinking block cursor, reduced-motion aware) once per view (header status, empty states), red Start / inverse Stop button, AppMark as red logo tile with a line-art jellybean and >_; candy art removed; tests
 2026-12-23 · M3.fix.10 · app icon in the Bran.Tech style: near-black dotted panel squircle with a red radial glow and the key node (glow disc ringed in signal red at 100/35/15 %) holding a line-art jellybean with a coral >_ (assets/app-icon.svg → src-tauri/icons); in-app mark is the red logo tile with the same line-art bean; OS marks on sand tiles (M3.fix.8)
+2026-12-23 · M3.fix.11 · README: colours, screen area and delete-while-running wording, quit default; new main-window and settings screenshots in the Bran.Tech style; docs/reviews/M3.md round 2 (answers, design-system mapping, adaptations, how to test)
