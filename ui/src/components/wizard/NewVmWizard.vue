@@ -33,7 +33,14 @@
           </button>
         </li>
       </ol>
-      <section class="wizard__pane" :aria-label="current?.label" data-test="wizard-pane">
+      <section
+        ref="pane"
+        class="wizard__pane"
+        :aria-label="current?.label"
+        tabindex="-1"
+        data-autofocus
+        data-test="wizard-pane"
+      >
         <slot :name="modelValue" />
       </section>
     </div>
@@ -157,6 +164,12 @@ export default defineComponent({
       return this.steps.every((s) => s.valid)
     },
   },
+  watch: {
+    /** Keyboard focus follows the step: it lands on the new pane, not the old button. */
+    modelValue() {
+      void this.$nextTick(() => (this.$refs.pane as HTMLElement | undefined)?.focus())
+    },
+  },
   methods: {
     /** A step can be opened when every step before it is valid. */
     reachable(index: number): boolean {
@@ -188,9 +201,9 @@ export default defineComponent({
 <style scoped>
 .wizard {
   display: grid;
-  grid-template-columns: 190px 1fr;
+  grid-template-columns: 210px 1fr;
   gap: var(--space-6);
-  min-height: 380px;
+  min-height: 420px;
 }
 .wizard__steps {
   list-style: none;
@@ -270,6 +283,9 @@ export default defineComponent({
 }
 .wizard__pane {
   min-width: 0;
+}
+.wizard__pane:focus {
+  outline: none;
 }
 .wizard__status {
   display: flex;
