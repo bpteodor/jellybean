@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M5** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.4.1 |
+| Last completed subtask | M5.4.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -567,7 +567,7 @@ Goal: see and use the guest screen in an app window.
 ### M5.4 Screen extras
 - [x] **M5.4.1** Thumbnails
   Every 5 s while running, QMP `screendump` (PNG) to `run/thumb.png`; detail page and hover use it; last one kept on stop.
-- [ ] **M5.4.2** Guest resolution research
+- [x] **M5.4.2** Guest resolution research
   Check whether QEMU's VNC server honours client resize requests on virtio-gpu; write findings in `docs/research/resize.md`.
 - [ ] **M5.4.3** Resolution follow (if feasible)
   If M5.4.2 says yes, resize the guest to the window; otherwise a resolution hint in the toolbar. Mark `[~]` if neither works.
@@ -934,3 +934,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5.3.2 · keyboard: noVNC sends physical keys as QEMU extended key events (browser code → scancode, independent of the host layout); Send keys menu in the toolbar for combos the Mac would catch: Ctrl+Alt+Del, Ctrl+Alt+Backspace, Ctrl+Alt+F1–F7, Alt+Tab, Alt+F4, Ctrl+Esc, Super, Print Screen (pressed in order, released in reverse); tests
 2026-12-23 · M5.3.3 · BLOCKED: keyboard layout setting needs a VmConfig field in crates/jellybean-core/src/config/ (off-limits to this session) and would have no effect: input goes as scancodes, so the guest's keymap decides; documented for the review
 2026-12-23 · M5.4.1 · thumbnails: while a VM with a screen runs, the supervisor saves a QMP screendump PNG to run/thumb.png every 5 s (first after 1 s; written to a temp file, then renamed; paused VMs keep the last) and the app emits vm-thumbnail; vm_thumbnail returns it as a data URL; the detail hero shows it (click opens the console; dimmed after a stop, the file is kept) and sidebar rows preview it on hover; tests incl. real QEMU
+2026-12-23 · M5.4.2 · resize research (docs/research/resize.md + probe script): QEMU's VNC server forwards SetDesktopSize to the display; Alpine on virtio-gpu-pci followed 1280×720, 1000×700, 640×480 (text console capped at its boot size: 1920×1080 → 1280×768); ramfb refuses (invalid layout); x86 virtio-vga expected to match, not tested
