@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M7** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M7.3.5 |
+| Last completed subtask | M7.4.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -717,7 +717,7 @@ Goal: the main guests install and run well on both architectures; results are do
   Table guest × arch × accel × status (works / issues / broken) + fixes applied to presets.
 
 ### M7.4 Docs
-- [ ] **M7.4.1** README update
+- [x] **M7.4.1** README update
   README "Installing Windows" (TPM, drivers ISO), "Choosing native vs emulated", link to `docs/compat.md`.
 
 ### M7 REVIEW (user)
@@ -1014,3 +1014,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M7.3.4 · FreeBSD 15.2 aarch64 installs (pkgbase from the disc) and boots to a login with network under hvf; FreeDOS 1.4 installs and boots to C:\> under TCG with BIOS, the pc machine and the new IDE (legacy) drive interface (q35 AHCI makes its CD driver halt)
 2026-12-23 · M7.3.2 · Debian 13.8 amd64 (12 min) and Ubuntu Desktop 26.04.1 amd64 (85 min, half of it security updates; needs 4 GB+) install under TCG and boot to a login with network, Ubuntu to its graphical login screen; harness waits for the shell prompt on slow guests
 2026-12-23 · M7.3.5 · docs/compat.md: guest × arch × accel × status table with install/boot times, per-guest notes and the fixes made (USB CD PCI layout, IDE for DOS, faster x86 CPU)
+2026-12-23 · M7.4.1 · README: Installing Windows (swtpm, TPM, Secure Boot setup mode, drivers ISO, devices), Choosing native vs emulated, Host dialog optional tools, CPU model, Boot tab Security, IDE interface; M7 markers removed

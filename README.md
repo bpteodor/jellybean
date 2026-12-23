@@ -146,6 +146,10 @@ Click **About this host** at the bottom of the sidebar. The dialog shows:
   and whether that architecture runs **Native** (on the hypervisor, fast) or **Emulated** (QEMU's TCG
   emulator, slower). On an Apple Silicon Mac, ARM is Native and x86 is Emulated.
 - **UEFI firmware** — the `edk2-*.fd` files QEMU ships with; a missing file is shown as a warning.
+  The Secure Boot files are optional: *optional (Secure Boot), not found* only means VMs of that
+  architecture can't use Secure Boot (Homebrew's QEMU has it for x86 only).
+- **Optional tools** — where `swtpm` (the software TPM for Windows 11 VMs) is, or the command to
+  install it: `brew install swtpm`.
 - **Resources** — CPU count, memory, and free disk space where VMs will be stored.
 
 If QEMU is not installed (or is older than 8.2), the dialog shows the command to fix it —
@@ -340,11 +344,15 @@ have no unsaved edits.
   warning appears if a VM made on a bigger Mac asks for more), **Acceleration** (**Automatic** uses
   the hypervisor when it can; **Hypervisor only** refuses to start without it; **Always emulate**
   uses TCG), the QEMU **Machine type** and the **CPU model** (*Best available* is the Mac's own CPU
-  with the hypervisor and every emulated feature otherwise).
-- **Boot** — **Firmware** (UEFI, or BIOS for x86 VMs) and the **Boot order**: drag the drives, or use
-  the arrows. The VM tries them from the top; empty drives are skipped.
+  with the hypervisor; emulated x86 VMs get a lean x86-64-v2 CPU, the fastest to emulate;
+  *Every feature (max)* emulates all of them, for guests that need newer instructions).
+- **Boot** — **Firmware** (UEFI, or BIOS for x86 VMs); **Security**: **Secure Boot** (UEFI only, and
+  only where QEMU has the firmware for it) and **TPM 2.0** (a software TPM, needs `swtpm`); and the
+  **Boot order**: drag the drives, or use the arrows. The VM tries them from the top; empty drives
+  are skipped.
 - **Drives** — each drive's interface (disks: VirtIO, NVMe, SATA, USB; CD drives: SATA, USB, VirtIO
-  SCSI) and size. For CD drives: **Choose ISO…**, **Eject**, add a **CD drive** or remove one.
+  SCSI; on x86 also **IDE (legacy)**, which needs the `pc` machine type, for DOS and other old
+  systems) and size. For CD drives: **Choose ISO…**, **Eject**, add a **CD drive** or remove one.
   For disks: **New disk…** (a size and an interface), **Resize…** (disks only grow; enlarge the
   partition inside the guest afterwards) and remove (the disk's image goes to the Trash). Disk
   changes happen at once, so they need the VM stopped and no unsaved edits.
@@ -513,18 +521,52 @@ the last two minutes. Hover over a running VM in the sidebar to see its CPU use 
 
 ### Installing Windows
 
-> 🚧 Planned for M7
+Have a Windows 11 installer ISO ready (Microsoft's download page; ARM64 for Apple Silicon to run
+it natively), and for Windows on ARM also the *virtio-win* drivers ISO (from the Fedora project's
+virtio-win downloads).
 
-Choose **Windows** in the wizard. Jellybean adds a virtual TPM and Secure Boot (needs `swtpm`).
-For Windows on ARM, attach the virtio-win drivers ISO when the wizard offers it.
-See [`docs/compat.md`](docs/compat.md) for tested guests.
+1. Install the software TPM once: `brew install swtpm`. The **About this host** dialog shows
+   whether it was found.
+2. **New VM** → **Virtualize** (ARM) or **Emulate** (x86_64) → **Windows**.
+3. **Boot media**: choose the Windows ISO. Under **Drivers ISO** choose the virtio-win ISO; it goes
+   in a second CD drive.
+4. Keep the suggested cores, memory (4 GB at least) and disk (64 GB at least), and **Create**.
+
+What the Windows preset sets up:
+
+- **TPM 2.0** — a software TPM per VM, its state kept in the VM's folder (`tpm/`). Windows 11
+  setup requires one. A VM with a TPM doesn't start without `swtpm`; the error says how to
+  install it.
+- **Secure Boot** — on for x86 VMs. Homebrew's QEMU has no keys to enroll, so the firmware runs in
+  *setup mode*: Secure Boot is there (Windows 11 setup accepts it) but not enforced. QEMU has no
+  Secure Boot firmware for ARM, so ARM Windows VMs run without it, like most ARM PCs Windows
+  supports. Both are toggles under Settings → Boot → **Security**.
+- **Devices Windows has drivers for** — x86: SATA (AHCI) disk and CD, `e1000e` network card;
+  ARM: NVMe disk, USB CD drive, `ramfb` screen. The ARM network card is VirtIO: install its driver
+  from the virtio-win CD (or run setup offline; see below).
+
+These last tips are general Windows practice, not yet tried in Jellybean (see
+[`docs/compat.md`](docs/compat.md)): if setup insists on a network on ARM before the driver is in, press **Shift+F10** and run
+`OOBE\BYPASSNRO`; the VM restarts setup with an *I don't have internet* option. Afterwards,
+install the drivers from the virtio-win CD (`virtio-win-guest-tools.exe`).
+
+Emulated x86 Windows works but is very slow (expect hours to install); use ARM Windows on Apple
+Silicon.
 
 ### Choosing native vs emulated
 
-> 🚧 Planned for M7
+On Apple Silicon, **ARM (AArch64) guests run natively** on the hypervisor: near the Mac's own
+speed. **x86_64 guests are emulated** by QEMU's TCG, which translates every instruction: they
+work, but expect CPU work to be several times slower, and graphical desktops sluggish.
 
-On Apple Silicon, ARM guests run natively and are fast. x86 guests are emulated: they work, but expect
-them to be several times slower — fine for servers and tools, slow for desktop use.
+- Most Linux distributions, FreeBSD and Windows 11 have ARM versions: use those when you can.
+- Use x86 for software that only exists for x86, for old systems (DOS, 32-bit OSes) and for
+  testing x86 builds. Servers and command-line tools are fine; installing a desktop takes a while.
+- Each emulated core is a thread on the Mac, so several cores help when the guest runs several
+  things at once; a single task (like booting) barely gets faster.
+
+Measured numbers are in [`docs/performance.md`](docs/performance.md); guests tested on both
+architectures, with install times, are in [`docs/compat.md`](docs/compat.md).
 
 ### Exporting and importing VMs
 
