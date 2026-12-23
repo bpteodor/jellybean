@@ -214,6 +214,13 @@ impl Qmp {
         self.execute("system_reset", None).await.map(drop)
     }
 
+    /// Sets the VNC password (`-vnc …,password=on` refuses every client until then).
+    /// VNC authentication only uses the first 8 characters.
+    pub async fn set_vnc_password(&self, password: &str) -> Result<()> {
+        let args = json!({ "protocol": "vnc", "password": password });
+        self.execute("set_password", Some(args)).await.map(drop)
+    }
+
     /// Makes QEMU exit at once. QEMU may close the socket before its reply arrives,
     /// which counts as success.
     pub async fn quit(&self) -> Result<()> {
@@ -603,6 +610,26 @@ pub(crate) mod tests {
                 "system_reset",
                 "quit"
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn set_vnc_password_sends_protocol_and_password() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (seen_tx, seen_rx) = oneshot::channel::<Value>();
+        let qmp = ready(tmp.path(), |mut lines, mut w| async move {
+            let cmd = expect(&mut lines).await;
+            let reply = json!({ "return": {}, "id": cmd["id"] });
+            w.write_all(format!("{reply}\n").as_bytes()).await.unwrap();
+            seen_tx.send(cmd).unwrap();
+        })
+        .await;
+        qmp.set_vnc_password("s3cret!x").await.unwrap();
+        let cmd = seen_rx.await.unwrap();
+        assert_eq!(cmd["execute"], "set_password");
+        assert_eq!(
+            cmd["arguments"],
+            json!({ "protocol": "vnc", "password": "s3cret!x" })
         );
     }
 }

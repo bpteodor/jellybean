@@ -40,6 +40,24 @@ impl ConsolePorts {
     }
 }
 
+/// What the console window needs to open a running VM's screen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct ConsoleAccess {
+    /// The VNC-over-WebSocket port on 127.0.0.1.
+    pub websocket: u16,
+    /// This boot's VNC password.
+    pub password: String,
+}
+
+/// A fresh random VNC password: 8 letters and digits (VNC uses at most 8 characters).
+pub fn new_password() -> String {
+    const CHARS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    uuid::Uuid::new_v4().into_bytes()[..8]
+        .iter()
+        .map(|b| CHARS[*b as usize % CHARS.len()] as char)
+        .collect()
+}
+
 /// Finds a free VNC port (5900–5999) and a free WebSocket port on 127.0.0.1, skipping
 /// `taken` (ports already handed to other VMs whose QEMU may not have bound them yet).
 ///
@@ -146,6 +164,14 @@ mod tests {
             .collect();
         let fourth = allocate(&[]).unwrap();
         assert!(!held.contains(&fourth.vnc), "{held:?} {fourth:?}");
+    }
+
+    #[test]
+    fn passwords_are_8_alphanumerics_and_differ() {
+        let a = new_password();
+        assert_eq!(a.len(), 8);
+        assert!(a.chars().all(|c| c.is_ascii_alphanumeric()), "{a}");
+        assert_ne!(a, new_password());
     }
 
     #[test]

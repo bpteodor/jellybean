@@ -7,7 +7,7 @@ pub mod serial;
 pub mod state;
 pub mod supervisor;
 
-pub use ports::ConsolePorts;
+pub use ports::{ConsoleAccess, ConsolePorts};
 pub use serial::{SerialChunk, SerialTail};
 pub use state::VmState;
 pub use supervisor::{

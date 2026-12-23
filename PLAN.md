@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M5** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.1.2 |
+| Last completed subtask | M5.1.3 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -535,7 +535,7 @@ Goal: see and use the guest screen in an app window.
   Find free loopback ports for VNC and its WebSocket at start; store them in runtime state, not in `vm.toml`.
 - [x] **M5.1.2** QEMU VNC args
   `-vnc 127.0.0.1:<n>,websocket=127.0.0.1:<port>,password=on` plus the display device from config.
-- [ ] **M5.1.3** Per-boot password
+- [x] **M5.1.3** Per-boot password
   Random password set through QMP `set_password` after start; handed to the console window only.
 
 ### M5.2 Console window
@@ -919,3 +919,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4 COMPLETE
 2026-12-23 · M5.1.1 · console ports: a free VNC port (5900–5999) and a free WebSocket port on 127.0.0.1 picked at start for VMs with VNC on, skipping ports given to other running VMs; kept in the supervisor and run/console.json (re-read on adoption), never in vm.toml; cleared on exit; tests
 2026-12-23 · M5.1.2 · VNC args: VMs with VNC on get their display device (id video0; virtio-gpu-pci / virtio-vga when empty), a USB tablet on x86, and -vnc 127.0.0.1:<n>,websocket=127.0.0.1:<port>,password=on; headless VMs unchanged; ports reserved process-wide for 30 s and searched from a random display (fixes a start race); goldens updated, real QEMU accepts every preset with VNC, ARM/x86 boot tests still reach login on serial
+2026-12-23 · M5.1.3 · per-boot VNC password: once QMP is up (after a start or an adoption) the supervisor sets a random 8-character password with set_password and keeps it in memory; Supervisor::console_access gives the WebSocket port + password for the console window; tests incl. real QEMU (VNC offers password auth only; adoption sets a new password)

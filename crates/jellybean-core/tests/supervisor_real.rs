@@ -9,8 +9,11 @@ use jellybean_core::config::{preset, NetworkMode};
 use jellybean_core::host::{HostInfo, SearchPaths};
 use jellybean_core::library::{HostLimits, Tools};
 use jellybean_core::qemu::{build_args, pick_accel, LaunchContext, SERIAL_LOG};
-use jellybean_core::runner::{LaunchSpec, SerialTail, ShutdownOutcome, Supervisor, VmState};
+use jellybean_core::runner::{
+    ports, ConsoleAccess, LaunchSpec, SerialTail, ShutdownOutcome, Supervisor, VmState,
+};
 use jellybean_core::{Arch, Library, OsKind, QemuImg};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use uuid::Uuid;
 
 async fn wait_for(sup: &Supervisor, id: Uuid, want: VmState) {
@@ -21,6 +24,31 @@ async fn wait_for(sup: &Supervisor, id: Uuid, want: VmState) {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     panic!("wanted {want:?}, still {:?}", sup.state(id));
+}
+
+async fn wait_access(sup: &Supervisor, id: Uuid) -> ConsoleAccess {
+    for _ in 0..100 {
+        if let Some(a) = sup.console_access(id) {
+            return a;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("no console password was set");
+}
+
+/// The security types QEMU's VNC server offers (RFB 3.8 handshake).
+async fn vnc_security_types(port: u16) -> Vec<u8> {
+    let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port))
+        .await
+        .unwrap();
+    let mut version = [0u8; 12];
+    s.read_exact(&mut version).await.unwrap();
+    assert_eq!(&version[..4], b"RFB ");
+    s.write_all(b"RFB 003.008\n").await.unwrap();
+    let n = s.read_u8().await.unwrap();
+    let mut types = vec![0u8; n.into()];
+    s.read_exact(&mut types).await.unwrap();
+    types
 }
 
 #[tokio::test]
@@ -61,6 +89,16 @@ async fn start_pause_resume_adopt_quit() {
     let sup = Supervisor::new();
     sup.start(&bundle, &spec).unwrap();
     wait_for(&sup, id, VmState::Running).await;
+    // The screen is served on loopback and locked with this boot's password.
+    let ports = sup.console(id).expect("the preset has VNC on");
+    let access = wait_access(&sup, id).await;
+    assert_eq!(access.websocket, ports.websocket);
+    assert_eq!(access.password.len(), 8);
+    assert_eq!(
+        vnc_security_types(ports.vnc).await,
+        [2],
+        "VNC password auth only"
+    );
     // The UEFI firmware writes to the serial port, which goes to run/serial.log.
     let mut tail = SerialTail::new(bundle.dir.join(SERIAL_LOG));
     let mut serial = String::new();
@@ -104,6 +142,9 @@ async fn start_pause_resume_adopt_quit() {
         config.system.accel_pref,
     )
     .unwrap();
+    // The earlier session recorded the screen's ports in run/console.json.
+    let orphan_ports = ports::allocate(&[]).unwrap();
+    ports::save(&bundle.dir, &orphan_ports).unwrap();
     let args = build_args(
         &bundle.config,
         &LaunchContext {
@@ -111,7 +152,7 @@ async fn start_pause_resume_adopt_quit() {
             accel: accel.clone(),
             firmware: &spec.firmware,
             extra_args: "",
-            console: None,
+            console: Some(orphan_ports),
         },
     )
     .unwrap();
@@ -136,6 +177,11 @@ async fn start_pause_resume_adopt_quit() {
     assert!(adopted, "a live QEMU is adopted");
     wait_for(&again, id, VmState::Running).await;
     assert_eq!(again.pid(id), Some(orphan.id()));
+    // Adoption knows the screen again and locks it with a new password.
+    assert_eq!(again.console(id), Some(orphan_ports));
+    let adopted_access = wait_access(&again, id).await;
+    assert_eq!(adopted_access.websocket, orphan_ports.websocket);
+    assert_ne!(adopted_access.password, access.password);
     assert!(!again.adopt(&bundle, None), "adopted only once");
     assert!(Supervisor::new().start(&bundle, &spec).is_err());
 

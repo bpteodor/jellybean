@@ -12,7 +12,7 @@ use specta::Type;
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use super::{lock, logs, ports, ConsolePorts, VmState};
+use super::{lock, logs, ports, ConsoleAccess, ConsolePorts, VmState};
 use crate::host::{Accel, FirmwareInfo, HostInfo};
 use crate::library::Bundle;
 use crate::qemu::{build_args, pick_accel, AccelChoice, LaunchContext, QMP_SOCKET};
@@ -106,6 +106,8 @@ struct Entry {
     run: u64,
     /// Where the screen is served, when the VM has VNC on.
     console: Option<ConsolePorts>,
+    /// This boot's VNC password, once QMP has set it.
+    console_password: Option<String>,
 }
 
 impl Entry {
@@ -119,6 +121,7 @@ impl Entry {
             qmp: None,
             run: 0,
             console: None,
+            console_password: None,
         }
     }
 
@@ -227,6 +230,7 @@ impl Supervisor {
         entry.stop_requested = false;
         entry.qmp = None;
         entry.console = console;
+        entry.console_password = None;
         entry.run += 1;
         let run = entry.run;
         let _ = self.events.send(entry.event(vm.id));
@@ -260,6 +264,7 @@ impl Supervisor {
         entry.stop_requested = false;
         entry.qmp = None;
         entry.console = ports::load(&bundle.dir);
+        entry.console_password = None;
         entry.run += 1;
         let run = entry.run;
         let _ = self.events.send(entry.event(id));
@@ -286,12 +291,18 @@ impl Supervisor {
             }
         };
         let mut events = qmp.events();
-        {
+        let has_screen = {
             let mut vms = self.lock();
             match vms.get_mut(&id) {
-                Some(e) if e.run == run && e.state.is_active() => e.qmp = Some(qmp.clone()),
+                Some(e) if e.run == run && e.state.is_active() => {
+                    e.qmp = Some(qmp.clone());
+                    e.console.is_some()
+                }
                 _ => return,
             }
+        };
+        if has_screen {
+            self.set_console_password(id, run, &qmp).await;
         }
         if let Ok(status) = qmp.query_status().await {
             self.update(id, run, run_state(&status));
@@ -356,10 +367,34 @@ impl Supervisor {
         entry.pid = None;
         entry.qmp = None;
         entry.console = None;
+        entry.console_password = None;
         entry.stop_requested = false;
         if entry.state.transition(state).is_ok() {
             let _ = self.events.send(entry.event(id));
         }
+    }
+
+    /// Locks the screen with a fresh password for this boot (or this adoption) and
+    /// remembers it for the console window. Without it the screen stays locked.
+    async fn set_console_password(&self, id: Uuid, run: u64, qmp: &Qmp) {
+        let password = ports::new_password();
+        if qmp.set_vnc_password(&password).await.is_err() {
+            return;
+        }
+        if let Some(e) = self.lock().get_mut(&id).filter(|e| e.run == run) {
+            e.console_password = Some(password);
+        }
+    }
+
+    /// The WebSocket port and password of the VM's screen, once QMP has set the
+    /// password. Only the console window should get this.
+    pub fn console_access(&self, id: Uuid) -> Option<ConsoleAccess> {
+        let vms = self.lock();
+        let e = vms.get(&id).filter(|e| e.state.is_active())?;
+        Some(ConsoleAccess {
+            websocket: e.console?.websocket,
+            password: e.console_password.clone()?,
+        })
     }
 
     /// Where the VM's screen is served, while it runs with VNC on.
