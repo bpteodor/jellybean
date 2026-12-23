@@ -14,7 +14,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M9** |
-| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
 | Last completed subtask | M9.4.3 |
 | Last updated | 2026-12-23 |
 
@@ -1052,3 +1052,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M9.4.1 · README: Install from the DMG first (Homebrew QEMU, drag to Applications, Open Anyway, setup checklist, uninstall), status line, last 🚧 marker gone; usage sections checked against the code: shared folder works in the wizard, Open Console / Export… in menus, shutdown timeout from Preferences, console Disc button, ⌘W/⌘Q, tpm/ and swtpm files in the bundle; screenshots regenerated with `npm run screenshots` (Playwright WebKit, production UI build, fake backend, sample VMs) and the settings image shown again
 2026-12-23 · M9.4.2 · docs/architecture.md: process diagram, crates and UI layout, IPC commands/events, supervisor and adoption, console, snapshots, files, testing, build and release
 2026-12-23 · M9.4.3 · CHANGELOG.md for 0.1.0 (features by area, known limitations); version already 0.1.0 in Cargo, package.json and the bundle; local tag v0.1.0 (not pushed)
+2026-12-23 · M9 COMPLETE · review in docs/reviews/M9.md
