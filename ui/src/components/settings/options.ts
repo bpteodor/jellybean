@@ -26,6 +26,7 @@ export const INTERFACE_OPTIONS: Option[] = [
   { value: 'nvme', label: 'NVMe' },
   { value: 'sata', label: 'SATA' },
   { value: 'usb', label: 'USB' },
+  { value: 'ide', label: 'IDE (legacy, x86 pc machine)' },
 ]
 
 export function firmwareOptions(arch: Arch): Option[] {
@@ -123,4 +124,5 @@ export const CD_INTERFACE_OPTIONS: Option[] = [
   { value: 'sata', label: 'SATA' },
   { value: 'usb', label: 'USB' },
   { value: 'virtio', label: 'VirtIO SCSI' },
+  { value: 'ide', label: 'IDE (legacy, x86 pc machine)' },
 ]

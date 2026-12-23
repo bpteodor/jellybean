@@ -358,7 +358,12 @@ export type DisplayConfig = {
 export type Drive = Drive_Serialize | Drive_Deserialize;
 
 /**  How the drive is attached to the guest. */
-export type DriveInterface = "virtio" | "nvme" | "sata" | "usb";
+export type DriveInterface = "virtio" | "nvme" | "sata" | "usb" | 
+/**
+ *  Legacy IDE on the `pc` machine's built-in controller (x86 only), for old
+ *  systems without AHCI drivers, such as DOS.
+ */
+"ide";
 
 /**  What a drive is. */
 export type DriveKind = "disk" | "cdrom";

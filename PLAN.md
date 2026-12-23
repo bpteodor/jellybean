@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M7** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M7.2.3 |
+| Last completed subtask | M7.3.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -704,7 +704,7 @@ Goal: the main guests install and run well on both architectures; results are do
   Numbers in `docs/performance.md`.
 
 ### M7.3 Compatibility matrix
-- [ ] **M7.3.1** Linux ARM
+- [x] **M7.3.1** Linux ARM
   Debian and Ubuntu Server aarch64 install + boot with HVF; note issues.
 - [ ] **M7.3.2** Linux x86
   Debian x86_64 and Ubuntu Desktop x86_64 under TCG; note issues.
@@ -1008,3 +1008,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M7.2.1 · TCG benchmark (tests/bench_tcg.rs, Alpine x86 boot to login): multi-thread 12 % faster than single; tb-size no effect; "Best available" x86 CPU under TCG is now qemu64 + x86-64-v2 + PrefetchW (9.5 s vs 10.8–11.3 s with max); `max` kept as its own choice and for the Windows presets; new VMs store cpu_model = host; numbers in docs/performance.md
 2026-12-23 · M7.2.2 · fio benchmark in an ARM guest (tests/bench_disk.rs): writeback beats cache=none ~2× on writes, aio=threads is macOS's only engine; each VirtIO disk now gets its own iothread (+65 % rand read, +43 % rand write); snapshot test switched to a VirtIO disk, m4 flow re-run; numbers in docs/performance.md
 2026-12-23 · M7.2.3 · docs/performance.md: summary of the chosen defaults, TCG and disk tables with method and reproduce commands
+2026-12-23 · M7.3.1 · compat harness (tests/compat.rs: presets + supervisor, GRUB typed over QMP send-key, preseed/autoinstall from an in-test HTTP server, serial login check) and scripts/fetch-compat-images.sh; Debian 13.8 arm64 installs in ~105 s and Ubuntu Server 26.04.1 arm64 in ~4 min under hvf, both boot from disk with network; fixed: an ARM USB CD now always brings its virtio-scsi controller, so ejecting the ISO no longer shifts the NIC's PCI slot (Debian's network was DOWN after install)

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 use specta::Type;
 
-use super::{DriveKind, Firmware, NetworkMode, VmConfig};
+use super::{DriveInterface, DriveKind, Firmware, NetworkMode, VmConfig};
 use crate::host::HostInfo;
 use crate::Arch;
 
@@ -104,6 +104,15 @@ pub fn validate_with(vm: &VmConfig, host_cpus: u32, host_memory_mib: u32) -> Vec
         issues.push(Issue::error(
             "system.secure_boot",
             "Secure Boot needs UEFI firmware.".into(),
+        ));
+    }
+
+    // An empty machine type means q35 on x86.
+    let pc = vm.arch == Arch::X86_64 && vm.system.machine.trim().starts_with("pc");
+    if !pc && vm.drives.iter().any(|d| d.interface == DriveInterface::Ide) {
+        issues.push(Issue::error(
+            "drives",
+            "IDE drives need the x86 \"pc\" machine type.".into(),
         ));
     }
 
@@ -261,6 +270,17 @@ mod tests {
         assert!(issues[0].message.contains("disk0"));
         assert!(issues[1].message.contains("empty"));
         assert!(!is_valid(&issues));
+    }
+
+    #[test]
+    fn ide_needs_the_pc_machine() {
+        let mut v = vm(Arch::X86_64);
+        v.drives[0].interface = DriveInterface::Ide;
+        let issues = validate_with(&v, CPUS, MEM);
+        assert_eq!(fields(&issues), [("drives", Severity::Error)]);
+        assert!(issues[0].message.contains("\"pc\""));
+        v.system.machine = "pc-i440fx-9.2".into();
+        assert!(validate_with(&v, CPUS, MEM).is_empty());
     }
 
     #[test]

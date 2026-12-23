@@ -21,6 +21,9 @@ pub enum DriveInterface {
     Nvme,
     Sata,
     Usb,
+    /// Legacy IDE on the `pc` machine's built-in controller (x86 only), for old
+    /// systems without AHCI drivers, such as DOS.
+    Ide,
 }
 
 /// One `[[drives]]` entry of `vm.toml`.

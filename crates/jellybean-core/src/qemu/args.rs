@@ -219,6 +219,10 @@ struct Buses {
     ahci_port: usize,
     /// `virtio-scsi-pci,id=scsi` exists.
     scsi: bool,
+    /// The `pc` machine's IDE controller (x86 `pc` only).
+    ide: bool,
+    /// Next free IDE slot (two buses with two units each).
+    ide_slot: usize,
 }
 
 const AHCI_PORTS: usize = 6;
@@ -229,6 +233,7 @@ impl Buses {
             usb: vm.arch == Arch::Aarch64,
             ahci: (vm.arch == Arch::X86_64 && machine_type(vm, "q35").starts_with("q35"))
                 .then_some("ide"),
+            ide: vm.arch == Arch::X86_64 && machine_type(vm, "q35").starts_with("pc"),
             ..Buses::default()
         }
     }
@@ -257,6 +262,25 @@ impl Buses {
         }
         self.ahci_port += 1;
         Ok(format!("{name}.{}", self.ahci_port - 1))
+    }
+
+    /// `bus=ide.N,unit=M` for the next free legacy IDE slot.
+    fn ide(&mut self, drive: &Drive) -> Result<String> {
+        if !self.ide {
+            return Err(Error::InvalidConfig(format!(
+                "Drive \"{}\": IDE needs the x86 \"pc\" machine type (System settings).",
+                drive.id
+            )));
+        }
+        if self.ide_slot >= 4 {
+            return Err(Error::InvalidConfig(format!(
+                "Drive \"{}\": at most 4 IDE drives fit (two buses, two each).",
+                drive.id
+            )));
+        }
+        let slot = self.ide_slot;
+        self.ide_slot += 1;
+        Ok(format!("bus=ide.{},unit={}", slot / 2, slot % 2))
     }
 
     fn scsi(&mut self, a: &mut Args) -> &'static str {
@@ -339,11 +363,17 @@ fn drives(a: &mut Args, vm: &VmConfig, buses: &mut Buses) -> Result<()> {
             (DriveKind::Cdrom, DriveInterface::Sata) => {
                 format!("ide-cd,bus={}", buses.ahci(a, d)?)
             }
+            (DriveKind::Disk, DriveInterface::Ide) => format!("ide-hd,{}", buses.ide(d)?),
+            (DriveKind::Cdrom, DriveInterface::Ide) => format!("ide-cd,{}", buses.ide(d)?),
             (DriveKind::Disk, DriveInterface::Usb) => {
                 format!("usb-storage,bus={}", buses.usb(a))
             }
-            // usb-storage needs a medium; an empty USB CD-ROM becomes a SCSI one.
+            // usb-storage needs a medium; an empty USB CD-ROM becomes a SCSI one. The
+            // SCSI controller is added either way, so ejecting the installer ISO does
+            // not move the PCI devices after it (which renames the guest's network
+            // card, and its network setup no longer applies).
             (DriveKind::Cdrom, DriveInterface::Usb) if has_medium => {
+                buses.scsi(a);
                 format!("usb-storage,bus={},removable=on", buses.usb(a))
             }
             (DriveKind::Cdrom, _) => format!("scsi-cd,bus={}", buses.scsi(a)),
@@ -831,9 +861,9 @@ pub(crate) mod tests {
                 "ide-hd,bus=ide.0,id=dev-disk1,drive=disk1,bootindex=1",
                 "qemu-xhci,id=usb",
                 "usb-storage,bus=usb.0,id=dev-disk2,drive=disk2,bootindex=2",
+                "virtio-scsi-pci,id=scsi",
                 "usb-storage,bus=usb.0,removable=on,id=dev-cd0,drive=cd0,bootindex=3",
                 "ide-cd,bus=ide.1,id=dev-cd1",
-                "virtio-scsi-pci,id=scsi",
                 "scsi-cd,bus=scsi.0,id=dev-cd2,drive=cd2,bootindex=4",
             ]
         );
@@ -1150,6 +1180,58 @@ pub(crate) mod tests {
         v.system.secure_boot = true;
         let err = build_args(&v, &ctx(Accel::Hvf)).unwrap_err().to_string();
         assert!(err.contains("no Secure Boot firmware for ARM"), "{err}");
+    }
+
+    #[test]
+    fn ide_drives_on_the_pc_machine_only() {
+        use DriveInterface::Ide;
+        use DriveKind::*;
+        let mut v = vm(Arch::X86_64, OsKind::Other);
+        v.system.machine = "pc".into();
+        v.system.firmware = Firmware::Bios;
+        v.display.vnc = false;
+        v.network.mode = NetworkMode::None;
+        v.drives = vec![
+            drive("disk0", Disk, Ide, Some("disks/disk0.qcow2")),
+            drive("cd0", Cdrom, Ide, Some("/x.iso")),
+            drive("cd1", Cdrom, Ide, None),
+        ];
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert_eq!(
+            all(&args, "-device"),
+            [
+                "ide-hd,bus=ide.0,unit=0,id=dev-disk0,drive=disk0,bootindex=0",
+                "ide-cd,bus=ide.0,unit=1,id=dev-cd0,drive=cd0,bootindex=1",
+                "ide-cd,bus=ide.1,unit=0,id=dev-cd1",
+            ]
+        );
+        v.system.machine = "q35".into();
+        let err = build_args(&v, &ctx(Accel::Tcg)).unwrap_err().to_string();
+        assert!(err.contains("\"pc\" machine"), "{err}");
+    }
+
+    /// Ejecting the ISO from a USB CD drive must not change the PCI devices, or the
+    /// guest's network card gets a new name after installing.
+    #[test]
+    fn usb_cd_keeps_the_pci_layout_with_or_without_a_medium() {
+        let pci = |args: &[String]| -> Vec<String> {
+            all(args, "-device")
+                .into_iter()
+                .filter(|d| d.contains("-pci") || d.starts_with("qemu-xhci"))
+                .map(|d| d.split(',').next().unwrap().to_owned())
+                .collect()
+        };
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        let empty = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        v.drives[1].path = Some("/x.iso".into());
+        let full = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        assert!(all(&full, "-device")
+            .iter()
+            .any(|d| d.starts_with("usb-storage")));
+        assert!(all(&empty, "-device")
+            .iter()
+            .any(|d| d.starts_with("scsi-cd")));
+        assert_eq!(pci(&empty), pci(&full));
     }
 
     /// Golden command lines for every preset, native and emulated.
