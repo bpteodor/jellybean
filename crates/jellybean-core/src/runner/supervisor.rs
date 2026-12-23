@@ -496,6 +496,19 @@ impl Supervisor {
         Ok(qmp.system_reset().await?)
     }
 
+    /// Saves the VM's screen as a PNG at `path` (an absolute path).
+    pub async fn screenshot(&self, id: Uuid, path: &Path) -> Result<()> {
+        let qmp = self.qmp_in(
+            id,
+            &[VmState::Running, VmState::Paused, VmState::Stopping],
+            "take a screenshot of",
+        )?;
+        if self.console(id).is_none() {
+            return Err(Error::Busy("This VM runs without a screen.".into()));
+        }
+        Ok(qmp.screendump_png(path).await?)
+    }
+
     /// The VM's QMP connection when its state is one of `allowed`.
     fn qmp_in(&self, id: Uuid, allowed: &[VmState], action: &str) -> Result<Qmp> {
         let vms = self.lock();

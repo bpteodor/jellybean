@@ -99,6 +99,10 @@ async fn start_pause_resume_adopt_quit() {
         [2],
         "VNC password auth only"
     );
+    // A screenshot is a PNG written by QEMU.
+    let shot = tmp.path().join("shot.png");
+    sup.screenshot(id, &shot).await.unwrap();
+    assert!(std::fs::read(&shot).unwrap().starts_with(b"\x89PNG"));
     // The UEFI firmware writes to the serial port, which goes to run/serial.log.
     let mut tail = SerialTail::new(bundle.dir.join(SERIAL_LOG));
     let mut serial = String::new();

@@ -84,6 +84,8 @@ export const commands = {
 	resumeVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("resume_vm", { id }, options),
 	/** Resets the VM like a hardware reset button. */
 	resetVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("reset_vm", { id }, options),
+	/** Saves the VM's screen as a PNG file at `path` (from a save dialog). */
+	screenshotVm: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("screenshot_vm", { id, path }, options),
 	/**
 	 * The state of every VM that ran (or was adopted) in this session, for the UI's first
 	 * load. VMs not listed are Stopped. Changes then arrive as `vm-state` events.

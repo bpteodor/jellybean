@@ -214,6 +214,13 @@ impl Qmp {
         self.execute("system_reset", None).await.map(drop)
     }
 
+    /// Saves the guest screen as a PNG at `path` (written by QEMU, so absolute or relative
+    /// to QEMU's working directory).
+    pub async fn screendump_png(&self, path: &Path) -> Result<()> {
+        let args = json!({ "filename": path.to_string_lossy(), "format": "png" });
+        self.execute("screendump", Some(args)).await.map(drop)
+    }
+
     /// Sets the VNC password (`-vnc …,password=on` refuses every client until then).
     /// VNC authentication only uses the first 8 characters.
     pub async fn set_vnc_password(&self, password: &str) -> Result<()> {
@@ -627,9 +634,32 @@ pub(crate) mod tests {
         qmp.set_vnc_password("s3cret!x").await.unwrap();
         let cmd = seen_rx.await.unwrap();
         assert_eq!(cmd["execute"], "set_password");
+        assert_eq!(cmd["execute"], "set_password");
         assert_eq!(
             cmd["arguments"],
             json!({ "protocol": "vnc", "password": "s3cret!x" })
+        );
+    }
+
+    #[tokio::test]
+    async fn screendump_asks_for_png() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (seen_tx, seen_rx) = oneshot::channel::<Value>();
+        let qmp = ready(tmp.path(), |mut lines, mut w| async move {
+            let cmd = expect(&mut lines).await;
+            let reply = json!({ "return": {}, "id": cmd["id"] });
+            w.write_all(format!("{reply}\n").as_bytes()).await.unwrap();
+            seen_tx.send(cmd).unwrap();
+        })
+        .await;
+        qmp.screendump_png(Path::new("/tmp/shot.png"))
+            .await
+            .unwrap();
+        let cmd = seen_rx.await.unwrap();
+        assert_eq!(cmd["execute"], "screendump");
+        assert_eq!(
+            cmd["arguments"],
+            json!({ "filename": "/tmp/shot.png", "format": "png" })
         );
     }
 }

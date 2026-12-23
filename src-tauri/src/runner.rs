@@ -114,6 +114,18 @@ pub async fn reset_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
     state.supervisor.reset(id).await
 }
 
+/// Saves the VM's screen as a PNG file at `path` (from a save dialog).
+#[tauri::command]
+pub async fn screenshot_vm(state: State<'_, AppState>, id: Uuid, path: String) -> Result<()> {
+    let path = std::path::PathBuf::from(path);
+    if !path.is_absolute() {
+        return Err(Error::InvalidConfig(
+            "The screenshot needs a full path.".into(),
+        ));
+    }
+    state.supervisor.screenshot(id, &path).await
+}
+
 async fn start(state: &AppState, id: Uuid) -> Result<()> {
     let bundle = state.run(move |lib| lib.find(id)).await?;
     let host = detect_host().await?;

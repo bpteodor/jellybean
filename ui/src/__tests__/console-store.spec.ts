@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn() }))
+vi.mock('../bindings', () => ({ commands: {}, events: {} }))
 import ConsoleToolbar from '../components/console/ConsoleToolbar.vue'
 import { loadPrefs, useConsoleStore } from '../stores/console'
 
@@ -34,7 +36,9 @@ describe('console prefs', () => {
   it('toolbar switches the modes', async () => {
     const store = useConsoleStore()
     store.load('a')
-    const w = mount(ConsoleToolbar)
+    const w = mount(ConsoleToolbar, {
+      props: { vmId: 'a', name: 'Alpine', state: 'running' },
+    })
     expect(w.find('[data-test="scale-fit"]').attributes('aria-pressed')).toBe('true')
     await w.find('[data-test="scale-actual"]').trigger('click')
     expect(store.scale).toBe('actual')

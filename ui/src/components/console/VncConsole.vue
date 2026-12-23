@@ -143,6 +143,11 @@ export default defineComponent({
       this.setStatus('failed')
       this.$emit('authFailed')
     },
+    /** Sends Ctrl+Alt+Del to the guest. */
+    sendCtrlAltDel() {
+      this.rfb?.sendCtrlAltDel()
+      this.focus()
+    },
     /** Gives the screen the keyboard focus. */
     focus() {
       this.rfb?.focus({ preventScroll: true })

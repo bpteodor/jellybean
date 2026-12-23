@@ -1,9 +1,18 @@
 <template>
-  <div class="console" :class="`console--${archTone}`" data-test="console-window">
+  <div
+    class="console"
+    :class="[
+      `console--${archTone}`,
+      { 'console--fullscreen': fullscreen, 'console--bar-shown': barShown },
+    ]"
+    data-test="console-window"
+    @mousemove="onPointer"
+  >
     <header
       class="console__titlebar"
       :class="{ 'console__titlebar--mac': mac }"
       data-tauri-drag-region
+      @mouseleave="barShown = false"
     >
       <OsIcon v-if="config" :os="config.os" :icon="config.icon" :size="20" />
       <span class="console__name" data-tauri-drag-region data-test="console-name">
@@ -14,7 +23,14 @@
         {{ stateText }}
       </span>
       <span class="console__spacer" data-tauri-drag-region />
-      <ConsoleToolbar />
+      <ConsoleToolbar
+        v-if="config"
+        :vm-id="vmId"
+        :name="config.name"
+        :state="runState"
+        :screen="screenConnected"
+        @ctrl-alt-del="sendCtrlAltDel"
+      />
     </header>
 
     <main class="console__screen">
@@ -32,11 +48,13 @@
       </p>
       <VncConsole
         v-else-if="access"
+        ref="vnc"
         :key="screenKey"
         :url="screenUrl"
         :password="access.password"
         :scale="scale"
         @auth-failed="onAuthFailed"
+        @status="vncStatus = $event"
       />
       <p v-else class="console__message" data-test="console-waiting">Waiting for the screen…</p>
     </main>
@@ -50,7 +68,7 @@ import { mapState } from 'pinia'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import OsIcon from './components/art/OsIcon.vue'
 import ConsoleToolbar from './components/console/ConsoleToolbar.vue'
-import VncConsole from './components/console/VncConsole.vue'
+import VncConsole, { type VncStatus } from './components/console/VncConsole.vue'
 import MButton from './components/ui/MButton.vue'
 import MToastStack from './components/ui/MToastStack.vue'
 import { call } from './api'
@@ -77,6 +95,9 @@ export default defineComponent({
       screenKey: 0,
       accessTimer: undefined as ReturnType<typeof setTimeout> | undefined,
       unlistenResize: null as null | (() => void),
+      vncStatus: 'connecting' as VncStatus,
+      /** In full screen the title bar shows only while the pointer is at the top. */
+      barShown: false,
     }
   },
   computed: {
@@ -104,6 +125,9 @@ export default defineComponent({
     wantsScreen(): boolean {
       return !!this.config?.display.vnc && this.active
     },
+    screenConnected(): boolean {
+      return !!this.access && this.vncStatus === 'connected'
+    },
     screenUrl(): string {
       return `ws://127.0.0.1:${this.access?.websocket ?? 0}`
     },
@@ -116,6 +140,7 @@ export default defineComponent({
       handler(wanted: boolean) {
         clearTimeout(this.accessTimer)
         this.access = null
+        this.vncStatus = 'connecting'
         if (wanted) void this.fetchAccess()
       },
       immediate: true,
@@ -156,6 +181,14 @@ export default defineComponent({
       if (!this.wantsScreen) return
       if (access) this.access = access
       else this.accessTimer = setTimeout(() => void this.fetchAccess(), 500)
+    },
+    sendCtrlAltDel() {
+      ;(this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.sendCtrlAltDel()
+    },
+    /** Full screen: reveal the bar when the pointer reaches the top edge. */
+    onPointer(event: MouseEvent) {
+      if (!this.fullscreen) return
+      if (event.clientY <= 4) this.barShown = true
     },
     /** The password changes with every boot (and adoption): fetch it again. */
     onAuthFailed() {
@@ -231,6 +264,20 @@ export default defineComponent({
 /* Room for the traffic lights. */
 .console__titlebar--mac {
   padding-left: 84px;
+}
+.console--fullscreen .console__titlebar {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding-left: var(--space-3);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 35%);
+  transform: translateY(-100%);
+  transition: transform var(--duration-fast) var(--ease);
+}
+.console--fullscreen.console--bar-shown .console__titlebar {
+  transform: none;
 }
 .console__name {
   overflow: hidden;
