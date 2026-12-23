@@ -7,18 +7,20 @@
   >
     <template #art><EmptyArt terminal="no machines yet" /></template>
     <template #actions>
-      <MButton variant="primary" size="lg" data-test="create-first" @click="$emit('create')">
-        <template #icon><Plus /></template>
-        Create your first VM
-      </MButton>
-      <SetupChecklist
-        v-if="setup.some((i) => i.status !== 'ok')"
-        compact
-        :items="setup"
-        :checking="checking"
-        class="empty__setup"
-        @recheck="$emit('recheck')"
-      />
+      <div class="empty__stack">
+        <MButton variant="primary" size="lg" data-test="create-first" @click="$emit('create')">
+          <template #icon><Plus /></template>
+          Create your first VM
+        </MButton>
+        <SetupChecklist
+          v-if="setup.some((i) => i.status !== 'ok')"
+          compact
+          :items="setup"
+          :checking="checking"
+          class="empty__setup"
+          @recheck="$emit('recheck')"
+        />
+      </div>
     </template>
   </MEmptyState>
 
@@ -82,6 +84,11 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.empty__stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
 .empty__setup {
   margin-top: var(--space-6);
 }

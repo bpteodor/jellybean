@@ -238,13 +238,13 @@ export default defineComponent({
   white-space: pre-wrap;
   word-break: break-all;
 }
+/* Two columns, so a wrapped line stays right of its number. */
 .vm-logs__line {
-  display: block;
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
   padding: 0 var(--space-3) 0 0;
 }
 .vm-logs__n {
-  display: inline-block;
-  width: 4.5em;
   padding-right: var(--space-3);
   color: var(--text-muted);
   text-align: right;

@@ -208,6 +208,9 @@ export default defineComponent({
   font: inherit;
   font-size: var(--text-lg);
 }
+.palette__input:focus-visible {
+  box-shadow: none;
+}
 .palette__kbd {
   padding: 1px 6px;
   border: 1px solid var(--border);

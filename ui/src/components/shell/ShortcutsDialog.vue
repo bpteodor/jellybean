@@ -1,5 +1,10 @@
 <template>
-  <MDialog :open="open" title="Keyboard shortcuts" @update:open="$emit('update:open', $event)">
+  <MDialog
+    :open="open"
+    title="Keyboard shortcuts"
+    size="lg"
+    @update:open="$emit('update:open', $event)"
+  >
     <div class="shortcuts">
       <section v-for="group in groups" :key="group.title" class="shortcuts__group">
         <h3 class="shortcuts__title">{{ group.title }}</h3>
@@ -40,7 +45,9 @@ export default defineComponent({
 <style scoped>
 .shortcuts {
   display: grid;
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-5) var(--space-6);
+  align-items: start;
 }
 .shortcuts__title {
   margin: 0 0 var(--space-2);

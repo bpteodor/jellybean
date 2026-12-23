@@ -10,6 +10,8 @@
     calls: [],
     unknown: [],
     deleted: [],
+    /** Fixed answers by command name, set by tests (here or in `window.__E2E_OVERRIDES__`). */
+    overrides: {},
     prefs: {
       qemu_dir: null,
       library_dir: null,
@@ -141,6 +143,9 @@
     convertFileSrc: (p) => p,
     invoke: async (cmd, args = {}) => {
       state.calls.push({ cmd, args: clone(args ?? {}) })
+      // Set before the app starts (an init script) or later from a test.
+      const overrides = { ...(window.__E2E_OVERRIDES__ || {}), ...state.overrides }
+      if (cmd in overrides) return clone(overrides[cmd])
       const handler = commands[cmd] || events[cmd]
       if (handler) return handler(args)
       // Window and other plugin calls (focus, title, …) do nothing here.
