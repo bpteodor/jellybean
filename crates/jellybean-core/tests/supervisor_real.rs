@@ -206,10 +206,11 @@ async fn start_pause_resume_adopt_quit() {
 }
 
 /// Swaps discs in a real ARM VM's CD drives (a USB one and an empty one, which is SCSI)
-/// the way the console's CD/DVD menu does, and follows the tray events.
+/// the way the console's CD/DVD menu does, and follows the tray events. The VM also has
+/// a port forward: QEMU listens on it while the VM runs.
 #[tokio::test]
-async fn swaps_cd_media_while_running() {
-    use jellybean_core::config::{Drive, DriveInterface};
+async fn swaps_cd_media_and_forwards_a_port_while_running() {
+    use jellybean_core::config::{Drive, DriveInterface, PortForward, Protocol};
     use jellybean_core::runner::MediaState;
     let tmp = tempfile::tempdir().unwrap();
     let host = HostInfo::detect(&SearchPaths::from_env(None, None), tmp.path());
@@ -236,7 +237,16 @@ async fn swaps_cd_media_while_running() {
     usb.path = Some(one.clone());
     // Empty: becomes a SCSI CD-ROM.
     config.drives = vec![usb, Drive::new_cdrom("cd1", DriveInterface::Usb)];
-    config.network.mode = NetworkMode::None;
+    let host_port = {
+        let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        l.local_addr().unwrap().port()
+    };
+    config.network.mode = NetworkMode::User;
+    config.network.port_forwards = vec![PortForward {
+        protocol: Protocol::Tcp,
+        host_port,
+        guest_port: 22,
+    }];
     config.display.vnc = false;
     config.system.memory_mib = 256;
     config.system.cores = 1;
@@ -256,6 +266,8 @@ async fn swaps_cd_media_while_running() {
     let mut rx = sup.subscribe_media();
     sup.start(&bundle, &spec).unwrap();
     wait_for(&sup, id, VmState::Running).await;
+    // QEMU holds the forwarded port on loopback.
+    assert!(std::net::TcpListener::bind(("127.0.0.1", host_port)).is_err());
     let media = |path: Option<&std::path::Path>, d: &str| MediaState {
         drive_id: d.into(),
         path: path.map(Into::into),
@@ -295,6 +307,7 @@ async fn swaps_cd_media_while_running() {
 
     sup.kill(id).await.unwrap();
     assert!(sup.media(id).is_empty());
+    assert!(std::net::TcpListener::bind(("127.0.0.1", host_port)).is_ok());
 }
 
 async fn next_media(

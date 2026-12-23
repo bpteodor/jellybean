@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M6** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.1.2 |
+| Last completed subtask | M6.2.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -608,7 +608,7 @@ Goal: change media, network and sharing; take snapshots; see live stats.
   Handle `DEVICE_TRAY_MOVED`; show current media in console toolbar and detail page.
 
 ### M6.2 Networking
-- [ ] **M6.2.1** Port forwards
+- [x] **M6.2.1** Port forwards
   `hostfwd` from config; check host port is free before start; show forwards on the detail page.
 - [ ] **M6.2.2** NIC models per preset
   virtio-net-pci default; e1000e for Windows x86 presets; tests for the mapping.
@@ -950,3 +950,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6 · started at the user's request before the M5 review (M5 REVIEW box left unchecked; the user reviews M5 later)
 2026-12-23 · M6.1.1 · eject / insert: QMP `eject` (forced) and `blockdev-change-medium` (read-only, by qdev id dev-<drive>); insert_media / eject_media commands swap the disc in a running or paused guest and save it to vm.toml (stopped VMs: saved only); CD/DVD menu in the console toolbar with the ISO file dialog; real-QEMU test swaps media in empty and filled AHCI CD drives; tests
 2026-12-23 · M6.1.2 · tray events: the supervisor reads the CD drives with `query-block` when QMP comes up and on every DEVICE_TRAY_MOVED, and sends them as `vm-media` events (+ `vm_media` command); media commands now take the device from `query-block`, which fixes USB CD-ROMs (their medium sits on an inner SCSI device, so `dev-<id>` was refused); the console toolbar shows the disc next to the CD/DVD button and the detail page shows the live disc and an open tray; real-QEMU supervisor test swaps discs in a USB and an empty CD drive on ARM
+2026-12-23 · M6.2.1 · port forwards: hostfwd (127.0.0.1 only) was already built from the config; start now checks every forward's host port can be bound (TCP/UDP) and refuses duplicates with a clear message before QEMU runs, and the screen's VNC/WebSocket ports avoid forwarded ports; detail page lists each forward (localhost:2222 → 22, protocol, SSH hint); real-QEMU test sees QEMU hold the forwarded port while running and free it after

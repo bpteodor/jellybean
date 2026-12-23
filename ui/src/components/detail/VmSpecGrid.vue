@@ -33,7 +33,12 @@
         <dt><Network /> Network</dt>
         <dd data-test="spec-network">
           {{ networkLabel }}
-          <span v-if="forwards" class="specs__sub">{{ forwards }}</span>
+          <ul v-if="forwardRows.length" class="specs__forwards" data-test="spec-forwards">
+            <li v-for="f in forwardRows" :key="f.key" :title="f.hint">
+              <span class="specs__forward">{{ f.text }}</span>
+              <span class="specs__sub">{{ f.protocol }}</span>
+            </li>
+          </ul>
         </dd>
       </div>
       <div class="specs__cell">
@@ -80,6 +85,7 @@ import MCard from '../ui/MCard.vue'
 import MTooltip from '../ui/MTooltip.vue'
 import type { Speed } from './speed'
 import type { CdDrive } from '../../media'
+import { forwardRows, type ForwardRow } from './forwards'
 
 interface DriveRow {
   id: string
@@ -132,10 +138,8 @@ export default defineComponent({
     networkLabel(): string {
       return this.config.network.mode === 'user' ? 'Shared (NAT)' : 'None'
     },
-    forwards(): string {
-      const n = this.config.network.port_forwards.length
-      if (this.config.network.mode !== 'user' || n === 0) return ''
-      return `${n} port forward${n === 1 ? '' : 's'}`
+    forwardRows(): ForwardRow[] {
+      return forwardRows(this.config.network)
     },
     driveRows(): DriveRow[] {
       return this.config.drives.map((d) => {
@@ -216,6 +220,23 @@ export default defineComponent({
   font-size: var(--text-sm);
   font-weight: var(--weight-regular);
   color: var(--text-muted);
+}
+.specs__forwards {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.specs__forwards li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.specs__forward {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }
 .specs__drives {
   display: flex;

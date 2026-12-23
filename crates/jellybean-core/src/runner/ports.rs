@@ -1,11 +1,12 @@
-//! Loopback ports for a VM's screen: QEMU's VNC server and its WebSocket.
+//! Loopback ports for a VM's screen (QEMU's VNC server and its WebSocket), and the
+//! check that a VM's port forwards can listen before it starts.
 //!
 //! Ports are chosen when the VM starts and kept as runtime state: in the supervisor
 //! and in `run/console.json` (so a VM adopted by a later session of the app can be
 //! reached again). They never go into `vm.toml`.
 
 use std::collections::BTreeMap;
-use std::net::{Ipv4Addr, TcpListener};
+use std::net::{Ipv4Addr, TcpListener, UdpSocket};
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -13,6 +14,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::config::{NetworkConfig, NetworkMode, Protocol};
 use crate::{Error, Result};
 
 /// The ports file, relative to the bundle.
@@ -110,6 +112,50 @@ fn bindable(port: u16) -> bool {
     TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok()
 }
 
+/// The host ports the VM's forwards listen on (none without user-mode networking).
+pub fn forwarded_ports(net: &NetworkConfig) -> Vec<u16> {
+    if net.mode != NetworkMode::User {
+        return Vec::new();
+    }
+    net.port_forwards.iter().map(|f| f.host_port).collect()
+}
+
+/// Checks that every port forward can listen on 127.0.0.1 right now, so the VM fails
+/// to start with a clear message instead of QEMU's. Ports are released again at once.
+pub fn check_forwards(net: &NetworkConfig) -> Result<()> {
+    if net.mode != NetworkMode::User {
+        return Ok(());
+    }
+    let mut seen: Vec<(Protocol, u16)> = Vec::new();
+    for f in &net.port_forwards {
+        let proto = match f.protocol {
+            Protocol::Tcp => "TCP",
+            Protocol::Udp => "UDP",
+        };
+        if seen.contains(&(f.protocol, f.host_port)) {
+            return Err(Error::InvalidConfig(format!(
+                "Two port forwards use {proto} port {} on this Mac. Give each its own port in \
+                 Settings → Network.",
+                f.host_port
+            )));
+        }
+        seen.push((f.protocol, f.host_port));
+        let free = match f.protocol {
+            Protocol::Tcp => TcpListener::bind((Ipv4Addr::LOCALHOST, f.host_port)).is_ok(),
+            Protocol::Udp => UdpSocket::bind((Ipv4Addr::LOCALHOST, f.host_port)).is_ok(),
+        };
+        if !free {
+            return Err(Error::Busy(format!(
+                "{proto} port {} on this Mac is already in use (by another VM or program), so \
+                 it can't be forwarded to guest port {}. Choose another host port in Settings → \
+                 Network, or stop what uses it.",
+                f.host_port, f.guest_port
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Records the ports in the bundle's `run/console.json`.
 pub fn save(bundle_dir: &Path, ports: &ConsolePorts) -> Result<()> {
     let path = bundle_dir.join(CONSOLE_FILE);
@@ -133,6 +179,56 @@ pub fn clear(bundle_dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{preset, PortForward};
+    use crate::{Arch, OsKind};
+
+    fn net(forwards: &[(Protocol, u16)]) -> NetworkConfig {
+        let mut n = preset(Arch::X86_64, OsKind::Linux).network;
+        n.mode = NetworkMode::User;
+        n.port_forwards = forwards
+            .iter()
+            .map(|&(protocol, host_port)| PortForward {
+                protocol,
+                host_port,
+                guest_port: 22,
+            })
+            .collect();
+        n
+    }
+
+    #[test]
+    fn forwards_need_free_distinct_host_ports() {
+        let tcp = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let busy = tcp.local_addr().unwrap().port();
+        let udp = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let busy_udp = udp.local_addr().unwrap().port();
+        let free = {
+            let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+            l.local_addr().unwrap().port()
+        };
+        check_forwards(&net(&[])).unwrap();
+        check_forwards(&net(&[(Protocol::Tcp, free), (Protocol::Udp, free)])).unwrap();
+        let err = check_forwards(&net(&[(Protocol::Tcp, busy)])).unwrap_err();
+        assert!(matches!(err, Error::Busy(_)), "{err:?}");
+        assert!(
+            err.to_string().contains(&format!("TCP port {busy}")),
+            "{err}"
+        );
+        assert!(matches!(
+            check_forwards(&net(&[(Protocol::Udp, busy_udp)])),
+            Err(Error::Busy(_))
+        ));
+        assert!(matches!(
+            check_forwards(&net(&[(Protocol::Tcp, free), (Protocol::Tcp, free)])),
+            Err(Error::InvalidConfig(_))
+        ));
+        // Without user-mode networking nothing is forwarded.
+        let mut none = net(&[(Protocol::Tcp, busy)]);
+        none.mode = NetworkMode::None;
+        check_forwards(&none).unwrap();
+        assert!(forwarded_ports(&none).is_empty());
+        assert_eq!(forwarded_ports(&net(&[(Protocol::Tcp, 2222)])), [2222]);
+    }
 
     #[test]
     fn allocates_two_distinct_bindable_ports() {

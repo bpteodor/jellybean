@@ -194,6 +194,25 @@ describe('VmDetailView', () => {
     w.unmount()
   })
 
+  it('lists the port forwards with an SSH hint', async () => {
+    const w = await mountDetail()
+    const store = useVmsStore()
+    const config = store.entryOf('a')!.config!
+    config.network.port_forwards = [
+      { protocol: 'tcp', host_port: 2222, guest_port: 22 },
+      { protocol: 'udp', host_port: 5353, guest_port: 53 },
+    ]
+    await flushPromises()
+    const items = w.getComponent(VmSpecGrid).findAll('[data-test="spec-forwards"] li')
+    expect(items.map((i) => i.text())).toEqual(['localhost:2222 → 22TCP', 'localhost:5353 → 53UDP'])
+    expect(items[0].attributes('title')).toBe('ssh -p 2222 <user>@localhost')
+    // Forwards only work with shared networking.
+    config.network.mode = 'none'
+    await flushPromises()
+    expect(w.find('[data-test="spec-forwards"]').exists()).toBe(false)
+    w.unmount()
+  })
+
   it('shows the disc that is in the CD drive while the VM runs', async () => {
     const w = await mountDetail()
     const store = useVmsStore()

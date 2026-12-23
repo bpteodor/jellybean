@@ -224,13 +224,16 @@ impl Supervisor {
             &spec.accelerators,
             vm.system.accel_pref,
         )?;
+        ports::check_forwards(&vm.network)?;
         let console = if vm.display.vnc {
-            let taken: Vec<u16> = vms
+            let mut taken: Vec<u16> = vms
                 .iter()
                 .filter(|(other, e)| **other != vm.id && e.state.is_active())
                 .filter_map(|(_, e)| e.console)
                 .flat_map(|c| [c.vnc, c.websocket])
                 .collect();
+            // The screen must not take a port the guest's forwards want.
+            taken.extend(ports::forwarded_ports(&vm.network));
             Some(ports::allocate(&taken)?)
         } else {
             None
@@ -967,6 +970,27 @@ pub(crate) mod tests {
             assert_eq!(sup.console(id), None);
         }
         nix_kill(sup.pid(c.config.id).unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_busy_forwarded_port_stops_the_start() {
+        use crate::config::{NetworkMode, PortForward, Protocol};
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = fake_exe(tmp.path(), "q", "exec sleep 5");
+        let mut b = bundle(tmp.path());
+        let held = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        b.config.network.mode = NetworkMode::User;
+        b.config.network.port_forwards = vec![PortForward {
+            protocol: Protocol::Tcp,
+            host_port: held.local_addr().unwrap().port(),
+            guest_port: 22,
+        }];
+        let sup = Supervisor::new();
+        let err = sup.start(&b, &spec(bin)).unwrap_err();
+        assert!(matches!(err, Error::Busy(_)), "{err:?}");
+        // Nothing was started or left behind.
+        assert_eq!(sup.state(b.config.id), VmState::Stopped);
+        assert!(lock::live_qemu_pid(&b.dir).is_none());
     }
 
     #[tokio::test]
