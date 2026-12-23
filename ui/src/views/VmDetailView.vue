@@ -45,6 +45,9 @@
             <VmNotes :vm-id="id" :notes="config.notes" :save="saveNotes" />
           </div>
         </template>
+        <template #snapshots>
+          <VmSnapshots :vm-id="id" :vm-name="config.name" :state="state" />
+        </template>
         <template #serial>
           <SerialPanel :vm-id="id" :closable="false" height="420px" />
         </template>
@@ -73,6 +76,7 @@ import VmCrashPanel from '../components/detail/VmCrashPanel.vue'
 import VmHero from '../components/detail/VmHero.vue'
 import MTabs from '../components/ui/MTabs.vue'
 import VmNotes from '../components/detail/VmNotes.vue'
+import VmSnapshots from '../components/detail/VmSnapshots.vue'
 import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
 import { vmSpeed, type Speed } from '../components/detail/speed'
 import MConfirmDialog from '../components/ui/MConfirmDialog.vue'
@@ -92,6 +96,7 @@ export default defineComponent({
     VmCrashPanel,
     VmHero,
     VmNotes,
+    VmSnapshots,
     VmSpecGrid,
   },
   props: {
@@ -105,6 +110,7 @@ export default defineComponent({
       tab: 'overview',
       tabs: [
         { id: 'overview', label: 'Overview' },
+        { id: 'snapshots', label: 'Snapshots' },
         { id: 'serial', label: 'Serial' },
       ],
     }

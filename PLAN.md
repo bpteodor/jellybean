@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M6** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.4.3 |
+| Last completed subtask | M6.4.4 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -639,7 +639,7 @@ Goal: change media, network and sharing; take snapshots; see live stats.
   QMP `snapshot-save` / `snapshot-load` / `snapshot-delete` jobs; wait on job events; works running or stopped.
 - [x] **M6.4.3** List
   Read snapshots via `qemu-img snapshot -l` (stopped) or `query-named-block-nodes` (running).
-- [ ] **M6.4.4** Snapshot UI
+- [x] **M6.4.4** Snapshot UI
   Timeline list on the detail page: name, date, size; Take, Restore (confirm), Delete.
 
 ### M6.5 Live stats
@@ -967,3 +967,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.4.1 · snapshot eligibility (core `snapshot` module + `snapshot_eligibility` command): allowed only when every writable disk is qcow2 (by extension, as QEMU opens it) and one exists to hold the memory state; read-only disks and CD-ROMs don't count; UEFI vars (efi/vars.qcow2) always covered; reasons and a shared-folder warning (9p blocks live saves) for the UI, which shows them in the M6.4.4 snapshot card; tests
 2026-12-23 · M6.4.2 · take / restore / delete: running VMs use QMP snapshot-save/-load/-delete jobs (new `run_job` waits for JOB_STATUS_CHANGE → concluded, reports the job error, dismisses) over every writable node incl. UEFI vars, memory state in the first disk; stopped VMs use `qemu-img snapshot` per image (all-or-nothing take, restore refuses when an image lacks the snapshot); restoring a live snapshot while stopped starts the next run paused and loads it over QMP (QEMU's -loadvm looks in the UEFI vars and fails); names checked (no digit-only names: QEMU takes them as ids); live saves wait until QEMU has run 3 s (earlier saves abort QEMU 11.2 under HVF, reproduced 3/4); take_snapshot / restore_snapshot / delete_snapshot commands; real-QEMU test (6/6 runs)
 2026-12-23 · M6.4.3 · list: per image from `qemu-img info -U` (stopped) or QMP `query-named-block-nodes` (running; the qcow2 node of each image), combined by name into VM snapshots (date, memory-state size, has_state, complete = on every image), oldest first; `list_snapshots` command; real-QEMU test lists running and stopped
+2026-12-23 · M6.4.4 · snapshot UI: a Snapshots tab on the detail page (VmSnapshots.vue + snapshots store): timeline newest first with name, date and contents (disks only / disks + memory size), Take Snapshot… dialog with a default name and the backend's name rules, Restore with a confirm that says what happens (running / stopped / stopped with memory state), Delete with confirm; the eligibility reasons (M6.4.1) and the shared-folder warning show in the card; Restore is off with a tooltip for disk-only snapshots while running and for incomplete ones; the list reloads when the VM starts or stops; tests
