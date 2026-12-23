@@ -13,9 +13,9 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 
 | Field | Value |
 |---|---|
-| Current milestone | **M4** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.6.1 |
+| Current milestone | **M5** |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M5.1.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -531,7 +531,7 @@ Goal: see and use the guest screen in an app window.
 🧪 **Testable result:** start a VM, a console window opens with the guest screen; install Alpine or Debian with mouse and keyboard; thumbnails on the detail page; clipboard with spice-vdagent; serial terminal.
 
 ### M5.1 VNC transport
-- [ ] **M5.1.1** Port allocation
+- [x] **M5.1.1** Port allocation
   Find free loopback ports for VNC and its WebSocket at start; store them in runtime state, not in `vm.toml`.
 - [ ] **M5.1.2** QEMU VNC args
   `-vnc 127.0.0.1:<n>,websocket=127.0.0.1:<port>,password=on` plus the display device from config.
@@ -917,3 +917,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.6.1 · README: Creating a VM (the setup assistant step by step), Changing VM settings (settings window, all tabs, unsaved-change dots, ⌘S, close prompt, lock), Cloning and deleting (full / linked clone, what delete does); M4 'Planned' markers removed; new settings screenshot
 2026-12-23 · M4 · real-QEMU check tests/m4_flow.rs (create as the wizard does, full + linked clone, boot to login on ARM/HVF and x86/TCG); review written to docs/reviews/M4.md
 2026-12-23 · M4 COMPLETE
+2026-12-23 · M5.1.1 · console ports: a free VNC port (5900–5999) and a free WebSocket port on 127.0.0.1 picked at start for VMs with VNC on, skipping ports given to other running VMs; kept in the supervisor and run/console.json (re-read on adoption), never in vm.toml; cleared on exit; tests

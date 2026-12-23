@@ -12,7 +12,7 @@ use specta::Type;
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use super::{lock, logs, VmState};
+use super::{lock, logs, ports, ConsolePorts, VmState};
 use crate::host::{Accel, FirmwareInfo, HostInfo};
 use crate::library::Bundle;
 use crate::qemu::{build_args, pick_accel, AccelChoice, LaunchContext, QMP_SOCKET};
@@ -104,6 +104,8 @@ struct Entry {
     qmp: Option<Qmp>,
     /// Counts starts, so tasks of an earlier run leave a new run alone.
     run: u64,
+    /// Where the screen is served, when the VM has VNC on.
+    console: Option<ConsolePorts>,
 }
 
 impl Entry {
@@ -116,6 +118,7 @@ impl Entry {
             stop_requested: false,
             qmp: None,
             run: 0,
+            console: None,
         }
     }
 
@@ -183,6 +186,20 @@ impl Supervisor {
         )?;
         std::fs::create_dir_all(bundle.dir.join("run"))?;
         lock::acquire(&bundle.dir, &vm.name)?;
+        ports::clear(&bundle.dir);
+        let console = if vm.display.vnc {
+            let taken: Vec<u16> = vms
+                .iter()
+                .filter(|(other, e)| **other != vm.id && e.state.is_active())
+                .filter_map(|(_, e)| e.console)
+                .flat_map(|c| [c.vnc, c.websocket])
+                .collect();
+            let p = ports::allocate(&taken)?;
+            ports::save(&bundle.dir, &p)?;
+            Some(p)
+        } else {
+            None
+        };
         let (log, file) = logs::new_log(
             &bundle.dir.join("logs"),
             SystemTime::now(),
@@ -207,6 +224,7 @@ impl Supervisor {
         entry.log = Some(log.clone());
         entry.stop_requested = false;
         entry.qmp = None;
+        entry.console = console;
         entry.run += 1;
         let run = entry.run;
         let _ = self.events.send(entry.event(vm.id));
@@ -239,6 +257,7 @@ impl Supervisor {
         entry.log = newest_log(&bundle.dir.join("logs"));
         entry.stop_requested = false;
         entry.qmp = None;
+        entry.console = ports::load(&bundle.dir);
         entry.run += 1;
         let run = entry.run;
         let _ = self.events.send(entry.event(id));
@@ -334,10 +353,19 @@ impl Supervisor {
         }
         entry.pid = None;
         entry.qmp = None;
+        entry.console = None;
         entry.stop_requested = false;
         if entry.state.transition(state).is_ok() {
             let _ = self.events.send(entry.event(id));
         }
+    }
+
+    /// Where the VM's screen is served, while it runs with VNC on.
+    pub fn console(&self, id: Uuid) -> Option<ConsolePorts> {
+        self.lock()
+            .get(&id)
+            .filter(|e| e.state.is_active())
+            .and_then(|e| e.console)
     }
 
     /// The VM's QMP connection, while it runs and QMP is up.
@@ -709,6 +737,41 @@ pub(crate) mod tests {
             Err(Error::Busy(_))
         ));
         nix_kill(started.pid);
+    }
+
+    #[tokio::test]
+    async fn vnc_vms_get_distinct_console_ports_kept_until_exit() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = fake_exe(tmp.path(), "q", "exec sleep 5");
+        let sup = Supervisor::new();
+        let mut started = Vec::new();
+        for name in ["A", "B"] {
+            let root = tmp.path().join(name);
+            std::fs::create_dir(&root).unwrap();
+            let mut b = bundle(&root);
+            b.config.display.vnc = true;
+            sup.start(&b, &spec(bin.clone())).unwrap();
+            let ports = sup.console(b.config.id).expect("ports");
+            assert_eq!(ports::load(&b.dir), Some(ports));
+            started.push((b, ports));
+        }
+        let (a, b) = (&started[0].1, &started[1].1);
+        assert!(a.vnc != b.vnc && a.websocket != b.websocket, "{a:?} {b:?}");
+        // Headless VMs get none.
+        let root = tmp.path().join("C");
+        std::fs::create_dir(&root).unwrap();
+        let mut c = bundle(&root);
+        c.config.display.vnc = false;
+        sup.start(&c, &spec(bin.clone())).unwrap();
+        assert_eq!(sup.console(c.config.id), None);
+        assert_eq!(ports::load(&c.dir), None);
+        for (b, _) in &started {
+            let id = b.config.id;
+            nix_kill(sup.pid(id).unwrap());
+            ended(&sup, id).await;
+            assert_eq!(sup.console(id), None);
+        }
+        nix_kill(sup.pid(c.config.id).unwrap());
     }
 
     #[tokio::test]
