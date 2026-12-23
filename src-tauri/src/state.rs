@@ -1,10 +1,12 @@
 //! Shared app state, managed by Tauri.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use jellybean_core::runner::Supervisor;
 use jellybean_core::{Error, Library, Result};
+use uuid::Uuid;
 
 /// State shared by all commands. Cheap to clone (it is an `Arc`).
 #[derive(Clone, Default)]
@@ -21,6 +23,24 @@ pub struct AppState {
     pub terminals: crate::terminal::SerialTerminals,
     /// Whether quitting was approved while VMs run.
     pub quit: crate::quit::QuitGate,
+    /// VMs an export reads right now, with what is happening ("being exported"):
+    /// they can't start or be deleted meanwhile.
+    busy: Arc<Mutex<HashMap<Uuid, &'static str>>>,
+}
+
+/// Marks a VM busy while alive (see [`AppState::mark_busy`]).
+pub struct BusyGuard {
+    busy: Arc<Mutex<HashMap<Uuid, &'static str>>>,
+    id: Uuid,
+}
+
+impl Drop for BusyGuard {
+    fn drop(&mut self) {
+        self.busy
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(&self.id);
+    }
 }
 
 impl AppState {
@@ -43,6 +63,32 @@ impl AppState {
         tauri::async_runtime::spawn_blocking(move || state.run_blocking(f))
             .await
             .map_err(|e| Error::Busy(format!("A background task failed: {e}")))?
+    }
+
+    /// Marks VM `id` busy with `what` (e.g. "being exported") until the guard drops.
+    /// Fails if it is busy already.
+    pub fn mark_busy(&self, id: Uuid, what: &'static str) -> Result<BusyGuard> {
+        let mut busy = self.busy.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(already) = busy.get(&id) {
+            return Err(Error::Busy(format!(
+                "This VM is {already}. Wait until that finishes."
+            )));
+        }
+        busy.insert(id, what);
+        Ok(BusyGuard {
+            busy: self.busy.clone(),
+            id,
+        })
+    }
+
+    /// Errors if VM `id` is busy (see [`AppState::mark_busy`]).
+    pub fn check_not_busy(&self, id: Uuid) -> Result<()> {
+        match self.busy.lock().unwrap_or_else(|p| p.into_inner()).get(&id) {
+            Some(what) => Err(Error::Busy(format!(
+                "This VM is {what}. Wait until that finishes."
+            ))),
+            None => Ok(()),
+        }
     }
 
     /// Opens the library again on next use (its folder moved).
@@ -85,6 +131,19 @@ mod tests {
         assert_eq!(dir, root);
         assert!(root.is_dir());
         assert_ne!(thread, ui_thread);
+    }
+
+    #[test]
+    fn busy_vms_until_the_guard_drops() {
+        let state = AppState::default();
+        let id = Uuid::new_v4();
+        state.check_not_busy(id).unwrap();
+        let guard = state.mark_busy(id, "being exported").unwrap();
+        let e = state.check_not_busy(id).unwrap_err();
+        assert!(e.to_string().contains("being exported"), "{e}");
+        assert!(state.mark_busy(id, "being exported").is_err());
+        drop(guard);
+        state.check_not_busy(id).unwrap();
     }
 
     #[test]

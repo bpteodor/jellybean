@@ -89,6 +89,13 @@ export const commands = {
 	 * other commands keep working during a long conversion.
 	 */
 	importDisk: (opId: string, vmId: string, source: string, _interface: DriveInterface, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("import_disk", { opId, vmId, source, interface: _interface }, options),
+	/** The suggested file name for exporting the VM (`<Name>.jellybean.tar.zst`). */
+	exportName: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("export_name", { id }, options),
+	/**
+	 * Exports the stopped VM to `dest` as one compressed archive, emitting `op-progress`
+	 * for `op_id`. The VM can't start or be deleted meanwhile.
+	 */
+	exportVm: (opId: string, id: string, dest: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("export_vm", { opId, id, dest }, options),
 	/** Format and size of each of the VM's drive images. */
 	vmDrives: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DriveStatus_Serialize[]>("vm_drives", { id }, options),
 	/** Shows the VM's bundle in Finder (Explorer / the file manager elsewhere). */

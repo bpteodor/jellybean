@@ -9,8 +9,9 @@ use jellybean_core::host::firmware::{locate_firmware, share_dirs_for};
 use jellybean_core::host::resources::host_resources;
 use jellybean_core::host::QemuBinaries;
 use jellybean_core::library::{
-    copy_name, discard_staged, fill_clone, fill_staged, move_to_trash, removable_drive, Bundle,
-    DiskSource, DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry,
+    archive_name, copy_name, discard_staged, export_vm as export_archive, fill_clone, fill_staged,
+    move_to_trash, removable_drive, Bundle, DiskSource, DriveStatus, HostLimits, NewDiskSpec,
+    Tools, VmEntry,
 };
 use jellybean_core::runner::Supervisor;
 use jellybean_core::{Arch, Error, Library, QemuImg, Result};
@@ -274,6 +275,7 @@ pub(crate) fn rename_allowed(sup: &Supervisor, lib: &Library, id: Uuid, name: &s
 #[tauri::command]
 pub async fn delete_vm(app: AppHandle, state: State<'_, AppState>, id: Uuid) -> Result<()> {
     let sup = state.supervisor.clone();
+    state.check_not_busy(id)?;
     state
         .run(move |lib| {
             delete_allowed(&sup, lib, id)?;
@@ -282,6 +284,51 @@ pub async fn delete_vm(app: AppHandle, state: State<'_, AppState>, id: Uuid) -> 
         .await?;
     crate::windows::close_vm_windows(&app, id);
     Ok(())
+}
+
+/// The suggested file name for exporting the VM (`<Name>.jellybean.tar.zst`).
+#[tauri::command]
+pub async fn export_name(state: State<'_, AppState>, id: Uuid) -> Result<String> {
+    state.run(move |lib| Ok(archive_name(&lib.find(id)?))).await
+}
+
+/// Exports the stopped VM to `dest` as one compressed archive, emitting `op-progress`
+/// for `op_id`. The VM can't start or be deleted meanwhile.
+#[tauri::command]
+pub async fn export_vm(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    id: Uuid,
+    dest: PathBuf,
+) -> Result<()> {
+    let _busy = state.mark_busy(id, "being exported")?;
+    let bundle = state.run(move |lib| lib.find(id)).await?;
+    if state.supervisor.state(id).is_active() {
+        return Err(Error::Busy(format!(
+            "\"{}\" is running. Shut it down before exporting it.",
+            bundle.config.name
+        )));
+    }
+    if !dest.is_absolute() {
+        return Err(Error::InvalidConfig("The export needs a full path.".into()));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let img = tools().qemu_img;
+        let mut last = -1.0_f64;
+        export_archive(&bundle, &dest, img.as_ref(), &mut |percent| {
+            if percent >= last + 1.0 || percent >= 100.0 {
+                last = percent;
+                let _ = OpProgress {
+                    op_id: op_id.clone(),
+                    percent: percent as f32,
+                }
+                .emit(&app);
+            }
+        })
+    })
+    .await
+    .map_err(|e| Error::Busy(format!("The export task failed: {e}")))?
 }
 
 /// QEMU holds the bundle's disks open: a running VM can't go to the Trash.

@@ -1,5 +1,7 @@
 // VM actions as the UI triggers them: the vms store call plus the user feedback (toasts).
-import { open } from '@tauri-apps/plugin-dialog'
+import { open, save } from '@tauri-apps/plugin-dialog'
+import { call } from './api'
+import { commands } from './bindings'
 import type { DriveInterface, ShutdownOutcome } from './bindings'
 import { attempt } from './notify'
 import { newOpId, useOpsStore } from './stores/ops'
@@ -119,6 +121,40 @@ export async function chooseAndImportDisk(config: VmConfig): Promise<boolean> {
   useOpsStore().remove(opId)
   if (done) {
     useToastsStore().push({ kind: 'success', title: `Imported ${source.split(/[\\/]/).pop()}` })
+  }
+  return done ?? false
+}
+
+/** File type of exported VMs. */
+export const ARCHIVE_FILTERS = [{ name: 'Jellybean VM', extensions: ['zst'] }]
+/** What an exported VM's file name ends with. */
+export const ARCHIVE_SUFFIX = '.jellybean.tar.zst'
+
+/**
+ * Asks where to save the stopped VM and exports it there as one `.jellybean.tar.zst` file.
+ * Progress shows in the ops store. True if exported.
+ */
+export async function chooseAndExport(id: string, name: string): Promise<boolean> {
+  const suggested = await attempt(`Could not export ${name}`, () => call(commands.exportName, id))
+  if (!suggested) return false
+  const picked = await save({ defaultPath: suggested, filters: ARCHIVE_FILTERS })
+  if (typeof picked !== 'string') return false
+  // The save panel may keep only the last extension.
+  const dest = picked.endsWith(ARCHIVE_SUFFIX)
+    ? picked
+    : picked.replace(/(\.jellybean)?(\.tar)?(\.zst)?$/, '') + ARCHIVE_SUFFIX
+  const opId = newOpId()
+  const done = await attempt(`Could not export ${name}`, async () => {
+    await useVmsStore().exportVm(id, name, dest, opId)
+    return true
+  })
+  useOpsStore().remove(opId)
+  if (done) {
+    useToastsStore().push({
+      kind: 'success',
+      title: `Exported ${name}`,
+      message: fileName(dest),
+    })
   }
   return done ?? false
 }

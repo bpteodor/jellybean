@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M8** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M8.1.2 |
+| Last completed subtask | M8.2.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -740,7 +740,7 @@ Goal: a comfortable everyday app.
   On quit (ask/shutdown/keep running), shutdown timeout, log retention count.
 
 ### M8.2 Import / export
-- [ ] **M8.2.1** Export
+- [x] **M8.2.1** Export
   Export a stopped VM as one `.jellybean.tar.zst` archive with progress.
 - [ ] **M8.2.2** Import archive
   Import that archive; new UUID if the id already exists.
@@ -1020,3 +1020,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M8 START · M7 approved by the user in chat ("continue with M8"; Windows left untested, M7.3.3 stays blocked; PLAN boxes left for the user to tick)
 2026-12-23 · M8.1.1 · Preferences (⌘,): theme, default cores/memory for new VMs (Windows minimums kept), QEMU folder override with re-detection, library move (rename on the same disk, copy-then-delete across disks with rollback, linked clones rebased) stored in preferences.toml; fixed the flaky port-forward test
 2026-12-23 · M8.1.2 · Preferences → Behaviour: quitting while VMs run (ask / shut down / keep running), shutdown timeout (5–600 s, used by Shut Down and quit) and QEMU logs kept per VM (1–100)
+2026-12-23 · M8.2.1 · Export… (VM menu): stopped VM → <Name>.jellybean.tar.zst (tar + multithreaded zstd, without run/ and logs/, linked-clone disks flattened), written via .part with progress; the VM can't start or be deleted while exporting

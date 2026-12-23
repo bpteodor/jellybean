@@ -214,6 +214,7 @@ pub async fn screenshot_vm(state: State<'_, AppState>, id: Uuid, path: String) -
 
 /// Starts the VM; true when it serves a screen.
 async fn start(state: &AppState, id: Uuid) -> Result<bool> {
+    state.check_not_busy(id)?;
     let bundle = state.run(move |lib| lib.find(id)).await?;
     let host = detect_host().await?;
     let mut spec = LaunchSpec::from_host(&host, bundle.config.arch)?;

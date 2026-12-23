@@ -100,7 +100,12 @@ import MIconButton from '../ui/MIconButton.vue'
 import MConfirmDialog from '../ui/MConfirmDialog.vue'
 import MMenu, { type MenuItem } from '../ui/MMenu.vue'
 import { attempt } from '../../notify'
-import { chooseAndAttachIso, chooseAndImportDisk, runVmAction } from '../../vmActions'
+import {
+  chooseAndAttachIso,
+  chooseAndExport,
+  chooseAndImportDisk,
+  runVmAction,
+} from '../../vmActions'
 import { useToastsStore } from '../../stores/toasts'
 import { vmMenuItems, type VmAction } from './vmMenu'
 import VmListItem from './VmListItem.vue'
@@ -292,6 +297,9 @@ export default defineComponent({
           else await chooseAndImportDisk(config)
           break
         }
+        case 'export':
+          await chooseAndExport(id, row.name)
+          break
         case 'finder':
           await attempt(`Could not show ${row.name} in Finder`, () => this.showInFinder(id))
           break

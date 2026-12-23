@@ -9,7 +9,16 @@ function enabled(state: Parameters<typeof vmMenuItems>[0]) {
 
 describe('vmMenuItems', () => {
   it('enables actions per state', () => {
-    const whenStopped = ['start', 'edit', 'clone', 'attachIso', 'importDisk', 'finder', 'delete']
+    const whenStopped = [
+      'start',
+      'edit',
+      'clone',
+      'attachIso',
+      'importDisk',
+      'export',
+      'finder',
+      'delete',
+    ]
     expect(enabled('stopped')).toEqual(whenStopped)
     expect(enabled('crashed')).toEqual(whenStopped)
     expect(enabled('running')).toEqual(['stop', 'pause', 'console', 'finder'])
@@ -30,6 +39,7 @@ describe('vmMenuItems', () => {
       'clone',
       'attachIso',
       'importDisk',
+      'export',
       'finder',
       'sep2',
       'delete',

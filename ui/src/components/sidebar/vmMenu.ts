@@ -11,6 +11,7 @@ export type VmAction =
   | 'clone'
   | 'attachIso'
   | 'importDisk'
+  | 'export'
   | 'finder'
   | 'delete'
 
@@ -31,6 +32,7 @@ export function vmMenuItems(state: DotState): MenuItem[] {
     { id: 'clone', label: 'Clone…', disabled: !stopped },
     { id: 'attachIso', label: 'Attach ISO…', disabled: !stopped },
     { id: 'importDisk', label: 'Import Disk…', disabled: !stopped },
+    { id: 'export', label: 'Export…', disabled: !stopped },
     { id: 'finder', label: 'Show in Finder' },
     { id: 'sep2', separator: true },
     { id: 'delete', label: 'Move to Trash…', danger: true, disabled: !stopped, shortcut: '⌫' },

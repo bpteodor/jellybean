@@ -292,6 +292,19 @@ export const useVmsStore = defineStore('vms', {
         throw apiError
       }
     },
+    /** Exports the stopped VM to `dest`; progress shows in the ops store. */
+    async exportVm(id: string, name: string, dest: string, opId: string) {
+      const ops = useOpsStore()
+      ops.start(`Exporting ${name}`, opId)
+      try {
+        await call(commands.exportVm, opId, id, dest)
+        ops.finish(opId)
+      } catch (error) {
+        const apiError = toApiError(error)
+        ops.fail(opId, apiError.message)
+        throw apiError
+      }
+    },
     /** Disk changes that act at once (the VM must be stopped); refresh sizes after. */
     async changeDisks(id: string, change: () => Promise<VmEntry>): Promise<VmEntry> {
       const entry = await change()
