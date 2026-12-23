@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M9** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M9.2.4 |
+| Last completed subtask | M9.3.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -803,10 +803,12 @@ Goal: an installable app.
   BLOCKED: no Apple Developer ID (user's choice for v0.1). scripts/sign-notarize.sh is written, and its checks for missing credentials work; the signing and notarisation steps have never run.
 
 ### M9.3 Other platforms (stretch)
-- [ ] **M9.3.1** Linux build
+- [~] **M9.3.1** Linux build
   AppImage/deb; KVM accel path tested on an x86 Linux host.
-- [ ] **M9.3.2** Windows build
+  BLOCKED: no x86 Linux host for KVM; no Linux toolchain here (Docker daemon off, no C cross-compiler: `cargo check --target x86_64-unknown-linux-gnu` stops at zstd-sys). Stretch goal, left for after v0.1.
+- [~] **M9.3.2** Windows build
   MSI; WHPX accel path; named-pipe QMP instead of unix socket.
+  BLOCKED: no Windows host (WHPX) or MSVC toolchain; named-pipe QMP would be new, untestable code. Stretch goal, left for after v0.1.
 
 ### M9.4 Docs & release
 - [ ] **M9.4.1** README final pass
@@ -1045,3 +1047,5 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M9.2.2 · scripts/build-dmg.sh: `tauri build --bundles app,dmg` + signature check; ad-hoc signing (signingIdentity "-", hardened runtime); DMG 5.9 MB with app + Applications link; Info.plist checked (0.1.0, dev.jellybean.app, macOS 13.0); release app launched; README "Building the app and DMG" incl. Open Anyway for the unverified-developer prompt
 2026-12-23 · M9.2.3 · HVF needs the entitlement on QEMU (Homebrew has it), not on the app; boot_alpine signed like the release app (ad hoc, hardened runtime, no entitlements) booted aarch64 Alpine with hvf to login in 11 s; notes in docs/decisions/qemu-distribution.md
 2026-12-23 · M9.2.4 · BLOCKED (no Developer ID): scripts/sign-notarize.sh written: Developer ID via tauri --config, DMG signed, notarytool submit with a keychain profile, staple, spctl/codesign check; the missing-credential paths were tested, the real signing never ran
+2026-12-23 · M9.3.1 · BLOCKED: no x86 Linux host or Linux toolchain (cross-check stops at zstd-sys)
+2026-12-23 · M9.3.2 · BLOCKED: no Windows host or MSVC toolchain
