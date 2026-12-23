@@ -54,7 +54,7 @@ function copy(config: VmConfig_Serialize): VmConfig_Serialize {
 }
 
 /**
- * The settings editor of one VM (the settings window): a draft of its config, compared with
+ * The settings editor of one VM (the Settings tab of its page): a draft of its config, compared with
  * the saved one. The name is edited apart from the rest because renaming moves the folder.
  */
 export const useSettingsStore = defineStore('settings', {

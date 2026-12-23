@@ -21,18 +21,33 @@ describe('layout store', () => {
     expect(clampSidebar(Number.NaN)).toBe(248)
   })
 
-  it('opens a VM settings window, with a toast when that fails', async () => {
-    commands.openVmSettings.mockResolvedValueOnce(null)
-    await useLayoutStore().openSettings('a')
-    expect(commands.openVmSettings).toHaveBeenCalledWith('a')
-    await useLayoutStore().openSettings(null)
-    expect(commands.openVmSettings).toHaveBeenCalledTimes(1)
-    commands.openVmSettings.mockRejectedValueOnce({ kind: 'Busy', message: 'no window' })
-    await useLayoutStore().openSettings('a')
-    expect(useToastsStore().items.at(-1)).toMatchObject({
-      title: "Couldn't open the settings",
-      message: 'no window',
-    })
+  it('opens the Settings tab of a VM page in the main window', async () => {
+    const store = useLayoutStore()
+    await store.openSettings('a')
+    expect(store.detailTab).toBe('settings')
+    expect(store.pendingVmPage).toBe('a')
+    expect(commands.openVmSettings).not.toHaveBeenCalled()
+    store.clearPendingVmPage()
+    await store.openSettings(null)
+    expect(store.pendingVmPage).toBeNull()
+  })
+
+  it('asks the main window from a console window, with a toast when that fails', async () => {
+    window.history.replaceState({}, '', '/?window=console-a')
+    try {
+      commands.openVmSettings.mockResolvedValueOnce(null)
+      await useLayoutStore().openSettings('a')
+      expect(commands.openVmSettings).toHaveBeenCalledWith('a')
+      expect(useLayoutStore().pendingVmPage).toBeNull()
+      commands.openVmSettings.mockRejectedValueOnce({ kind: 'NotFound', message: 'no window' })
+      await useLayoutStore().openSettings('a')
+      expect(useToastsStore().items.at(-1)).toMatchObject({
+        title: "Couldn't open the settings",
+        message: 'no window',
+      })
+    } finally {
+      window.history.replaceState({}, '', '/')
+    }
   })
 
   it('persists the width and reads it back', () => {

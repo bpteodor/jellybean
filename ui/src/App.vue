@@ -98,6 +98,7 @@ import OpsIndicator from './components/shell/OpsIndicator.vue'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
 import MToastStack from './components/ui/MToastStack.vue'
 import { isMac } from './platform'
+import { events } from './bindings'
 import { runVmAction } from './vmActions'
 import { isStoppedState } from './vmState'
 import type { DotState } from './components/ui/MStatusDot.vue'
@@ -126,6 +127,7 @@ export default defineComponent({
   },
   data() {
     return {
+      unlistenShowSettings: null as (() => void) | null,
       isDev: import.meta.env.DEV,
       mac: isMac(),
       sidebarMin: SIDEBAR_MIN,
@@ -141,6 +143,7 @@ export default defineComponent({
       'overlayOpen',
       'sidebarVisible',
       'hostOpen',
+      'pendingVmPage',
     ]),
     ...mapState(useVmsStore, ['runOf', 'selectedId', 'selected']),
     selectedName(): string | null {
@@ -155,6 +158,12 @@ export default defineComponent({
     },
   },
   watch: {
+    /** Edit Settings… asked for a VM page (its Settings tab is already chosen). */
+    pendingVmPage(id: string | null) {
+      if (!id) return
+      this.clearPendingVmPage()
+      void this.$router.push({ name: 'vm', params: { id } })
+    },
     $route: {
       immediate: true,
       handler() {
@@ -170,8 +179,18 @@ export default defineComponent({
     void this.subscribeVms()
     void this.subscribeStats()
     void this.loadThumbs()
+    // A console window's Settings button.
+    try {
+      events.showVmSettings
+        .listen((e) => void this.openSettings(e.payload.id))
+        .then((un) => (this.unlistenShowSettings = un))
+        .catch(() => {})
+    } catch {
+      // Not in Tauri (tests, browser preview).
+    }
   },
   unmounted() {
+    this.unlistenShowSettings?.()
     window.removeEventListener('resize', this.onResize)
     this.unsubscribeVms()
     this.unsubscribeStats()
@@ -189,6 +208,7 @@ export default defineComponent({
       'openNewVm',
       'openHost',
       'openSettings',
+      'clearPendingVmPage',
     ]),
     onResize() {
       this.setWindowWidth(window.innerWidth)

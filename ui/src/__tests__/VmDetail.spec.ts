@@ -10,6 +10,7 @@ const commands = vi.hoisted(() => ({
   pauseVm: vi.fn().mockResolvedValue(null),
   resumeVm: vi.fn().mockResolvedValue(null),
   resetVm: vi.fn().mockResolvedValue(null),
+  updateVm: vi.fn(),
   killVm: vi.fn().mockResolvedValue(null),
   openVmLog: vi.fn().mockResolvedValue(null),
   serialTail: vi.fn().mockResolvedValue(null),
@@ -27,6 +28,8 @@ import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
 import VmDetailView from '../views/VmDetailView.vue'
 import { useVmsStore } from '../stores/vms'
 import { useToastsStore } from '../stores/toasts'
+import { useSettingsStore } from '../stores/settings'
+import { useLayoutStore } from '../stores/layout'
 
 describe('VmHero', () => {
   const base = { name: 'Alpine', arch: 'aarch64' as const, os: 'linux' as const }
@@ -271,6 +274,68 @@ describe('VmDetailView', () => {
     await overviewTab.trigger('click')
     await flushPromises()
     expect(commands.serialUntail).toHaveBeenCalledWith('a')
+    w.unmount()
+  })
+
+  it('has the settings as a tab between Overview and Snapshots', async () => {
+    const w = await mountDetail()
+    const tabs = () => [...document.querySelectorAll('[aria-label="VM sections"] [role="tab"]')]
+    expect(tabs().map((t) => t.textContent?.trim())).toEqual([
+      'Overview',
+      'Settings',
+      'Snapshots',
+      'Serial',
+    ])
+    await w.get('[data-test="hero-settings"]').trigger('click')
+    await flushPromises()
+    expect(useLayoutStore().detailTab).toBe('settings')
+    expect(w.find('[data-test="settings-panel"]').exists()).toBe(true)
+    expect(useSettingsStore().vmId).toBe('a')
+
+    // The draft survives a visit to another tab, and the tab stays marked.
+    useSettingsStore().draft!.system.cores = 1
+    await flushPromises()
+    useLayoutStore().setDetailTab('overview')
+    await flushPromises()
+    expect(w.find('[data-test="settings-panel"]').exists()).toBe(false)
+    expect(tabs()[1]!.querySelector('[data-test="tab-mark"]')).not.toBeNull()
+    useLayoutStore().setDetailTab('settings')
+    await flushPromises()
+    expect(useSettingsStore().draft!.system.cores).toBe(1)
+    w.unmount()
+  })
+
+  it('asks about unsaved settings before going to another page', async () => {
+    const w = await mountDetail()
+    type Hook = (this: unknown) => boolean | Promise<boolean>
+    const guard = (VmDetailView as unknown as { beforeRouteUpdate: Hook }).beforeRouteUpdate
+    useLayoutStore().setDetailTab('settings')
+    await flushPromises()
+    // Nothing changed: go.
+    expect(guard.call(w.vm)).toBe(true)
+
+    useSettingsStore().draft!.system.cores = 1
+    await flushPromises()
+    let answer = guard.call(w.vm) as Promise<boolean>
+    await flushPromises()
+    expect(document.body.textContent).toContain('Save your changes?')
+    ;(document.querySelector('[data-test="leave-cancel"]') as HTMLElement).click()
+    expect(await answer).toBe(false)
+    expect(useSettingsStore().dirty).toBe(true)
+
+    commands.updateVm.mockImplementation(async (c) => ({ ...cfg('a', 'Debian'), config: c }))
+    answer = guard.call(w.vm) as Promise<boolean>
+    await flushPromises()
+    ;(document.querySelector('[data-test="leave-save"]') as HTMLElement).click()
+    expect(await answer).toBe(true)
+    expect(commands.updateVm.mock.calls.at(-1)![0].system.cores).toBe(1)
+
+    useSettingsStore().draft!.system.cores = 2
+    answer = guard.call(w.vm) as Promise<boolean>
+    await flushPromises()
+    ;(document.querySelector('[data-test="leave-discard"]') as HTMLElement).click()
+    expect(await answer).toBe(true)
+    expect(useSettingsStore().dirty).toBe(false)
     w.unmount()
   })
 

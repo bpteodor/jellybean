@@ -77,7 +77,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::VmMedia,
             runner::VmStats,
             serial::VmSerial,
-            terminal::VmTerminal
+            terminal::VmTerminal,
+            windows::ShowVmSettings
         ])
         .typ::<jellybean_core::error::ErrorPayload>()
 }

@@ -16,13 +16,6 @@ const commands = vi.hoisted(() => ({
   getVmStates: vi.fn().mockResolvedValue([]),
 }))
 const noop = vi.hoisted(() => ({ listen: vi.fn().mockResolvedValue(() => {}) }))
-const win = vi.hoisted(() => ({
-  close: null as null | ((e: { preventDefault: () => void }) => void),
-  setTitle: vi.fn(),
-  destroy: vi.fn(),
-  onCloseRequested: vi.fn(),
-}))
-vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => win }))
 const dialogOpen = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 vi.mock('../bindings', () => ({
@@ -37,11 +30,10 @@ vi.mock('../bindings', () => ({
   },
 }))
 
-import SettingsApp from '../SettingsApp.vue'
+import VmSettingsPanel from '../components/settings/VmSettingsPanel.vue'
 import { randomMac, tagFor, useSettingsStore } from '../stores/settings'
 import { useToastsStore } from '../stores/toasts'
 import { useVmsStore } from '../stores/vms'
-import { settingsVmIdOf } from '../platform'
 
 function config(name = 'Alpine') {
   return {
@@ -100,8 +92,8 @@ async function openTab(label: string) {
 
 let pinia = createPinia()
 
-async function mountWindow() {
-  const w = mount(SettingsApp, {
+async function mountPanel() {
+  const w = mount(VmSettingsPanel, {
     props: { vmId: 'a' },
     global: { plugins: [pinia] },
     attachTo: document.body,
@@ -110,14 +102,8 @@ async function mountWindow() {
   return { w, store: useVmsStore() }
 }
 
-describe('settings window', () => {
+describe('settings panel', () => {
   beforeEach(() => {
-    win.setTitle.mockResolvedValue(undefined)
-    win.destroy.mockReset().mockResolvedValue(undefined)
-    win.onCloseRequested.mockImplementation(async (h) => {
-      win.close = h
-      return () => {}
-    })
     pinia = createPinia()
     setActivePinia(pinia)
     commands.listVms.mockResolvedValue([entry()])
@@ -129,15 +115,8 @@ describe('settings window', () => {
     document.body.innerHTML = ''
   })
 
-  it('knows its VM from the window label', () => {
-    expect(settingsVmIdOf('settings-1234')).toBe('1234')
-    expect(settingsVmIdOf('main')).toBeNull()
-    expect(settingsVmIdOf('settings-')).toBeNull()
-  })
-
   it('shows the VM and every tab in a vertical list', async () => {
-    await mountWindow()
-    expect(q('.settings-window__title').textContent).toBe('Alpine')
+    await mountPanel()
     const tabs = [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())
     expect(tabs).toEqual([
       'General',
@@ -150,13 +129,12 @@ describe('settings window', () => {
       'Advanced',
     ])
     expect(q('[role="tablist"]').getAttribute('aria-orientation')).toBe('vertical')
-    expect(document.title).toBe('Alpine — Settings')
   })
 
   it('saves changed hardware and the new name, and stays open', async () => {
     commands.updateVm.mockImplementation(async (c) => entry(c))
     commands.renameVm.mockResolvedValue(entry(config('Alpine 2')))
-    await mountWindow()
+    await mountPanel()
     expect(q('[data-test="settings-save"]').hasAttribute('disabled')).toBe(true)
 
     setValue('[data-test="set-name"]', 'Alpine 2')
@@ -175,11 +153,11 @@ describe('settings window', () => {
     expect(commands.renameVm).toHaveBeenCalledWith('a', 'Alpine 2')
     expect(useToastsStore().items.at(-1)?.title).toBe('Saved the settings of Alpine')
     expect(useSettingsStore().dirty).toBe(false)
-    expect(q('[data-test="settings-window"]')).not.toBeNull()
+    expect(q('[data-test="settings-panel"]')).not.toBeNull()
   })
 
   it('reverts the changes', async () => {
-    await mountWindow()
+    await mountPanel()
     setValue('[data-test="set-name"]', 'Other')
     await flushPromises()
     q('[data-test="settings-revert"]').click()
@@ -190,7 +168,7 @@ describe('settings window', () => {
 
   it('only renames when only the name changed', async () => {
     commands.renameVm.mockResolvedValue(entry(config('Renamed')))
-    await mountWindow()
+    await mountPanel()
     setValue('[data-test="set-name"]', 'Renamed')
     await flushPromises()
     q('[data-test="settings-save"]').click()
@@ -201,7 +179,7 @@ describe('settings window', () => {
 
   it('shows validation errors inline', async () => {
     commands.updateVm.mockRejectedValue({ kind: 'InvalidConfig', message: 'Too many cores.' })
-    await mountWindow()
+    await mountPanel()
     await openTab('System')
     setValue('[data-test="set-cores"]', '64')
     await flushPromises()
@@ -212,7 +190,7 @@ describe('settings window', () => {
   })
 
   it('is not dirty until something changes, on any tab', async () => {
-    await mountWindow()
+    await mountPanel()
     for (const tab of ['System', 'Drives', 'Display', 'Network']) {
       await openTab(tab)
       expect(q('[data-test="settings-save"]').hasAttribute('disabled')).toBe(true)
@@ -220,7 +198,7 @@ describe('settings window', () => {
   })
 
   it('takes changes made elsewhere unless it is being edited', async () => {
-    const { store } = await mountWindow()
+    const { store } = await mountPanel()
     commands.listVms.mockResolvedValue([entry(config('From main'))])
     await store.load()
     await flushPromises()
@@ -235,13 +213,13 @@ describe('settings window', () => {
 
   it('says so when the VM is gone', async () => {
     commands.listVms.mockResolvedValue([])
-    await mountWindow()
+    await mountPanel()
     expect(q('[data-test="settings-missing"]').textContent).toContain('no longer')
   })
 
   it('picks an icon and edits the notes', async () => {
     commands.updateVm.mockImplementation(async (c) => entry(c))
-    await mountWindow()
+    await mountPanel()
     q('[data-test="icon-bsd"]').click()
     setValue('[data-test="set-notes"]', 'root / alpine')
     await flushPromises()
@@ -253,7 +231,7 @@ describe('settings window', () => {
   })
 
   it('offers machine types and CPU models for the architecture', async () => {
-    await mountWindow()
+    await mountPanel()
     await openTab('System')
     const machines = [...document.querySelectorAll('[data-test="set-machine"] option')].map((o) =>
       o.textContent?.trim(),
@@ -268,7 +246,7 @@ describe('settings window', () => {
     commands.setVmNotes.mockImplementation(async (_id, notes) =>
       entry({ ...config(), notes } as never),
     )
-    const { store } = await mountWindow()
+    const { store } = await mountPanel()
     store.applyState({ id: 'a', state: { state: 'running' }, accel: 'tcg' } as never)
     await flushPromises()
     expect((field('[data-test="set-notes"]') as unknown as HTMLTextAreaElement).disabled).toBe(
@@ -284,7 +262,7 @@ describe('settings window', () => {
 
   it('sets the firmware and the boot order', async () => {
     commands.updateVm.mockImplementation(async (c) => entry(c))
-    await mountWindow()
+    await mountPanel()
     await openTab('Boot')
     expect(field('[data-test="set-firmware"]').textContent).toContain('BIOS')
     const order = () =>
@@ -313,7 +291,7 @@ describe('settings window', () => {
 
   it('manages CD drives in the draft', async () => {
     commands.updateVm.mockImplementation(async (c) => entry(c))
-    await mountWindow()
+    await mountPanel()
     await openTab('Drives')
     q('[data-test="add-cd"]').click()
     await flushPromises()
@@ -352,7 +330,7 @@ describe('settings window', () => {
         info: { virtual_size: 20 * 1024 ** 3 },
       },
     ])
-    const { store } = await mountWindow()
+    const { store } = await mountPanel()
     await store.load()
     await openTab('Drives')
     expect(q('[data-test="set-drive-disk0"]').textContent).toContain('20 GB')
@@ -394,7 +372,7 @@ describe('settings window', () => {
 
   it('edits the network: new MAC, port forwards with inline checks', async () => {
     commands.updateVm.mockImplementation(async (c) => entry(c))
-    await mountWindow()
+    await mountPanel()
     await openTab('Network')
     const before = q('[data-test="set-mac"]').textContent
     q('[data-test="regenerate-mac"]').click()
@@ -433,7 +411,7 @@ describe('settings window', () => {
       },
     })
     commands.updateVm.mockImplementation(async (c) => entry(c))
-    await mountWindow()
+    await mountPanel()
     await useVmsStore().loadHost()
     await openTab('Network')
     const modes = () =>
@@ -473,7 +451,7 @@ describe('settings window', () => {
 
   it('shares folders with checked tags', async () => {
     commands.updateVm.mockImplementation(async (c) => entry(c))
-    await mountWindow()
+    await mountPanel()
     await openTab('Sharing')
     expect(document.querySelector('[data-test="mount-help"]')).toBeNull()
     dialogOpen.mockResolvedValueOnce('/Users/me/Projects')
@@ -515,7 +493,7 @@ describe('settings window', () => {
       accel: { accel: 'tcg', native: false, reason: '' },
     }))
     try {
-      await mountWindow()
+      await mountPanel()
       await openTab('Advanced')
       await flushPromises()
       expect(q('[data-test="preview"]').textContent).toBe(
@@ -540,7 +518,7 @@ describe('settings window', () => {
   })
 
   it('marks changed tabs and checks the name inline', async () => {
-    await mountWindow()
+    await mountPanel()
     expect(document.querySelectorAll('[data-test="tab-mark"]')).toHaveLength(0)
     setValue('[data-test="set-name"]', '  ')
     await openTab('Network')
@@ -558,7 +536,7 @@ describe('settings window', () => {
 
   it('saves with Cmd+S', async () => {
     commands.renameVm.mockResolvedValue(entry(config('Keys')))
-    await mountWindow()
+    await mountPanel()
     setValue('[data-test="set-name"]', 'Keys')
     await flushPromises()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', metaKey: true }))
@@ -566,46 +544,8 @@ describe('settings window', () => {
     expect(commands.renameVm).toHaveBeenCalledWith('a', 'Keys')
   })
 
-  it('asks before closing with unsaved changes', async () => {
-    commands.updateVm.mockImplementation(async (c) => entry(c))
-    await mountWindow()
-    const prevent = vi.fn()
-    win.close!({ preventDefault: prevent }) // nothing changed: closes
-    expect(prevent).not.toHaveBeenCalled()
-
-    await openTab('System')
-    setValue('[data-test="set-cores"]', '1')
-    await flushPromises()
-    win.close!({ preventDefault: prevent })
-    await flushPromises()
-    expect(prevent).toHaveBeenCalled()
-    expect(document.body.textContent).toContain('Save your changes?')
-    q('[data-test="close-cancel"]').click()
-    await flushPromises()
-    expect(win.destroy).not.toHaveBeenCalled()
-
-    win.close!({ preventDefault: prevent })
-    await flushPromises()
-    q('[data-test="close-save"]').click()
-    await flushPromises()
-    expect(commands.updateVm.mock.calls.at(-1)![0].system.cores).toBe(1)
-    expect(win.destroy).toHaveBeenCalledTimes(1)
-  })
-
-  it('can close without saving', async () => {
-    await mountWindow()
-    setValue('[data-test="set-name"]', 'Throwaway')
-    await flushPromises()
-    win.close!({ preventDefault: vi.fn() })
-    await flushPromises()
-    q('[data-test="close-discard"]').click()
-    await flushPromises()
-    expect(win.destroy).toHaveBeenCalledTimes(1)
-    expect(commands.renameVm).not.toHaveBeenCalled()
-  })
-
   it('is read-only while the VM runs', async () => {
-    const { store } = await mountWindow()
+    const { store } = await mountPanel()
     store.applyState({ id: 'a', state: { state: 'running' }, accel: 'tcg' } as never)
     await flushPromises()
     expect(q('[data-test="settings-locked"]').textContent).toContain('Alpine is running')

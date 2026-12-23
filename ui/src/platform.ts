@@ -3,9 +3,7 @@ export function isMac(): boolean {
   return typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent)
 }
 
-/** Label prefix of a VM's settings window (see `src-tauri/src/windows.rs`). */
-export const SETTINGS_WINDOW_PREFIX = 'settings-'
-/** Label prefix of a VM's console window (its screen). */
+/** Label prefix of a VM's console window (its screen; see `src-tauri/src/windows.rs`). */
 export const CONSOLE_WINDOW_PREFIX = 'console-'
 
 interface TauriMetadata {
@@ -14,7 +12,7 @@ interface TauriMetadata {
 
 /**
  * This window's Tauri label ("main" outside Tauri). In development, `?window=<label>`
- * overrides it, so a settings window can be previewed in a browser.
+ * overrides it, so a console window can be previewed in a browser.
  */
 export function windowLabel(): string {
   if (typeof window === 'undefined') return 'main'
@@ -23,13 +21,6 @@ export function windowLabel(): string {
     if (forced) return forced
   }
   return (window as TauriMetadata).__TAURI_INTERNALS__?.metadata?.currentWindow?.label ?? 'main'
-}
-
-/** The VM a settings window edits, from its label; null for other windows. */
-export function settingsVmIdOf(label: string): string | null {
-  return label.startsWith(SETTINGS_WINDOW_PREFIX)
-    ? label.slice(SETTINGS_WINDOW_PREFIX.length) || null
-    : null
 }
 
 /** The VM a console window shows, from its label; null for other windows. */

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { call, toApiError } from '../api'
 import { commands } from '../bindings'
+import { windowLabel } from '../platform'
 import { useToastsStore } from './toasts'
 import { useWizardStore } from './wizard'
 import type { VmSort } from '../components/sidebar/vmListModel'
@@ -32,6 +33,15 @@ function loadSort(): VmSort {
   }
 }
 
+/** The tabs of a VM's page, in order. */
+export type DetailTab = 'overview' | 'settings' | 'snapshots' | 'serial'
+export const DETAIL_TABS: { id: DetailTab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'settings', label: 'Settings' },
+  { id: 'snapshots', label: 'Snapshots' },
+  { id: 'serial', label: 'Serial' },
+]
+
 export function clampSidebar(width: number): number {
   if (!Number.isFinite(width)) return SIDEBAR_DEFAULT
   return Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, width)))
@@ -58,6 +68,10 @@ export const useLayoutStore = defineStore('layout', {
     vmQuery: '',
     /** Settings → Network offers the experimental vmnet modes (persisted). */
     experimentalNetworking: loadFlag(EXPERIMENTAL_NET_KEY),
+    /** The open tab of the VM page. */
+    detailTab: 'overview' as DetailTab,
+    /** A VM page the main window should go to (set by `openSettings`; App routes and clears). */
+    pendingVmPage: null as string | null,
     /** App-level dialogs. */
     hostOpen: false,
     /** The VM the Clone dialog copies (null = closed). */
@@ -111,9 +125,23 @@ export const useLayoutStore = defineStore('layout', {
       if (open) wizard.start()
       else wizard.close()
     },
-    /** Opens the settings window of VM `id` (or brings it to the front). */
+    clearPendingVmPage() {
+      this.pendingVmPage = null
+    },
+    setDetailTab(tab: DetailTab) {
+      this.detailTab = tab
+    },
+    /**
+     * Shows the Settings tab of VM `id`'s page. From a console window, the main window
+     * comes to the front and shows it.
+     */
     async openSettings(id: string | null) {
       if (!id) return
+      if (windowLabel() === 'main') {
+        this.detailTab = 'settings'
+        this.pendingVmPage = id
+        return
+      }
       try {
         await call(commands.openVmSettings, id)
       } catch (error) {

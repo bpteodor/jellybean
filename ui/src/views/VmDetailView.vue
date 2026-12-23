@@ -23,7 +23,7 @@
         @resume="act('resume')"
         @reset="confirming = 'reset'"
         @force-stop="confirming = 'force-stop'"
-        @settings="openSettings(config.id)"
+        @settings="tab = 'settings'"
         @console="openConsole(config.id)"
       />
       <VmCrashPanel
@@ -33,7 +33,7 @@
         :lines="crash.last_log_lines"
         @open-log="openFullLog"
       />
-      <MTabs v-model="tab" :tabs="tabs" aria-label="VM sections">
+      <MTabs v-model="tab" :tabs="tabItems" aria-label="VM sections">
         <template #overview>
           <div class="vm-detail__overview">
             <VmSpecGrid
@@ -50,6 +50,9 @@
             />
             <VmNotes :vm-id="id" :notes="config.notes" :save="saveNotes" />
           </div>
+        </template>
+        <template #settings>
+          <VmSettingsPanel :vm-id="id" />
         </template>
         <template #snapshots>
           <VmSnapshots :vm-id="id" :vm-name="config.name" :state="state" />
@@ -68,13 +71,46 @@
       @confirm="onConfirm"
       @cancel="confirming = null"
     />
+    <MDialog
+      :open="leaving !== null"
+      title="Save your changes?"
+      size="sm"
+      persistent
+      @dismiss="answerLeave('cancel')"
+    >
+      <p class="vm-detail__ask">
+        The settings of {{ config?.name }} have unsaved changes.
+        <template v-if="!canSave"> They can't be saved right now.</template>
+      </p>
+      <template #footer>
+        <MButton variant="ghost" data-test="leave-cancel" @click="answerLeave('cancel')">
+          Cancel
+        </MButton>
+        <span class="vm-detail__spacer" />
+        <MButton data-test="leave-discard" @click="answerLeave('discard')">Don't Save</MButton>
+        <MButton
+          v-if="canSave"
+          variant="primary"
+          :loading="saving"
+          data-test="leave-save"
+          @click="answerLeave('save')"
+        >
+          Save
+        </MButton>
+      </template>
+    </MDialog>
   </section>
 </template>
 
 <script lang="ts">
 import { defineComponent } from 'vue'
-import { mapActions, mapState } from 'pinia'
-import { useLayoutStore } from '../stores/layout'
+import { mapActions, mapState, mapWritableState } from 'pinia'
+import { DETAIL_TABS, useLayoutStore } from '../stores/layout'
+import { useSettingsStore } from '../stores/settings'
+import VmSettingsPanel from '../components/settings/VmSettingsPanel.vue'
+import MButton from '../components/ui/MButton.vue'
+import MDialog from '../components/ui/MDialog.vue'
+import type { TabItem } from '../components/ui/MTabs.vue'
 import { attempt } from '../notify'
 import { runVmAction, type RunAction } from '../vmActions'
 import SerialPanel from '../components/SerialPanel.vue'
@@ -92,11 +128,17 @@ import type { DotState } from '../components/ui/MStatusDot.vue'
 import { useVmsStore, type VmConfig, type VmEntry } from '../stores/vms'
 import { isStoppedState } from '../vmState'
 
+interface Guarded {
+  confirmLeave(): boolean | Promise<boolean>
+}
+
 /** The selected VM's page (route `/vm/:id`). */
 export default defineComponent({
   name: 'VmDetailView',
   components: {
+    MButton,
     MConfirmDialog,
+    MDialog,
     MEmptyState,
     MTabs,
     SerialPanel,
@@ -105,7 +147,15 @@ export default defineComponent({
     VmLiveStats,
     VmNotes,
     VmSnapshots,
+    VmSettingsPanel,
     VmSpecGrid,
+  },
+  // vue-router types `this` here without the component's methods.
+  beforeRouteUpdate() {
+    return (this as unknown as Guarded).confirmLeave()
+  },
+  beforeRouteLeave() {
+    return (this as unknown as Guarded).confirmLeave()
   },
   props: {
     id: { type: String, required: true },
@@ -115,15 +165,22 @@ export default defineComponent({
       busy: false,
       shutdownTimedOut: false,
       confirming: null as 'reset' | 'force-stop' | null,
-      tab: 'overview',
-      tabs: [
-        { id: 'overview', label: 'Overview' },
-        { id: 'snapshots', label: 'Snapshots' },
-        { id: 'serial', label: 'Serial' },
-      ],
+      /** Answers the "Save your changes?" question of a pending navigation. */
+      leaving: null as ((go: boolean) => void) | null,
     }
   },
   computed: {
+    ...mapWritableState(useLayoutStore, { tab: 'detailTab' }),
+    ...mapState(useSettingsStore, { settingsDirty: 'dirty', canSave: 'canSave', saving: 'saving' }),
+    tabItems(): TabItem[] {
+      // Unsaved settings stay marked while another tab is open.
+      const dirty = this.settingsDirty && useSettingsStore().vmId === this.id
+      return DETAIL_TABS.map((t) => ({
+        ...t,
+        marked: t.id === 'settings' && dirty,
+        markLabel: '(unsaved changes)',
+      }))
+    },
     ...mapState(useVmsStore, [
       'loaded',
       'drives',
@@ -184,7 +241,28 @@ export default defineComponent({
   },
   methods: {
     ...mapActions(useVmsStore, ['ensureLoaded', 'ensureHost', 'saveNotes', 'openLog']),
-    ...mapActions(useLayoutStore, ['openSettings', 'openConsole']),
+    ...mapActions(useLayoutStore, ['openConsole']),
+    /**
+     * Before going to another page: unsaved settings of this VM are saved, dropped, or the
+     * navigation is cancelled, as the user answers.
+     */
+    confirmLeave(): boolean | Promise<boolean> {
+      const settings = useSettingsStore()
+      if (!settings.dirty || settings.vmId !== this.id) return true
+      return new Promise((resolve) => (this.leaving = resolve))
+    },
+    async answerLeave(answer: 'save' | 'discard' | 'cancel') {
+      const resolve = this.leaving
+      if (!resolve) return
+      const settings = useSettingsStore()
+      let go = answer !== 'cancel'
+      if (answer === 'save') go = await settings.save()
+      else if (answer === 'discard') settings.revert()
+      this.leaving = null
+      // A failed save stays on the page, on the Settings tab, with the error shown.
+      if (!go && answer === 'save') this.tab = 'settings'
+      resolve(go)
+    },
     async openFullLog() {
       await attempt('Could not open the log', () => this.openLog(this.id))
     },
@@ -210,6 +288,12 @@ export default defineComponent({
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+.vm-detail__ask {
+  margin: 0;
+}
+.vm-detail__spacer {
+  flex: 1;
 }
 .vm-detail {
   display: flex;

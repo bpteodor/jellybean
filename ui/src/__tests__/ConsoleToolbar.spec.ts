@@ -209,11 +209,13 @@ describe('console toolbar', () => {
     w.unmount()
   })
 
-  it('opens the settings window', async () => {
+  it('opens the settings in the main window', async () => {
+    window.history.replaceState({}, '', '/?window=console-a')
     const w = mountBar()
     await w.find('[data-test="console-settings"]').trigger('click')
     expect(commands.openVmSettings).toHaveBeenCalledWith('a')
     w.unmount()
+    window.history.replaceState({}, '', '/')
   })
 
   it('names screenshots after the VM and time', () => {

@@ -154,7 +154,7 @@ export const commands = {
 	terminalSend: (id: string, data: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_send", { id, data }, options),
 	/** Disconnects the VM's terminal. */
 	terminalDetach: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("terminal_detach", { id }, options),
-	/** Opens the settings window of VM `id`, or brings it to the front when it is open. */
+	/** Brings the main window to the front on the Settings tab of VM `id`. */
 	openVmSettings: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_vm_settings", { id }, options),
 	/**
 	 * Opens the console window of VM `id` (its screen), or brings it to the front.
@@ -172,6 +172,7 @@ export const commands = {
 export const events = {
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	opProgress: makeEvent<OpProgress, OpProgress>("op-progress"),
+	showVmSettings: makeEvent<ShowVmSettings, ShowVmSettings>("show-vm-settings"),
 	vmMedia: makeEvent<VmMedia_Serialize, VmMedia_Deserialize>("vm-media"),
 	vmSerial: makeEvent<VmSerial, VmSerial>("vm-serial"),
 	vmState: makeEvent<VmStateChanged_Serialize, VmStateChanged_Deserialize>("vm-state"),
@@ -734,6 +735,11 @@ export type SharedDir_Serialize = {
 	/**  Mount tag the guest uses. */
 	tag: string,
 	read_only: boolean,
+};
+
+/**  Sent to the main window: show the Settings tab of VM `id` (asked from a console window). */
+export type ShowVmSettings = {
+	id: string,
 };
 
 /**  How a graceful shutdown ended. */
