@@ -1,7 +1,14 @@
 import { defineStore } from 'pinia'
 import { call } from '../api'
-import { commands, type Arch, type OsKind, type VmConfig_Serialize } from '../bindings'
-import { useVmsStore } from './vms'
+import {
+  commands,
+  type Arch,
+  type DiskSource,
+  type OsKind,
+  type VmConfig_Serialize,
+} from '../bindings'
+import { newOpId, useOpsStore } from './ops'
+import { drivesWithIso, useVmsStore, type VmEntry } from './vms'
 
 export type WizardMode = 'virtualize' | 'emulate'
 export type BootKind = 'iso' | 'import' | 'none'
@@ -48,6 +55,9 @@ export const useWizardStore = defineStore('wizard', {
     recommended: null as { cores: number; memoryMib: number } | null,
     loadingPreset: false,
     error: null as string | null,
+    /** Creating: the operation id in the ops store (null when not creating). */
+    opId: null as string | null,
+    createError: null as string | null,
   }),
   getters: {
     /** The Mac's architecture (ARM on Apple Silicon); aarch64 until host info is known. */
@@ -71,6 +81,33 @@ export const useWizardStore = defineStore('wizard', {
     freeGib(): number | null {
       const free = useVmsStore().hostInfo?.resources.disk_free_mib
       return free == null ? null : Math.floor(free / 1024)
+    },
+    creating(): boolean {
+      return this.opId !== null
+    },
+    /** Progress of the create, 0–100 (null when not creating). */
+    progress(): number | null {
+      return this.opId ? (useOpsStore().ops[this.opId]?.percent ?? 0) : null
+    },
+    /** The config to create: the draft plus the boot ISO and the shared folder. */
+    finalConfig(): VmConfig_Serialize | null {
+      if (!this.draft) return null
+      const config: VmConfig_Serialize = {
+        ...this.draft,
+        name: this.draft.name.trim(),
+        drives: this.draft.drives.map((d) => ({ ...d })),
+        shared_dirs: this.sharedDir?.path
+          ? [{ host_path: this.sharedDir.path, tag: 'share', read_only: this.sharedDir.readOnly }]
+          : [],
+      }
+      if (this.bootKind === 'iso' && this.isoPath)
+        config.drives = drivesWithIso(config, this.isoPath)
+      return config
+    },
+    diskSource(): DiskSource {
+      return this.bootKind === 'import' && this.importPath
+        ? { kind: 'import', path: this.importPath }
+        : { kind: 'new', size_gib: this.diskGib }
     },
     /** Something was chosen: closing should ask first. */
     dirty(): boolean {
@@ -160,7 +197,27 @@ export const useWizardStore = defineStore('wizard', {
       this.nameEdited = true
     },
     goTo(step: WizardStepId) {
-      this.step = step
+      if (!this.creating) this.step = step
+    },
+    /**
+     * Creates the VM. Returns its entry, or null on failure (the reason is in
+     * `createError`; the wizard stays open so the answers can be changed).
+     */
+    async create(): Promise<VmEntry | null> {
+      const config = this.finalConfig
+      if (!config || this.creating || !Object.values(this.valid).every(Boolean)) return null
+      const opId = newOpId()
+      this.opId = opId
+      this.createError = null
+      try {
+        return await useVmsStore().createFrom(config, this.diskSource, opId)
+      } catch (error) {
+        this.createError = (error as { message?: string }).message ?? String(error)
+        return null
+      } finally {
+        this.opId = null
+        useOpsStore().remove(opId)
+      }
     },
   },
 })

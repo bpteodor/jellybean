@@ -72,7 +72,7 @@
         <router-view />
       </main>
     </div>
-    <NewVmDialog :open="newVmOpen" @update:open="openNewVm" />
+    <NewVmFlow />
     <HostDialog :open="hostOpen" @update:open="openHost" />
     <VmSettingsDialog :vm-id="settingsVmId" @close="openSettings(null)" />
     <MToastStack />
@@ -91,7 +91,7 @@ import { useVmsStore } from './stores/vms'
 import MIconButton from './components/ui/MIconButton.vue'
 import { Info, PanelLeft } from 'lucide-vue-next'
 import HostDialog from './components/shell/HostDialog.vue'
-import NewVmDialog from './components/shell/NewVmDialog.vue'
+import NewVmFlow from './components/wizard/NewVmFlow.vue'
 import OpsIndicator from './components/shell/OpsIndicator.vue'
 import VmSettingsDialog from './components/settings/VmSettingsDialog.vue'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
@@ -116,7 +116,7 @@ export default defineComponent({
     Info,
     MIconButton,
     MToastStack,
-    NewVmDialog,
+    NewVmFlow,
     OpsIndicator,
     PanelLeft,
     SidebarResizer,
@@ -139,7 +139,6 @@ export default defineComponent({
       'narrow',
       'overlayOpen',
       'sidebarVisible',
-      'newVmOpen',
       'hostOpen',
       'settingsVmId',
     ]),

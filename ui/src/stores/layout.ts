@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { useWizardStore } from './wizard'
 import type { VmSort } from '../components/sidebar/vmListModel'
 
 export const SIDEBAR_MIN = 200
@@ -44,13 +45,16 @@ export const useLayoutStore = defineStore('layout', {
     vmSort: loadSort(),
     vmQuery: '',
     /** App-level dialogs. */
-    newVmOpen: false,
     hostOpen: false,
     /** The VM whose settings dialog is open. */
     settingsVmId: null as string | null,
   }),
   getters: {
     narrow: (state): boolean => state.windowWidth < NARROW_BELOW,
+    /** The New VM wizard is open. */
+    newVmOpen(): boolean {
+      return useWizardStore().open
+    },
     sidebarVisible(): boolean {
       return !this.narrow || this.overlayOpen
     },
@@ -79,8 +83,11 @@ export const useLayoutStore = defineStore('layout', {
     setVmQuery(query: string) {
       this.vmQuery = query
     },
+    /** Opens a fresh New VM wizard (or closes it, dropping the draft). */
     openNewVm(open = true) {
-      this.newVmOpen = open
+      const wizard = useWizardStore()
+      if (open) wizard.start()
+      else wizard.close()
     },
     openSettings(id: string | null) {
       this.settingsVmId = id

@@ -42,7 +42,15 @@
       <MButton variant="ghost" :disabled="busy" data-test="wizard-cancel" @click="cancel">
         Cancel
       </MButton>
-      <span class="wizard__spacer" />
+      <div class="wizard__status" aria-live="polite">
+        <template v-if="progress !== null">
+          <ProgressBar :percent="progress" :label="progressLabel" data-test="wizard-progress" />
+          <span class="wizard__status-text">{{ progressLabel }} {{ Math.round(progress) }} %</span>
+        </template>
+        <span v-else-if="error" class="wizard__error" role="alert" data-test="wizard-error">{{
+          error
+        }}</span>
+      </div>
       <MButton v-if="currentIndex > 0" :disabled="busy" data-test="wizard-back" @click="back">
         Back
       </MButton>
@@ -86,6 +94,7 @@ import { Check } from 'lucide-vue-next'
 import MButton from '../ui/MButton.vue'
 import MConfirmDialog from '../ui/MConfirmDialog.vue'
 import MDialog from '../ui/MDialog.vue'
+import ProgressBar from '../ProgressBar.vue'
 
 export interface WizardStep {
   id: string
@@ -102,7 +111,7 @@ export interface WizardStep {
  */
 export default defineComponent({
   name: 'NewVmWizard',
-  components: { Check, MButton, MConfirmDialog, MDialog },
+  components: { Check, MButton, MConfirmDialog, MDialog, ProgressBar },
   props: {
     open: { type: Boolean, required: true },
     steps: { type: Array as PropType<WizardStep[]>, required: true },
@@ -114,6 +123,11 @@ export default defineComponent({
     dirty: { type: Boolean, default: false },
     /** Creating: navigation is locked. */
     busy: { type: Boolean, default: false },
+    /** Progress while creating, 0–100 (null hides the bar). */
+    progress: { type: Number as PropType<number | null>, default: null },
+    progressLabel: { type: String, default: 'Creating…' },
+    /** Why creating failed. */
+    error: { type: String, default: '' },
   },
   emits: {
     'update:modelValue': (id: string) => typeof id === 'string',
@@ -257,7 +271,26 @@ export default defineComponent({
 .wizard__pane {
   min-width: 0;
 }
-.wizard__spacer {
+.wizard__status {
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0 var(--space-4);
+}
+.wizard__status .progress {
+  flex: 1;
+  max-width: 240px;
+}
+.wizard__status-text {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.wizard__error {
+  color: var(--danger);
+  font-size: var(--text-sm);
 }
 </style>

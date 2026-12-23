@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.3.1 |
+| Last completed subtask | M4.3.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -485,7 +485,7 @@ Goal: users create and edit VMs entirely from the UI.
 ### M4.3 Creation flow
 - [x] **M4.3.1** Backend create
   `create_vm` builds bundle, disk or import, UEFI vars, in one op with progress; rolls back on failure.
-- [ ] **M4.3.2** Progress & finish
+- [x] **M4.3.2** Progress & finish
   Progress bar in the wizard; on success select the new VM and offer "Start now".
 
 ### M4.4 Settings editor
@@ -898,3 +898,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.2.6 · wizard step 6 (optional): choose a host folder to share (mount tag 'share'), read-only switch, Don't share; Next skips it; tests
 2026-12-23 · M4.2.7 · wizard step 7: name (auto-suggested, editable, required), icon picker over the built-in OS marks (the OS default stays null), full summary of every answer with a Change link back to its step; Create in the wizard footer; tests
 2026-12-23 · M4.3.1 · create_vm_from: builds the VM in a hidden staging folder (.creating-<uuid>, never listed): stage (validate, under the lock) → fill without the lock (new qcow2 disk, or import an existing image into it with progress, UEFI vars) → move into <name>.jellybean under a free name; op-progress events throughout; any failure removes the staging folder; leftovers cleaned when the library opens; create_vm reuses the same phases; tests incl. real qemu-img import
+2026-12-23 · M4.3.2 · creation flow: New VM opens the wizard (replaces the old create form); Create sends the draft with the boot ISO in its CD drive, the shared folder and the disk source (new / import) to create_vm_from; progress bar and percentage in the wizard footer, navigation locked; failures keep the wizard open with the reason; on success the wizard closes, the new VM is selected and a 'Start now' offer follows; tests

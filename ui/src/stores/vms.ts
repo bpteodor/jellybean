@@ -7,7 +7,7 @@ import {
   type DriveInterface,
   type DriveStatus_Serialize,
   type HostInfo_Serialize,
-  type NewDiskSpec,
+  type DiskSource,
   type ShutdownOutcome,
   type VmConfig_Serialize,
   type VmEntry_Serialize,
@@ -36,6 +36,29 @@ const STOPPED: VmRun = { state: { state: 'stopped' }, accel: null }
 /** True while a QEMU process exists for the VM. */
 export function isActive(state: RunState): boolean {
   return state !== 'stopped' && state !== 'crashed'
+}
+
+/**
+ * The drives of `config` with `iso` in its first CD drive, adding a drive when it has none
+ * (SATA on x86_64, USB on ARM).
+ */
+export function drivesWithIso(config: VmConfig, iso: string): VmConfig['drives'] {
+  const drives = config.drives.map((d) => ({ ...d }))
+  const cd = drives.find((d) => d.kind === 'cdrom')
+  if (cd) cd.path = iso
+  else {
+    let n = 0
+    while (drives.some((d) => d.id === `cd${n}`)) n++
+    drives.push({
+      id: `cd${n}`,
+      kind: 'cdrom',
+      interface: config.arch === 'x86_64' ? 'sata' : 'usb',
+      path: iso,
+      read_only: true,
+      removable: true,
+    })
+  }
+  return drives
 }
 
 let libraryLoad: Promise<void> | null = null
@@ -141,10 +164,23 @@ export const useVmsStore = defineStore('vms', {
     setSelected(id: string | null) {
       this.selectedId = id
     },
-    async create(config: VmConfig, newDisk: NewDiskSpec | null): Promise<VmEntry> {
-      const entry = await call(commands.createVm, config, newDisk)
-      await this.load()
-      return entry
+    /**
+     * Creates a VM with its disk (new or imported), tracked as operation `opId` in the ops
+     * store, then reloads the library.
+     */
+    async createFrom(config: VmConfig, disk: DiskSource, opId: string): Promise<VmEntry> {
+      const ops = useOpsStore()
+      ops.start(`Creating ${config.name}`, opId)
+      try {
+        const entry = await call(commands.createVmFrom, opId, config, disk)
+        ops.finish(opId)
+        await this.load()
+        return entry
+      } catch (error) {
+        const apiError = toApiError(error)
+        ops.fail(opId, apiError.message)
+        throw apiError
+      }
     },
     async update(config: VmConfig): Promise<VmEntry> {
       const entry = await call(commands.updateVm, config)
@@ -188,27 +224,9 @@ export const useVmsStore = defineStore('vms', {
         throw apiError
       }
     },
-    /**
-     * Puts `iso` in the VM's first CD drive, adding a drive when it has none
-     * (SATA on x86_64, USB on ARM).
-     */
+    /** Puts `iso` in the VM's first CD drive (see {@link drivesWithIso}) and saves. */
     async attachIso(config: VmConfig, iso: string): Promise<VmEntry> {
-      const drives = config.drives.map((d) => ({ ...d }))
-      const cd = drives.find((d) => d.kind === 'cdrom')
-      if (cd) cd.path = iso
-      else {
-        let n = 0
-        while (drives.some((d) => d.id === `cd${n}`)) n++
-        drives.push({
-          id: `cd${n}`,
-          kind: 'cdrom',
-          interface: config.arch === 'x86_64' ? 'sata' : 'usb',
-          path: iso,
-          read_only: true,
-          removable: true,
-        })
-      }
-      return await this.update({ ...config, drives })
+      return await this.update({ ...config, drives: drivesWithIso(config, iso) })
     },
     async showInFinder(id: string) {
       await call(commands.showVmInFinder, id)
