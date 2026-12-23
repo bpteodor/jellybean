@@ -1,23 +1,35 @@
 <template>
-  <button
-    type="button"
-    role="radio"
-    class="choice"
-    :class="{ 'choice--selected': selected }"
-    :aria-checked="selected ? 'true' : 'false'"
-    :disabled="disabled"
-    @click="$emit('select')"
-  >
-    <span v-if="$slots.icon" class="choice__icon"><slot name="icon" /></span>
-    <span class="choice__text">
-      <span class="choice__title">
-        {{ title }}
-        <MBadge v-if="tag" :tone="tagTone">{{ tag }}</MBadge>
+  <div class="choice-wrap" :class="{ 'choice-wrap--extra': !!$slots.extra }">
+    <button
+      v-bind="$attrs"
+      type="button"
+      role="radio"
+      class="choice"
+      :class="{ 'choice--selected': selected }"
+      :aria-checked="selected ? 'true' : 'false'"
+      :disabled="disabled"
+      @click="$emit('select')"
+    >
+      <span v-if="$slots.icon" class="choice__icon"><slot name="icon" /></span>
+      <span class="choice__text">
+        <span class="choice__title">
+          {{ title }}
+          <MBadge v-if="tag" :tone="tagTone">{{ tag }}</MBadge>
+        </span>
+        <span v-if="description" class="choice__desc">{{ description }}</span>
+        <slot />
       </span>
-      <span v-if="description" class="choice__desc">{{ description }}</span>
-      <slot />
-    </span>
-  </button>
+    </button>
+    <!-- Controls (e.g. Choose ISO…) sit on the card but outside its button: a button may not
+         contain another. -->
+    <div
+      v-if="$slots.extra"
+      class="choice__extra"
+      :class="{ 'choice__extra--icon': !!$slots.icon }"
+    >
+      <slot name="extra" />
+    </div>
+  </div>
 </template>
 
 <script lang="ts">
@@ -28,6 +40,7 @@ import MBadge, { type BadgeTone } from '../ui/MBadge.vue'
 export default defineComponent({
   name: 'WizardChoice',
   components: { MBadge },
+  inheritAttrs: false,
   props: {
     title: { type: String, required: true },
     description: { type: String, default: '' },
@@ -41,6 +54,26 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.choice-wrap {
+  display: grid;
+}
+.choice-wrap > * {
+  grid-area: 1 / 1;
+}
+.choice-wrap--extra .choice {
+  padding-bottom: calc(var(--space-4) + 40px);
+}
+.choice__extra {
+  align-self: end;
+  padding: 0 var(--space-5) var(--space-4);
+  pointer-events: none;
+}
+.choice__extra--icon {
+  padding-left: calc(var(--space-5) + 28px + var(--space-4));
+}
+.choice__extra > :deep(*) {
+  pointer-events: auto;
+}
 .choice {
   display: flex;
   align-items: flex-start;

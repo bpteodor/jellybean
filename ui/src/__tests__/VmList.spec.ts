@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { a11yViolations } from './a11y'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -209,6 +210,33 @@ describe('VmSidebarList', () => {
     expect(router.currentRoute.value.path).toBe('/')
     expect(w.findAll('.vm-item__name').map((n) => n.text())).toEqual(['Debian'])
     expect(document.querySelector('[role="dialog"]')).toBeNull()
+    w.unmount()
+  })
+
+  it('has no axe violations with VMs, a broken entry and the context menu open', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    commands.listVms.mockResolvedValue([
+      cfg('a', 'Alpine'),
+      { path: '/l/x', folder_name: 'Broken', error: 'bad', config: null, last_used: null },
+    ])
+    await useVmsStore().ensureLoaded()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<p/>' } },
+        { path: '/vm/:id', name: 'vm', component: { template: '<p/>' } },
+      ],
+    })
+    const w = mount(VmSidebarList, {
+      global: { plugins: [pinia, router] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const found = await a11yViolations()
+    await w.get('[data-test="vm-item-a"]').trigger('contextmenu', { clientX: 5, clientY: 5 })
+    found.push(...(await a11yViolations()).map((v) => `menu: ${v}`))
+    expect(found).toEqual([])
     w.unmount()
   })
 

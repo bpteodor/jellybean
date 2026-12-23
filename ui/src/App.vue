@@ -289,9 +289,15 @@ export default defineComponent({
     onResize() {
       this.setWindowWidth(window.innerWidth)
     },
-    /** ⌘, (Ctrl+, elsewhere) opens Preferences. */
-    /** ⌘, and ⌘K outside the app (browser preview, tests); in the app the menu bar has them. */
+    /**
+     * Escape closes the sidebar overlay of a narrow window. ⌘, and ⌘K work here outside the
+     * app (browser preview, tests); in the app the menu bar has them.
+     */
     onShortcut(event: KeyboardEvent) {
+      if (event.key === 'Escape' && this.narrow && this.overlayOpen && !event.defaultPrevented) {
+        this.toggleOverlay(false)
+        return
+      }
       if (inTauri()) return
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
       if (event.key === ',') {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { a11yViolations } from './a11y'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
@@ -115,6 +116,18 @@ describe('settings panel', () => {
   })
   afterEach(() => {
     document.body.innerHTML = ''
+  })
+
+  it('has no axe violations on any tab', async () => {
+    await mountPanel()
+    const found: string[] = []
+    const tabs = [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
+    for (const tab of tabs) {
+      tab.click()
+      await flushPromises()
+      for (const v of await a11yViolations()) found.push(`${tab.textContent?.trim()}: ${v}`)
+    }
+    expect(found).toEqual([])
   })
 
   it('shows the VM and every tab in a vertical list', async () => {

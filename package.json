@@ -38,6 +38,7 @@
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
+    "axe-core": "^4.14.1",
     "eslint": "^9.39.5",
     "eslint-plugin-vue": "^10.14.0",
     "jiti": "^2.7.0",

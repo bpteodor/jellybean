@@ -4,7 +4,12 @@
     <p class="step__lead">
       Jellybean picks devices and sizes that suit it. You can change them later.
     </p>
-    <div class="step__choices" role="radiogroup" aria-label="Operating system">
+    <div
+      class="step__choices"
+      role="radiogroup"
+      aria-label="Operating system"
+      @keydown="onRadioKeys"
+    >
       <WizardChoice
         v-for="option in options"
         :key="option.os"
@@ -28,6 +33,7 @@
 </template>
 
 <script lang="ts">
+import { onRadioGroupKeydown } from '../../ui/radioGroup'
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import type { OsKind } from '../../../bindings'
@@ -64,6 +70,7 @@ export default defineComponent({
     ...mapState(useWizardStore, ['os', 'loadingPreset', 'error']),
   },
   methods: {
+    onRadioKeys: onRadioGroupKeydown,
     ...mapActions(useWizardStore, ['chooseOs']),
   },
 })

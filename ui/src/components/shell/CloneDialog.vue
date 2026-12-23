@@ -16,7 +16,12 @@
         data-autofocus
         data-test="clone-name"
       />
-      <div class="clone__choices" role="radiogroup" aria-label="Kind of copy">
+      <div
+        class="clone__choices"
+        role="radiogroup"
+        aria-label="Kind of copy"
+        @keydown="onRadioKeys"
+      >
         <WizardChoice
           title="Full copy"
           description="Copies every disk. Independent of the original; takes as much space as its disks hold."
@@ -59,6 +64,7 @@
 </template>
 
 <script lang="ts">
+import { onRadioGroupKeydown } from '../ui/radioGroup'
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { call, toApiError } from '../../api'
@@ -116,6 +122,7 @@ export default defineComponent({
     },
   },
   methods: {
+    onRadioKeys: onRadioGroupKeydown,
     ...mapActions(useLayoutStore, ['openClone']),
     close() {
       if (!this.busy) this.openClone(null)

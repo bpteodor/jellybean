@@ -52,7 +52,13 @@
       @confirm="confirmDelete"
       @cancel="deleting = null"
     />
+    <p v-if="!loaded" class="vm-list__note">Loading…</p>
+    <p v-else-if="allRows.length === 0" class="vm-list__note">No VMs yet</p>
+    <p v-else-if="rows.length === 0" class="vm-list__note" data-test="vm-no-match">
+      No VMs match “{{ vmQuery }}”
+    </p>
     <div
+      v-show="rows.length > 0"
       ref="list"
       class="vm-list"
       role="listbox"
@@ -62,11 +68,6 @@
       data-test="vm-list"
       @keydown="onListKeydown"
     >
-      <p v-if="!loaded" class="vm-list__note">Loading…</p>
-      <p v-else-if="allRows.length === 0" class="vm-list__note">No VMs yet</p>
-      <p v-else-if="rows.length === 0" class="vm-list__note" data-test="vm-no-match">
-        No VMs match “{{ vmQuery }}”
-      </p>
       <VmListItem
         v-for="row in rows"
         :id="itemDomId(row)"

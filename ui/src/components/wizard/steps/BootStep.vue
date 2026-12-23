@@ -1,7 +1,7 @@
 <template>
   <div class="step">
     <h3 class="step__title">What should it boot from?</h3>
-    <div class="step__choices" role="radiogroup" aria-label="Boot media">
+    <div class="step__choices" role="radiogroup" aria-label="Boot media" @keydown="onRadioKeys">
       <WizardChoice
         title="Installer or live ISO"
         description="An .iso to install the OS from, or a live system to try. It goes in the VM's CD drive."
@@ -10,11 +10,13 @@
         @select="bootKind = 'iso'"
       >
         <template #icon><Disc /></template>
-        <span v-if="bootKind === 'iso'" class="boot__file">
-          <code v-if="isoPath" data-test="iso-path">{{ fileName(isoPath) }}</code>
-          <span v-else class="boot__none">No file chosen</span>
-          <MButton size="sm" data-test="choose-iso" @click.stop="chooseIso">Choose ISO…</MButton>
-        </span>
+        <template v-if="bootKind === 'iso'" #extra>
+          <span class="boot__file">
+            <code v-if="isoPath" data-test="iso-path">{{ fileName(isoPath) }}</code>
+            <span v-else class="boot__none">No file chosen</span>
+            <MButton size="sm" data-test="choose-iso" @click="chooseIso">Choose ISO…</MButton>
+          </span>
+        </template>
       </WizardChoice>
       <WizardChoice
         title="Existing disk image"
@@ -24,11 +26,13 @@
         @select="bootKind = 'import'"
       >
         <template #icon><HardDrive /></template>
-        <span v-if="bootKind === 'import'" class="boot__file">
-          <code v-if="importPath" data-test="import-path">{{ fileName(importPath) }}</code>
-          <span v-else class="boot__none">No file chosen</span>
-          <MButton size="sm" data-test="choose-disk" @click.stop="chooseDisk">Choose disk…</MButton>
-        </span>
+        <template v-if="bootKind === 'import'" #extra>
+          <span class="boot__file">
+            <code v-if="importPath" data-test="import-path">{{ fileName(importPath) }}</code>
+            <span v-else class="boot__none">No file chosen</span>
+            <MButton size="sm" data-test="choose-disk" @click="chooseDisk">Choose disk…</MButton>
+          </span>
+        </template>
       </WizardChoice>
       <WizardChoice
         title="Nothing for now"
@@ -78,6 +82,7 @@
 </template>
 
 <script lang="ts">
+import { onRadioGroupKeydown } from '../../ui/radioGroup'
 import { defineComponent } from 'vue'
 import { mapState, mapWritableState } from 'pinia'
 import { open } from '@tauri-apps/plugin-dialog'
@@ -106,6 +111,7 @@ export default defineComponent({
     ...mapState(useWizardStore, ['draft']),
   },
   methods: {
+    onRadioKeys: onRadioGroupKeydown,
     fileName(path: string): string {
       return path.split(/[\\/]/).pop() ?? path
     },

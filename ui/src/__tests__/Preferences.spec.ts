@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { a11yViolations } from './a11y'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Preferences_Serialize } from '../bindings'
@@ -241,5 +242,18 @@ describe('Preferences', () => {
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(prefs.libraryDir).toBe(DEFAULT_LIB)
     expect(prefs.usesDefaultLibrary).toBe(true)
+  })
+})
+
+describe('Preferences accessibility', () => {
+  it('has no axe violations on any tab', async () => {
+    await openDialog()
+    const found: string[] = []
+    for (const tab of qa('[role="tab"]')) {
+      const label = tab.textContent?.trim() ?? ''
+      await showTab(label)
+      for (const v of await a11yViolations()) found.push(`${label}: ${v}`)
+    }
+    expect(found).toEqual([])
   })
 })

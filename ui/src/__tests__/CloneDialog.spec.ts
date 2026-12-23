@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { a11yViolations } from './a11y'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -52,6 +53,11 @@ describe('CloneDialog', () => {
   })
   afterEach(() => {
     document.body.innerHTML = ''
+  })
+
+  it('has no axe violations', async () => {
+    await mountDialog()
+    expect(await a11yViolations()).toEqual([])
   })
 
   it('suggests a free name and makes a full copy by default', async () => {

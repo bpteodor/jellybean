@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { a11yViolations } from './a11y'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
@@ -96,6 +97,19 @@ describe('VmSnapshots', () => {
     // Running: the disk-only snapshot can't be restored now.
     expect(q('[data-test="snapshot-restore-cold"]').hasAttribute('disabled')).toBe(true)
     expect(q('[data-test="snapshot-restore-live"]').hasAttribute('disabled')).toBe(false)
+    w.unmount()
+  })
+
+  it('has no axe violations in the list and the Take dialog', async () => {
+    commands.snapshotEligibility.mockResolvedValue({ ...ALLOWED, warnings: ['Shared folders…'] })
+    commands.listSnapshots.mockResolvedValue([snap('cold', 100, 0), snap('live', 200, 1 << 30)])
+    const w = mountList()
+    await flushPromises()
+    const found = await a11yViolations()
+    q('[data-test="snapshot-take"]').click()
+    await flushPromises()
+    found.push(...(await a11yViolations()).map((v) => `take: ${v}`))
+    expect(found).toEqual([])
     w.unmount()
   })
 

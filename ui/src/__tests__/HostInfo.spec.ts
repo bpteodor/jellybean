@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { a11yViolations } from './a11y'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { HostInfo } from '../stores/vms'
@@ -141,5 +142,25 @@ describe('HostInfo', () => {
     const wrapper = mount(HostView)
     await flushPromises()
     expect(wrapper.find('[role="alert"]').text()).toContain('boom')
+  })
+})
+
+const foundHost = found
+
+describe('HostInfo accessibility', () => {
+  it('has no axe violations with QEMU found or missing', async () => {
+    setActivePinia(createPinia())
+    const found: string[] = []
+    for (const [name, info] of [
+      ['found', foundHost],
+      ['missing', missing],
+    ] as const) {
+      hostInfo.mockReset().mockResolvedValue(info)
+      const w = mount(HostView, { attachTo: document.body })
+      await flushPromises()
+      for (const v of await a11yViolations(w.element)) found.push(`${name}: ${v}`)
+      w.unmount()
+    }
+    expect(found).toEqual([])
   })
 })

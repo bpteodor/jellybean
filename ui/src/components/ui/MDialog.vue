@@ -12,11 +12,12 @@
         @keydown.esc.stop="requestClose"
         @keydown.tab="trapTab"
       >
-        <header v-if="title" class="m-dialog__header">
+        <!-- Plain divs: a <header>/<footer> in a dialog would count as page landmarks. -->
+        <div v-if="title" class="m-dialog__header">
           <h2 :id="titleId" class="m-dialog__title">{{ title }}</h2>
-        </header>
+        </div>
         <div class="m-dialog__body"><slot /></div>
-        <footer v-if="$slots.footer" class="m-dialog__footer"><slot name="footer" /></footer>
+        <div v-if="$slots.footer" class="m-dialog__footer"><slot name="footer" /></div>
       </div>
     </div>
   </Teleport>

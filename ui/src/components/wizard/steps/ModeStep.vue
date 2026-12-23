@@ -1,7 +1,12 @@
 <template>
   <div class="step">
     <h3 class="step__title">How should this VM run?</h3>
-    <div class="step__choices" role="radiogroup" aria-label="Virtualize or emulate">
+    <div
+      class="step__choices"
+      role="radiogroup"
+      aria-label="Virtualize or emulate"
+      @keydown="onRadioKeys"
+    >
       <WizardChoice
         :title="`Virtualize ${archText(hostArch)}`"
         :description="virtualizeText"
@@ -29,6 +34,7 @@
 </template>
 
 <script lang="ts">
+import { onRadioGroupKeydown } from '../../ui/radioGroup'
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { Cpu, Zap } from 'lucide-vue-next'
@@ -62,6 +68,7 @@ export default defineComponent({
     },
   },
   methods: {
+    onRadioKeys: onRadioGroupKeydown,
     ...mapActions(useWizardStore, ['chooseMode']),
     archText(arch: Arch): string {
       return ARCH_TEXT[arch]

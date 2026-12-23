@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M8** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M8.3.3 |
+| Last completed subtask | M8.4.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -756,7 +756,7 @@ Goal: a comfortable everyday app.
   Per-VM log tab with level highlighting and "Copy diagnostics" (host info + config + last log).
 
 ### M8.4 Quality
-- [ ] **M8.4.1** Accessibility
+- [x] **M8.4.1** Accessibility
   Labels and roles on all controls, focus rings, full keyboard use of wizard and settings.
 - [ ] **M8.4.2** First-run onboarding
   Detect missing QEMU / firmware / swtpm, show install steps with Copy buttons, re-check button.
@@ -1026,3 +1026,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M8.3.1 · ⌘K command palette: VM pages plus the actions each VM's state allows (start, shut down, console, settings), New VM, Import, Add Existing, Preferences, About this Host; word-start fuzzy matching with keywords; ↑/↓/Enter/Esc, combobox semantics
 2026-12-23 · M8.3.2 · Native menu bar (Jellybean, File, Edit, VM, View, Window, Help) built from data in src-tauri/src/menu.rs; VM items act on the selected VM or the focused console window's VM and are enabled per its state; View → Toggle Sidebar (⌃⌘S, also in wide windows); Help → Keyboard Shortcuts dialog. Menu bar not inspected visually (no System Events access); the app starts with it
 2026-12-23 · M8.3.3 · VM page → Logs tab: pick any kept QEMU log (newest first, reloads on start/stop), numbered lines with warnings and errors marked and counted, "Warnings and errors only", open in the Console app; Copy Diagnostics = Jellybean/macOS version, QEMU, accelerators, firmware, vm.toml and the last 200 log lines
+2026-12-23 · M8.4.1 · axe-core checks in the tests over every screen (shell, palette, shortcuts, VM page tabs, settings tabs, wizard steps, Preferences tabs, home/empty states, host info, console, VM list + menu, clone, snapshots, logs); fixed: buttons nested in wizard choices, two h1s, empty listbox, dialog header/footer as page landmarks; arrow keys in radio groups; Escape closes the sidebar overlay; global :focus-visible ring fallback. Colour contrast not checked automatically (jsdom has no layout)

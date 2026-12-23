@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { a11yViolations } from './a11y'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
@@ -85,6 +86,13 @@ describe('VmLogs', () => {
     await w.get('[data-test="log-reload"]').trigger('click')
     await flushPromises()
     expect(commands.readVmLog).toHaveBeenLastCalledWith('a', 'qemu-20261222-090000.log')
+  })
+
+  it('has no axe violations', async () => {
+    const w = mount(VmLogs, { props: { vmId: 'a', state: 'stopped' }, attachTo: document.body })
+    await flushPromises()
+    expect(await a11yViolations(w.element)).toEqual([])
+    w.unmount()
   })
 
   it('says when there are no logs, and copies diagnostics', async () => {

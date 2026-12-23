@@ -15,7 +15,7 @@
     <span v-if="state === 'paused'" class="hero__thumb-badge">Paused</span>
     <div class="hero__body">
       <div class="hero__text">
-        <h1 class="hero__name">{{ name }}</h1>
+        <h2 class="hero__name">{{ name }}</h2>
         <p class="hero__state" data-test="hero-state">
           <MStatusDot :state="state" />
           {{ stateLabel }}

@@ -1,5 +1,5 @@
 <template>
-  <div role="radiogroup" :aria-label="ariaLabel" class="icon-picker">
+  <div role="radiogroup" :aria-label="ariaLabel" class="icon-picker" @keydown="onRadioKeys">
     <button
       v-for="icon in icons"
       :key="icon"
@@ -20,6 +20,7 @@
 </template>
 
 <script lang="ts">
+import { onRadioGroupKeydown } from '../ui/radioGroup'
 import { defineComponent, type PropType } from 'vue'
 import type { OsKind } from '../../bindings'
 import OsIcon from './OsIcon.vue'
@@ -51,6 +52,7 @@ export default defineComponent({
     },
   },
   methods: {
+    onRadioKeys: onRadioGroupKeydown,
     pick(icon: OsIconName) {
       this.$emit('update:modelValue', icon === osIconName(this.os, null) ? null : icon)
     },

@@ -4,6 +4,7 @@ import { createPinia } from 'pinia'
 import GalleryView from '../views/GalleryView.vue'
 import { routes } from '../router'
 import { useToastsStore } from '../stores/toasts'
+import { a11yViolations } from './a11y'
 
 describe('GalleryView', () => {
   it('is routed in dev builds', () => {
@@ -38,5 +39,24 @@ describe('GalleryView', () => {
     const errorToast = w.findAll('button').find((b) => b.text() === 'Error toast')!
     await errorToast.trigger('click')
     expect(useToastsStore(pinia).items[0]?.kind).toBe('error')
+  })
+})
+
+describe('GalleryView accessibility', () => {
+  it('has no axe violations', async () => {
+    const w = mount(GalleryView, { global: { plugins: [createPinia()] }, attachTo: document.body })
+    expect(await a11yViolations(w.element)).toEqual([])
+    w.unmount()
+  })
+})
+
+describe('a11yViolations', () => {
+  it('finds a button without a name', async () => {
+    const el = document.createElement('div')
+    el.innerHTML = '<button type="button"></button>'
+    document.body.appendChild(el)
+    const found = await a11yViolations(el)
+    el.remove()
+    expect(found.some((v) => v.startsWith('button-name'))).toBe(true)
   })
 })

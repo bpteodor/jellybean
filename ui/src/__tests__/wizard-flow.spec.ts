@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { a11yViolations } from './a11y'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -16,7 +17,7 @@ vi.mock('../bindings', () => ({ commands }))
 import NewVmFlow from '../components/wizard/NewVmFlow.vue'
 import { useOpsStore } from '../stores/ops'
 import { useVmsStore } from '../stores/vms'
-import { useWizardStore } from '../stores/wizard'
+import { useWizardStore, WIZARD_STEPS } from '../stores/wizard'
 
 function preset(arch: string, os: string) {
   return {
@@ -65,6 +66,22 @@ beforeEach(async () => {
 
 afterEach(() => {
   document.body.innerHTML = ''
+})
+
+describe('wizard accessibility', () => {
+  it('has no axe violations on any step', async () => {
+    const w = await readyWizard()
+    const flow = mount(NewVmFlow, { attachTo: document.body })
+    await flushPromises()
+    const found: string[] = []
+    for (const step of WIZARD_STEPS) {
+      w.goTo(step.id)
+      await flushPromises()
+      for (const v of await a11yViolations()) found.push(`${step.id}: ${v}`)
+    }
+    expect(found).toEqual([])
+    flow.unmount()
+  })
 })
 
 describe('wizard create', () => {

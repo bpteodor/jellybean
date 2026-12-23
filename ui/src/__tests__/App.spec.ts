@@ -40,6 +40,7 @@ vi.mock('../bindings', () => ({
 import App from '../App.vue'
 import { useLayoutStore } from '../stores/layout'
 import { routes } from '../router'
+import { a11yViolations } from './a11y'
 
 enableAutoUnmount(afterEach)
 
@@ -140,6 +141,24 @@ describe('App', () => {
     wrapper.unmount()
   })
 
+  it('has no axe violations in the shell, the palette and the shortcuts list', async () => {
+    const pinia = createPinia()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    const wrapper = mount(App, { global: { plugins: [pinia, router] }, attachTo: document.body })
+    await router.isReady()
+    await flushPromises()
+    const found = await a11yViolations()
+    menu.handler!({ payload: { action: 'view.palette' } })
+    await flushPromises()
+    found.push(...(await a11yViolations()).map((v) => `palette: ${v}`))
+    menu.handler!({ payload: { action: 'view.palette' } })
+    menu.handler!({ payload: { action: 'help.shortcuts' } })
+    await flushPromises()
+    found.push(...(await a11yViolations()).map((v) => `shortcuts: ${v}`))
+    expect(found).toEqual([])
+    wrapper.unmount()
+  })
+
   it('has no debug pages any more', () => {
     expect(routes.map((r) => r.path)).not.toContain('/library')
     expect(routes.map((r) => r.path)).not.toContain('/host')
@@ -162,6 +181,11 @@ describe('App', () => {
       expect(sidebar.isVisible()).toBe(true)
       expect(sidebar.classes()).toContain('sidebar--overlay')
       await wrapper.get('[data-test="scrim"]').trigger('click')
+      expect(sidebar.isVisible()).toBe(false)
+      await wrapper.get('[data-test="sidebar-toggle"]').trigger('click')
+      expect(sidebar.isVisible()).toBe(true)
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      await flushPromises()
       expect(sidebar.isVisible()).toBe(false)
       wrapper.unmount()
     } finally {

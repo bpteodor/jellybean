@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { a11yViolations } from './a11y'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -90,5 +91,25 @@ describe('HomeView', () => {
     commands.hostInfo.mockResolvedValue(host({}))
     const { w } = await mountHome()
     expect(w.get('[data-test="home-select"]').text()).toContain('2 virtual machines')
+  })
+})
+
+describe('HomeView accessibility', () => {
+  it('has no axe violations in the empty, missing-QEMU and old-QEMU states', async () => {
+    const found: string[] = []
+    const cases: [string, Partial<HostInfo_Serialize>][] = [
+      ['no-vms', {}],
+      ['no-qemu', { qemu_found: false, install_hint: 'brew install qemu' }],
+      ['old-qemu', { version_supported: false, install_hint: 'brew upgrade qemu' }],
+    ]
+    for (const [name, over] of cases) {
+      commands.listVms.mockResolvedValue([])
+      commands.hostInfo.mockResolvedValue(host(over))
+      const { w } = await mountHome()
+      document.body.appendChild(w.element)
+      for (const v of await a11yViolations(w.element)) found.push(`${name}: ${v}`)
+      w.unmount()
+    }
+    expect(found).toEqual([])
   })
 })

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { a11yViolations } from './a11y'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
@@ -106,6 +107,21 @@ describe('console window', () => {
       win.close = h
       return () => {}
     })
+  })
+
+  it('has no axe violations, stopped and with the terminal', async () => {
+    const found: string[] = []
+    const stopped = mount(ConsoleApp, { props: { vmId: 'a' }, attachTo: document.body })
+    await flushPromises()
+    found.push(...(await a11yViolations(stopped.element)).map((v) => `stopped: ${v}`))
+    stopped.unmount()
+    commands.listVms.mockResolvedValue([entry('x86_64', false)])
+    setActivePinia(createPinia())
+    const term = mount(ConsoleApp, { props: { vmId: 'a' }, attachTo: document.body })
+    await flushPromises()
+    found.push(...(await a11yViolations(term.element)).map((v) => `terminal: ${v}`))
+    term.unmount()
+    expect(found).toEqual([])
   })
 
   it('reads its VM from the window label', () => {

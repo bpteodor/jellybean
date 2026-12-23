@@ -15,6 +15,15 @@ const commands = vi.hoisted(() => ({
   openVmLog: vi.fn().mockResolvedValue(null),
   serialTail: vi.fn().mockResolvedValue(null),
   serialUntail: vi.fn().mockResolvedValue(null),
+  vmLogs: vi
+    .fn()
+    .mockResolvedValue([
+      { name: 'qemu-20261223-100000.log', started: '2026-12-23T10:00:00Z', size: 9 },
+    ]),
+  readVmLog: vi.fn().mockResolvedValue({
+    text: '# Started\nqemu: warning: x\nok\n',
+    truncated: false,
+  }),
   hostInfo: vi.fn().mockResolvedValue({
     host_arch: 'aarch64',
     guests: [{ arch: 'x86_64', binary: '/q', accelerators: ['tcg'], native: false }],
@@ -28,6 +37,7 @@ import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
 import VmDetailView from '../views/VmDetailView.vue'
 import { useVmsStore } from '../stores/vms'
 import { useToastsStore } from '../stores/toasts'
+import { a11yViolations } from './a11y'
 import { useSettingsStore } from '../stores/settings'
 import { useLayoutStore } from '../stores/layout'
 
@@ -276,6 +286,20 @@ describe('VmDetailView', () => {
     await flushPromises()
     expect(commands.serialUntail).toHaveBeenCalledWith('a')
     w.unmount()
+  })
+
+  it('has no axe violations on any tab', async () => {
+    await mountDetail()
+    const found: string[] = []
+    const tabs = [
+      ...document.querySelectorAll<HTMLElement>('[aria-label="VM sections"] [role="tab"]'),
+    ]
+    for (const tab of tabs) {
+      tab.click()
+      await flushPromises()
+      for (const v of await a11yViolations()) found.push(`${tab.textContent?.trim()}: ${v}`)
+    }
+    expect(found).toEqual([])
   })
 
   it('has the settings as a tab between Overview and Snapshots', async () => {

@@ -40,3 +40,10 @@ h3,
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-display);
 }
+
+/* Keyboard focus: every focusable element shows the ring unless its component draws its own
+   (`:where` keeps this rule's specificity at zero). */
+:where(button, a[href], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
