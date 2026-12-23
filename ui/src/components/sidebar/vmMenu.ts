@@ -13,7 +13,7 @@ export type VmAction =
   | 'finder'
   | 'delete'
 
-/** The VM context menu for a VM in `state`. Edit and Clone wait for the settings editor (M4). */
+/** The VM context menu for a VM in `state`. Clone waits for M4; settings need a stopped VM. */
 export function vmMenuItems(state: DotState): MenuItem[] {
   const stopped = state === 'stopped' || state === 'crashed'
   const running = state === 'running'
@@ -25,7 +25,7 @@ export function vmMenuItems(state: DotState): MenuItem[] {
       ? { id: 'resume', label: 'Resume' }
       : { id: 'pause', label: 'Pause', disabled: !running },
     { id: 'sep1', separator: true },
-    { id: 'edit', label: 'Edit Settings…', disabled: true },
+    { id: 'edit', label: 'Edit Settings…', disabled: !stopped },
     { id: 'clone', label: 'Clone…', disabled: true },
     { id: 'attachIso', label: 'Attach ISO…', disabled: !stopped },
     { id: 'importDisk', label: 'Import Disk…', disabled: !stopped },

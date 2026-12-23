@@ -48,6 +48,16 @@
             Reset
           </MButton>
           <MButton
+            v-if="!canForceStop"
+            size="sm"
+            variant="ghost"
+            data-test="hero-settings"
+            @click="$emit('settings')"
+          >
+            <template #icon><SlidersHorizontal /></template>
+            Settings
+          </MButton>
+          <MButton
             v-if="canForceStop"
             size="sm"
             :variant="forceStopSuggested ? 'danger' : 'ghost'"
@@ -79,7 +89,7 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
-import { Pause, Play, RotateCcw, Square, Zap } from 'lucide-vue-next'
+import { Pause, Play, RotateCcw, SlidersHorizontal, Square, Zap } from 'lucide-vue-next'
 import type { Arch, OsKind } from '../../bindings'
 import OsIcon from '../art/OsIcon.vue'
 import { STATE_LABEL } from '../../vmState'
@@ -90,7 +100,18 @@ import MStatusDot, { type DotState } from '../ui/MStatusDot.vue'
 /** Top card of the VM page: screen area (OS art for now), name, state and the big power button. */
 export default defineComponent({
   name: 'VmHero',
-  components: { MButton, MCard, MStatusDot, OsIcon, Pause, Play, RotateCcw, Square, Zap },
+  components: {
+    MButton,
+    MCard,
+    MStatusDot,
+    OsIcon,
+    Pause,
+    Play,
+    RotateCcw,
+    SlidersHorizontal,
+    Square,
+    Zap,
+  },
   props: {
     name: { type: String, required: true },
     arch: { type: String as PropType<Arch>, required: true },
@@ -104,7 +125,7 @@ export default defineComponent({
     /** The last shutdown timed out: highlight Force stop. */
     forceStopSuggested: { type: Boolean, default: false },
   },
-  emits: ['start', 'stop', 'pause', 'resume', 'reset', 'force-stop'],
+  emits: ['start', 'stop', 'pause', 'resume', 'reset', 'force-stop', 'settings'],
   computed: {
     stateLabel(): string {
       return STATE_LABEL[this.state]

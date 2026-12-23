@@ -46,6 +46,8 @@ export const useLayoutStore = defineStore('layout', {
     /** App-level dialogs. */
     newVmOpen: false,
     hostOpen: false,
+    /** The VM whose settings dialog is open. */
+    settingsVmId: null as string | null,
   }),
   getters: {
     narrow: (state): boolean => state.windowWidth < NARROW_BELOW,
@@ -79,6 +81,9 @@ export const useLayoutStore = defineStore('layout', {
     },
     openNewVm(open = true) {
       this.newVmOpen = open
+    },
+    openSettings(id: string | null) {
+      this.settingsVmId = id
     },
     openHost(open = true) {
       this.hostOpen = open

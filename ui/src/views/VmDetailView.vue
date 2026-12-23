@@ -22,6 +22,7 @@
         @resume="act('resume')"
         @reset="confirming = 'reset'"
         @force-stop="confirming = 'force-stop'"
+        @settings="openSettings(config.id)"
       />
       <VmCrashPanel
         v-if="crash"
@@ -57,6 +58,7 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
+import { useLayoutStore } from '../stores/layout'
 import { attempt } from '../notify'
 import { runVmAction, type RunAction } from '../vmActions'
 import SerialPanel from '../components/SerialPanel.vue'
@@ -153,6 +155,7 @@ export default defineComponent({
   },
   methods: {
     ...mapActions(useVmsStore, ['ensureLoaded', 'ensureHost', 'saveNotes', 'openLog']),
+    ...mapActions(useLayoutStore, ['openSettings']),
     async openFullLog() {
       await attempt('Could not open the log', () => this.openLog(this.id))
     },

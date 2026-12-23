@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.fix.1 |
+| Last completed subtask | M3.fix.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -355,7 +355,8 @@ Goal: the real main window — sidebar list and detail page — replacing the de
 ### M3.2 Window layout
 - [x] **M3.2.1** Title bar
   macOS overlay title bar (traffic lights over the sidebar); toolbar row with New VM, Start, Stop, Settings.
-  NOTE: until M4, New VM opens a short create form in a dialog (M3.5.5) and Settings stays disabled.
+  NOTE: until M4, New VM opens a short create form in a dialog (M3.5.5); Settings opens the stopped-VM
+  settings dialog (M3.fix.2).
 - [x] **M3.2.2** Split layout
   Resizable sidebar (200–360 px, width persisted) + main pane; sidebar collapses under 700 px window width.
 - [x] **M3.2.3** Empty state
@@ -368,7 +369,7 @@ Goal: the real main window — sidebar list and detail page — replacing the de
   Filter field (name/OS/arch); sort by name, last used, or status.
 - [x] **M3.3.3** Context menu
   Start, Stop, Pause, Edit, Clone, Show in Finder, Delete — items disabled per state.
-  NOTE: Edit and Clone stay disabled until the settings editor and clone exist (M4.4, M4.5.1).
+  NOTE: Clone stays disabled until M4.5.1; Edit Settings… opens the settings dialog (M3.fix.2).
 - [x] **M3.3.4** Keyboard navigation
   Arrow keys move selection, Enter starts the VM, ⌫ asks to delete.
 
@@ -408,7 +409,7 @@ User review comments (2026-12-23): "the VM configurations should be editable whe
 - [x] **M3.fix.1** Rename only when stopped
   `rename_vm` is refused with `Busy` while the VM runs, like `update_vm` (settings are editable only
   when the VM is not started); test.
-- [ ] **M3.fix.2** Edit Settings dialog
+- [x] **M3.fix.2** Edit Settings dialog
   "Edit Settings…" (context menu, toolbar Settings, VM page) opens a dialog for a stopped VM:
   General (name, OS), System (cores, memory, firmware, accelerator, machine, CPU model), Drives
   (interface, eject CD), Display (device, VNC), Network (mode, NIC model). Saves via `update_vm`
@@ -851,3 +852,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.6.1 · README: The main window (sidebar search/sort/context menu/keyboard, toolbar, VM page, speed badge, notes, empty states) with docs/img/main-window.png, Check your host via About this host, Creating a VM (New VM form until M4, Import Disk…), Starting, pausing and stopping a VM (markers removed), Trying it with a small Linux, Delete via the context menu; Library-page preview sections removed
 2026-12-22 · M3 COMPLETE · awaiting review — see docs/reviews/M3.md
 2026-12-23 · M3.fix.1 · rename_vm is refused with Busy while the VM runs (settings, name included, are editable only when the VM is not started); renaming to the same name stays fine; test
+2026-12-23 · M3.fix.2 · Edit Settings dialog for stopped VMs, opened from the context menu, the toolbar Settings button and the VM page: General (name, OS), System (cores, memory, firmware, acceleration, machine, CPU model), Drives (interface, eject CD), Display (device, VNC), Network (mode, card); saves via update_vm then rename_vm, validation errors inline, read-only while the VM runs; tests

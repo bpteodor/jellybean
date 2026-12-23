@@ -45,8 +45,12 @@
         :title="pageTitle"
         :can-start="selectedState !== null && isStoppedState(selectedState)"
         :can-stop="selectedState === 'running' || selectedState === 'paused'"
-        settings-disabled-reason="coming with the settings editor"
+        :can-edit-settings="selectedState !== null && isStoppedState(selectedState)"
+        :settings-disabled-reason="
+          selectedState === null ? 'select a VM first' : 'shut the VM down first'
+        "
         @new-vm="newVm"
+        @settings="openSettings(selectedId)"
         @start="startSelected"
         @stop="stopSelected"
       >
@@ -69,6 +73,7 @@
     </div>
     <NewVmDialog :open="newVmOpen" @update:open="openNewVm" />
     <HostDialog :open="hostOpen" @update:open="openHost" />
+    <VmSettingsDialog :vm-id="settingsVmId" @close="openSettings(null)" />
     <MToastStack />
   </div>
 </template>
@@ -87,6 +92,7 @@ import { Info, PanelLeft } from 'lucide-vue-next'
 import HostDialog from './components/shell/HostDialog.vue'
 import NewVmDialog from './components/shell/NewVmDialog.vue'
 import OpsIndicator from './components/shell/OpsIndicator.vue'
+import VmSettingsDialog from './components/settings/VmSettingsDialog.vue'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
 import MToastStack from './components/ui/MToastStack.vue'
 import { isMac } from './platform'
@@ -113,6 +119,7 @@ export default defineComponent({
     OpsIndicator,
     PanelLeft,
     SidebarResizer,
+    VmSettingsDialog,
     VmSidebarList,
   },
   data() {
@@ -133,6 +140,7 @@ export default defineComponent({
       'sidebarVisible',
       'newVmOpen',
       'hostOpen',
+      'settingsVmId',
     ]),
     ...mapState(useVmsStore, ['runOf', 'selectedId', 'selected']),
     selectedName(): string | null {
@@ -175,6 +183,7 @@ export default defineComponent({
       'toggleOverlay',
       'openNewVm',
       'openHost',
+      'openSettings',
     ]),
     onResize() {
       this.setWindowWidth(window.innerWidth)

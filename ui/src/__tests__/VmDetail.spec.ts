@@ -39,6 +39,8 @@ describe('VmHero', () => {
     expect(stopped.classes()).toContain('hero--arm')
     await stopped.get('[data-test="hero-power"]').trigger('click')
     expect(stopped.emitted('start')).toHaveLength(1)
+    await stopped.get('[data-test="hero-settings"]').trigger('click')
+    expect(stopped.emitted('settings')).toHaveLength(1)
 
     const running = mount(VmHero, { props: { ...base, state: 'running', detail: 'Native · HVF' } })
     const power = running.get('[data-test="hero-power"]')
@@ -48,6 +50,7 @@ describe('VmHero', () => {
     await running.get('[data-test="hero-pause"]').trigger('click')
     await running.get('[data-test="hero-reset"]').trigger('click')
     await running.get('[data-test="hero-force-stop"]').trigger('click')
+    expect(running.find('[data-test="hero-settings"]').exists()).toBe(false)
     expect(Object.keys(running.emitted())).toEqual(
       expect.arrayContaining(['stop', 'pause', 'reset', 'force-stop']),
     )
