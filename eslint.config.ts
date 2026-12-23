@@ -6,7 +6,14 @@ export default defineConfigWithVueTs(
   { name: 'app/files', files: ['ui/**/*.{ts,mts,vue}'] },
   {
     name: 'app/ignores',
-    ignores: ['**/dist/**', 'target/**', 'src-tauri/**', 'ui/src/bindings.ts'],
+    ignores: [
+      '**/dist/**',
+      'target/**',
+      'src-tauri/**',
+      'ui/src/bindings.ts',
+      'test-results/**',
+      'playwright-report/**',
+    ],
   },
   pluginVue.configs['flat/recommended'],
   vueTsConfigs.recommended,

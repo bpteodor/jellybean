@@ -14,7 +14,8 @@
     "typecheck": "vue-tsc --noEmit -p ui",
     "test": "vitest run",
     "lint:rust": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings",
-    "format:rust": "cargo fmt --all"
+    "format:rust": "cargo fmt --all",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",
@@ -32,6 +33,7 @@
     "vue-router": "^4.6.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tauri-apps/cli": "^2.13.1",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/eslint-config-prettier": "^10.2.0",

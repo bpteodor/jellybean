@@ -6,3 +6,5 @@ src-tauri/icons/
 package-lock.json
 ui/src/bindings.ts
 *.md
+test-results/
+playwright-report/

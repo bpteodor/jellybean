@@ -29,4 +29,8 @@ npm run --silent typecheck
 step "vitest"
 npx vitest run
 
+step "playwright (UI end to end, WebKit)"
+npx playwright install webkit >/dev/null
+npx playwright test
+
 printf '\n\033[1;32mAll checks passed.\033[0m\n'

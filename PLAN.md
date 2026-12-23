@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M8** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M8.4.2 |
+| Last completed subtask | M8.4.3 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -760,8 +760,11 @@ Goal: a comfortable everyday app.
   Labels and roles on all controls, focus rings, full keyboard use of wizard and settings.
 - [x] **M8.4.2** First-run onboarding
   Detect missing QEMU / firmware / swtpm, show install steps with Copy buttons, re-check button.
-- [ ] **M8.4.3** UI end-to-end tests
+- [x] **M8.4.3** UI end-to-end tests
   WebDriver (tauri-driver) or Playwright against the dev build: create VM, edit, delete.
+  NOTE: tauri-driver has no macOS support (WKWebView has no WebDriver), so this is Playwright in
+  WebKit against the Vite dev server with a fake in-memory backend (e2e/fake-backend.js); the
+  Rust side is covered by its own tests and the real-QEMU suites.
 
 ### M8.5 Docs
 - [ ] **M8.5.1** README update
@@ -1028,3 +1031,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M8.3.3 · VM page → Logs tab: pick any kept QEMU log (newest first, reloads on start/stop), numbered lines with warnings and errors marked and counted, "Warnings and errors only", open in the Console app; Copy Diagnostics = Jellybean/macOS version, QEMU, accelerators, firmware, vm.toml and the last 200 log lines
 2026-12-23 · M8.4.1 · axe-core checks in the tests over every screen (shell, palette, shortcuts, VM page tabs, settings tabs, wizard steps, Preferences tabs, home/empty states, host info, console, VM list + menu, clone, snapshots, logs); fixed: buttons nested in wizard choices, two h1s, empty listbox, dialog header/footer as page landmarks; arrow keys in radio groups; Escape closes the sidebar overlay; global :focus-visible ring fallback. Colour contrast not checked automatically (jsdom has no layout)
 2026-12-23 · M8.4.2 · Setup checklist on the home page: QEMU (missing / too old), UEFI firmware (missing → brew reinstall qemu), swtpm (optional, Windows 11), each with its install command + Copy and one Check again; blocks the home page while something required is missing; on first run (no VMs) lists optional tools still to install
+2026-12-23 · M8.4.3 · Playwright (WebKit) end-to-end test: create a VM with the wizard, rename it and set 2 cores in Settings, Move to Trash; fake backend with fixtures generated from jellybean-core presets; `npm run e2e`, part of scripts/check.sh
