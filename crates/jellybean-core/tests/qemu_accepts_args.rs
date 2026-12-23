@@ -62,6 +62,8 @@ fn qemu_accepts_every_preset() {
                 accel,
                 firmware: &host.firmware,
                 extra_args: "",
+                // Real ports, so QEMU also checks the screen devices and `-vnc`.
+                console: Some(jellybean_core::runner::ports::allocate(&[]).unwrap()),
             };
             let mut args = build_args(&vm, &ctx).unwrap();
             // Paused, with a second monitor on stdin to quit right away.

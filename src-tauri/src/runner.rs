@@ -7,7 +7,8 @@ use jellybean_core::host::HostInfo;
 use jellybean_core::library::Bundle;
 use jellybean_core::qemu::{build_args, pick_accel, AccelChoice, LaunchContext};
 use jellybean_core::runner::{
-    lock, LaunchSpec, ShutdownOutcome, Supervisor, VmState, VmStateEvent, SHUTDOWN_TIMEOUT,
+    lock, ports::allocate as console_ports, LaunchSpec, ShutdownOutcome, Supervisor, VmState,
+    VmStateEvent, SHUTDOWN_TIMEOUT,
 };
 use jellybean_core::{Error, Result};
 use serde::Serialize;
@@ -196,6 +197,12 @@ fn preview(config: &VmConfig, dir: &std::path::Path, spec: &LaunchSpec) -> Resul
             accel: accel.clone(),
             firmware: &spec.firmware,
             extra_args: &spec.extra_args,
+            // What a start right now would get.
+            console: if config.display.vnc {
+                Some(console_ports(&[])?)
+            } else {
+                None
+            },
         },
     )?;
     Ok(CommandPreview {

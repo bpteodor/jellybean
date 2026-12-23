@@ -11,6 +11,7 @@ use super::AccelChoice;
 use crate::config::{Drive, DriveInterface, DriveKind, Firmware, NetworkMode, Protocol};
 use crate::host::{FirmwareInfo, FirmwareRole};
 use crate::library::EFI_VARS_FILE;
+use crate::runner::ConsolePorts;
 use crate::{Arch, Error, Result, VmConfig};
 
 /// QMP socket, relative to the bundle.
@@ -32,6 +33,9 @@ pub struct LaunchContext<'a> {
     /// The user's "advanced" QEMU arguments, in shell syntax (`-device foo,bar=1 -s`).
     /// They are split with shell quoting rules and appended last, never run by a shell.
     pub extra_args: &'a str,
+    /// Where to serve the screen (VNC and its WebSocket). `None` serves no screen,
+    /// whatever `[display] vnc` says: the VM runs headless.
+    pub console: Option<ConsolePorts>,
 }
 
 /// Builds the arguments (without the binary) to start `vm`.
@@ -43,7 +47,9 @@ pub fn build_args(vm: &VmConfig, ctx: &LaunchContext) -> Result<Vec<String>> {
         Arch::X86_64 => x86_64_machine(&mut a, vm, ctx)?,
         Arch::Aarch64 => aarch64_machine(&mut a, vm, ctx)?,
     }
-    drives(&mut a, vm)?;
+    let mut buses = Buses::new(vm);
+    drives(&mut a, vm, &mut buses)?;
+    display(&mut a, vm, ctx, &mut buses);
     network(&mut a, vm);
     a.0.extend(split_extra_args(ctx.extra_args)?);
     Ok(a.0)
@@ -204,8 +210,7 @@ fn image_format(path: &Path) -> &'static str {
 ///
 /// The block node is named after the drive id; the device is `dev-<id>`. Disks
 /// without an image are skipped. Empty CD-ROMs get a device with no medium.
-fn drives(a: &mut Args, vm: &VmConfig) -> Result<()> {
-    let mut buses = Buses::new(vm);
+fn drives(a: &mut Args, vm: &VmConfig, buses: &mut Buses) -> Result<()> {
     let ordered = vm
         .drives
         .iter()
@@ -268,6 +273,37 @@ fn drives(a: &mut Args, vm: &VmConfig) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// The screen: the display device from the config, an absolute pointer (USB tablet),
+/// and QEMU's VNC server on 127.0.0.1 with a WebSocket for the console window.
+/// `password=on` locks VNC until the app sets a per-boot password over QMP.
+///
+/// Headless VMs (VNC off, or no ports) get none of this: `-display none` alone.
+fn display(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext, buses: &mut Buses) {
+    let Some(ports) = ctx.console.filter(|_| vm.display.vnc) else {
+        return;
+    };
+    let device = match vm.display.device.trim() {
+        "" if vm.arch == Arch::Aarch64 => "virtio-gpu-pci",
+        "" => "virtio-vga",
+        d => d,
+    };
+    a.opt("-device", format!("{},id=video0", escape_opt(device)));
+    // AArch64 always has a USB keyboard and tablet; x86 has PS/2, whose mouse is
+    // relative, so add a tablet for a pointer that follows the host cursor.
+    if vm.arch == Arch::X86_64 {
+        let bus = buses.usb(a);
+        a.opt("-device", format!("usb-tablet,bus={bus}"));
+    }
+    a.opt(
+        "-vnc",
+        format!(
+            "127.0.0.1:{},websocket=127.0.0.1:{},password=on",
+            ports.vnc_display(),
+            ports.websocket
+        ),
+    );
 }
 
 /// User-mode NAT with the configured port forwards, and the NIC with its fixed MAC.
@@ -381,6 +417,10 @@ pub(crate) mod tests {
             },
             firmware: firmware(),
             extra_args: "",
+            console: Some(ConsolePorts {
+                vnc: 5901,
+                websocket: 5701,
+            }),
         }
     }
 
@@ -544,6 +584,7 @@ pub(crate) mod tests {
         use DriveInterface::*;
         use DriveKind::*;
         let mut v = vm(Arch::X86_64, OsKind::Linux);
+        v.display.vnc = false; // only the drive devices
         v.network.mode = NetworkMode::None;
         v.drives = vec![
             drive("cd0", Cdrom, Sata, Some("/Users/me/Down,loads/alpine.iso")),
@@ -572,6 +613,7 @@ pub(crate) mod tests {
         use DriveInterface::*;
         use DriveKind::*;
         let mut v = vm(Arch::X86_64, OsKind::Other);
+        v.display.vnc = false; // only the drive devices
         v.network.mode = NetworkMode::None;
         v.drives = vec![
             drive("disk0", Disk, Nvme, Some("disks/disk0.qcow2")),
@@ -606,6 +648,7 @@ pub(crate) mod tests {
         use DriveInterface::*;
         use DriveKind::*;
         let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.display.vnc = false; // only the drive devices
         v.network.mode = NetworkMode::None;
         v.drives = vec![
             drive("disk0", Disk, Sata, Some("disks/disk0.qcow2")),
@@ -648,6 +691,7 @@ pub(crate) mod tests {
     fn user_network_with_port_forwards() {
         use crate::config::PortForward;
         let mut v = vm(Arch::X86_64, OsKind::Windows);
+        v.display.vnc = false; // only the drive devices
         v.drives.clear();
         v.network.mac = "52:54:00:12:34:56".into();
         v.network.port_forwards = vec![
@@ -694,6 +738,84 @@ pub(crate) mod tests {
         );
         c.extra_args = "-device 'oops";
         assert!(matches!(build_args(&v, &c), Err(Error::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn vnc_screen_on_aarch64() {
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.display.vnc = true;
+        v.display.device = "ramfb".into();
+        let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        assert_eq!(
+            value(&args, "-vnc"),
+            "127.0.0.1:1,websocket=127.0.0.1:5701,password=on"
+        );
+        let devices = all(&args, "-device");
+        assert!(
+            devices.contains(&"ramfb,id=video0".to_owned()),
+            "{devices:?}"
+        );
+        // The USB keyboard and tablet are there anyway; no second tablet.
+        assert_eq!(
+            devices
+                .iter()
+                .filter(|d| d.starts_with("usb-tablet"))
+                .count(),
+            1
+        );
+        assert_eq!(value(&args, "-display"), "none");
+    }
+
+    #[test]
+    fn vnc_screen_on_x86_adds_a_tablet() {
+        let mut v = vm(Arch::X86_64, OsKind::Linux);
+        v.display.vnc = true;
+        v.display.device = "virtio-vga".into();
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        let devices = all(&args, "-device");
+        assert!(
+            devices.contains(&"virtio-vga,id=video0".to_owned()),
+            "{devices:?}"
+        );
+        assert!(
+            devices.contains(&"qemu-xhci,id=usb".to_owned()),
+            "{devices:?}"
+        );
+        assert!(
+            devices.contains(&"usb-tablet,bus=usb.0".to_owned()),
+            "{devices:?}"
+        );
+        assert!(value(&args, "-vnc").starts_with("127.0.0.1:1,"));
+    }
+
+    #[test]
+    fn empty_display_device_gets_a_default() {
+        for (arch, want) in [
+            (Arch::Aarch64, "virtio-gpu-pci,id=video0"),
+            (Arch::X86_64, "virtio-vga,id=video0"),
+        ] {
+            let mut v = vm(arch, OsKind::Linux);
+            v.display.vnc = true;
+            v.display.device = " ".into();
+            let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+            assert!(all(&args, "-device").contains(&want.to_owned()), "{arch:?}");
+        }
+    }
+
+    #[test]
+    fn headless_without_vnc_or_ports() {
+        let mut v = vm(Arch::X86_64, OsKind::Linux);
+        v.display.vnc = false;
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert!(!args.contains(&"-vnc".to_owned()));
+        assert!(!args
+            .iter()
+            .any(|a| a.contains("video0") || a.contains("tablet")));
+        v.display.vnc = true;
+        let mut c = ctx(Accel::Tcg);
+        c.console = None;
+        let args = build_args(&v, &c).unwrap();
+        assert!(!args.contains(&"-vnc".to_owned()));
     }
 
     /// Golden command lines for every preset, native and emulated.

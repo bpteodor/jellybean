@@ -175,18 +175,6 @@ impl Supervisor {
             &spec.accelerators,
             vm.system.accel_pref,
         )?;
-        let args = build_args(
-            vm,
-            &LaunchContext {
-                bundle_dir: &bundle.dir,
-                accel: accel.clone(),
-                firmware: &spec.firmware,
-                extra_args: &spec.extra_args,
-            },
-        )?;
-        std::fs::create_dir_all(bundle.dir.join("run"))?;
-        lock::acquire(&bundle.dir, &vm.name)?;
-        ports::clear(&bundle.dir);
         let console = if vm.display.vnc {
             let taken: Vec<u16> = vms
                 .iter()
@@ -194,12 +182,26 @@ impl Supervisor {
                 .filter_map(|(_, e)| e.console)
                 .flat_map(|c| [c.vnc, c.websocket])
                 .collect();
-            let p = ports::allocate(&taken)?;
-            ports::save(&bundle.dir, &p)?;
-            Some(p)
+            Some(ports::allocate(&taken)?)
         } else {
             None
         };
+        let args = build_args(
+            vm,
+            &LaunchContext {
+                bundle_dir: &bundle.dir,
+                accel: accel.clone(),
+                firmware: &spec.firmware,
+                extra_args: &spec.extra_args,
+                console,
+            },
+        )?;
+        std::fs::create_dir_all(bundle.dir.join("run"))?;
+        lock::acquire(&bundle.dir, &vm.name)?;
+        ports::clear(&bundle.dir);
+        if let Some(p) = &console {
+            ports::save(&bundle.dir, p)?;
+        }
         let (log, file) = logs::new_log(
             &bundle.dir.join("logs"),
             SystemTime::now(),

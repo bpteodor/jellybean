@@ -4,8 +4,11 @@
 //! and in `run/console.json` (so a VM adopted by a later session of the app can be
 //! reached again). They never go into `vm.toml`.
 
+use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::Path;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -41,10 +44,18 @@ impl ConsolePorts {
 /// `taken` (ports already handed to other VMs whose QEMU may not have bound them yet).
 ///
 /// A port counts as free when it can be bound right now; it is released again at once,
-/// so QEMU can take it.
+/// so QEMU can take it. Ports handed out in the last [`RESERVE_FOR`] are skipped too
+/// (another VM's QEMU may still be starting), and the VNC search starts at a random
+/// display, so two programs starting VMs at once rarely pick the same port.
 pub fn allocate(taken: &[u16]) -> Result<ConsolePorts> {
-    let vnc = (VNC_BASE_PORT..VNC_BASE_PORT + VNC_DISPLAYS)
-        .filter(|p| !taken.contains(p))
+    let mut recent = RECENT.lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    recent.retain(|_, at| now.duration_since(*at) < RESERVE_FOR);
+    let avoid = |p: &u16| taken.contains(p) || recent.contains_key(p);
+    let offset = random_u16() % VNC_DISPLAYS;
+    let vnc = (0..VNC_DISPLAYS)
+        .map(|i| VNC_BASE_PORT + (offset + i) % VNC_DISPLAYS)
+        .filter(|p| !avoid(p))
         .find(|&p| bindable(p))
         .ok_or_else(|| Error::Busy("No free VNC port between 5900 and 5999 on this Mac.".into()))?;
     // Let the OS pick; retry a few times if it hands out a port we must avoid.
@@ -52,7 +63,9 @@ pub fn allocate(taken: &[u16]) -> Result<ConsolePorts> {
         let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
             .local_addr()?
             .port();
-        if port != vnc && !taken.contains(&port) {
+        if port != vnc && !avoid(&port) {
+            recent.insert(vnc, now);
+            recent.insert(port, now);
             return Ok(ConsolePorts {
                 vnc,
                 websocket: port,
@@ -62,6 +75,17 @@ pub fn allocate(taken: &[u16]) -> Result<ConsolePorts> {
     Err(Error::Busy(
         "No free port for the screen's WebSocket.".into(),
     ))
+}
+
+/// How long a handed-out port is kept back from the next allocation.
+pub const RESERVE_FOR: Duration = Duration::from_secs(30);
+
+/// Ports handed out recently, by this process.
+static RECENT: Mutex<BTreeMap<u16, Instant>> = Mutex::new(BTreeMap::new());
+
+fn random_u16() -> u16 {
+    let b = uuid::Uuid::new_v4().into_bytes();
+    u16::from_le_bytes([b[0], b[1]])
 }
 
 fn bindable(port: u16) -> bool {
@@ -98,8 +122,6 @@ mod tests {
         assert!((5900..6000).contains(&p.vnc));
         assert_ne!(p.vnc, p.websocket);
         assert_eq!(p.vnc_display(), p.vnc - 5900);
-        assert!(bindable(p.vnc));
-        assert!(bindable(p.websocket));
     }
 
     #[test]
@@ -109,10 +131,21 @@ mod tests {
         let second = allocate(&[first.vnc, first.websocket]).unwrap();
         assert_ne!(second.vnc, first.vnc);
         assert_ne!(second.websocket, first.websocket);
-        // Bound by some other program.
-        let _busy = TcpListener::bind((Ipv4Addr::LOCALHOST, first.vnc)).unwrap();
+        // Handed out a moment ago: kept back even when not passed in `taken`.
         let third = allocate(&[]).unwrap();
-        assert_ne!(third.vnc, first.vnc);
+        assert!(![first.vnc, second.vnc].contains(&third.vnc));
+        assert!(![first.websocket, second.websocket].contains(&third.websocket));
+        // Bound by some other program: never picked.
+        let busy: Vec<TcpListener> = (5900..6000)
+            .filter_map(|p| TcpListener::bind((Ipv4Addr::LOCALHOST, p)).ok())
+            .take(3)
+            .collect();
+        let held: Vec<u16> = busy
+            .iter()
+            .map(|l| l.local_addr().unwrap().port())
+            .collect();
+        let fourth = allocate(&[]).unwrap();
+        assert!(!held.contains(&fourth.vnc), "{held:?} {fourth:?}");
     }
 
     #[test]

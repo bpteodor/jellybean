@@ -111,6 +111,7 @@ async fn start_pause_resume_adopt_quit() {
             accel: accel.clone(),
             firmware: &spec.firmware,
             extra_args: "",
+            console: None,
         },
     )
     .unwrap();
