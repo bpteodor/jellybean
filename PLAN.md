@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M5** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.5.2 |
+| Last completed subtask | M5.6.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -586,7 +586,7 @@ Goal: see and use the guest screen in an app window.
   xterm.js wrapped in `SerialTerminal.vue` as a console-window tab, bridged to the socket through the backend.
 
 ### M5.6 Docs
-- [ ] **M5.6.1** README update
+- [x] **M5.6.1** README update
   README "Using the console": scaling, capturing/releasing the mouse, special keys, clipboard (guest agent install), serial.
 
 ### M5 REVIEW (user)
@@ -944,3 +944,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5.4.4 · clipboard: VMs with a screen get QEMU's qemu-vdagent (clipboard=on) on a virtio-serial com.redhat.spice.0 port; the console copies guest text to the Mac clipboard (noVNC clipboard event → Tauri clipboard plugin) and sends Mac text to the guest when connecting and on window focus, without echoing; real QEMU accepts it on every preset; guest-side check with spice-vdagent left for review
 2026-12-23 · M5.5.1 · interactive serial: the first serial port is a unix socket chardev (run/serial.sock, server, no wait) with logfile=run/serial.log, so the M2 log and Serial tab work unchanged and a terminal can attach any time; real-QEMU test logs in to Alpine on ARM and x86 by typing into the socket
 2026-12-23 · M5.5.2 · Terminal tab: SerialTerminal.vue wraps xterm.js (fit to the pane) and talks to run/serial.sock through new terminal_attach / terminal_send / terminal_detach commands and vm-terminal events (UTF-8 kept whole across reads, close reported); the console window has Screen / Terminal tabs, opens on Terminal for VMs without a screen and keeps the terminal attached in the background; tests
+2026-12-23 · M5.6.1 · README: Using the console (opening it, toolbar table, scaling incl. guest resize, mouse capture and ⌃⌥, physical keys + setting the layout in the guest, Send keys, clipboard with spice-vdagent install commands, Terminal tab, close prompt); M5 marker removed; main-window and bundle sections updated for thumbnails, console and serial socket

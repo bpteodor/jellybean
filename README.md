@@ -112,10 +112,11 @@ setting.</sub>
   **Start** (▷), **Shut down** (□) and **Settings** (the sliders; only for a stopped VM, see
   [Changing VM settings](#changing-vm-settings)).
 - **VM page** — select a VM to see it:
-  - the **screen area** — for now a dark band with the OS mark and a status line such as
-    `> running · native · hvf` (the dashed line moves while the VM runs; the live screen comes with
-    the console in M5) — then the VM's name, its state and, while it runs, **Native · HVF** or
-    **Emulated · TCG**;
+  - the **screen area** — the VM's screen, renewed every 5 seconds while it runs (click it to open
+    the [console](#using-the-console)); after the VM stops its last picture stays, dimmed. A VM that
+    never ran with a screen shows a dark band with the OS mark and a status line such as
+    `> running · native · hvf` instead. Then the VM's name, its state and, while it runs,
+    **Native · HVF** or **Emulated · TCG**;
   - the big round **Start** / **Shut down** button, and **Pause**/**Resume**, **Reset** and
     **Force stop** under the name — or **Settings** while the VM is stopped;
   - the **Overview** tab: a **Specifications** card (architecture and machine, CPU cores, memory,
@@ -190,14 +191,16 @@ of the sidebar shows the copy's progress.
 
 ### Starting, pausing and stopping a VM
 
-Select the VM in the sidebar. VMs run *headless* for now: there is no screen yet (M5), but you can
-watch the guest's serial console in the **Serial** tab.
+Select the VM in the sidebar. A VM with a screen (Settings → Display → **Screen over VNC**, on for
+new VMs) shows it in its own [console window](#using-the-console); every VM also has its serial
+console in the **Serial** tab.
 
 - **Attach an ISO** — right-click the VM → **Attach ISO…** and choose an installer or live ISO. It
   goes into the VM's CD drive (a drive is added if the VM has none). Only possible while the VM is
   stopped; the Specifications card lists it under Drives.
 - **Start** — click the round **Start** button, the toolbar's ▷, or press **Return** in the sidebar.
-  The state goes *Starting…* → *Running*, followed by **Native · HVF** or **Emulated · TCG**.
+  The state goes *Starting…* → *Running*, followed by **Native · HVF** or **Emulated · TCG**, and
+  the VM's console window opens.
 - **Serial** — open the **Serial** tab. It shows the console output live, follows new output and
   stops following while you are scrolled up. **Clear** empties it. A Linux live ISO shows its boot
   messages there and ends with a `login:` prompt.
@@ -237,24 +240,86 @@ They go to `~/.cache/jellybean-test/` (checksums verified), linked as `alpine-vi
 `alpine-virt-x86_64.iso`. Create a Linux VM of either architecture, right-click it →
 **Attach ISO…** and choose the matching file (in the file dialog, press **⇧⌘.** to show hidden
 folders such as `~/.cache`, or **⇧⌘G** and type the path), click **Start** and open the **Serial**
-tab: Alpine prints `localhost login:` after a few seconds. Typing in the serial view comes with the
-console (M5).
+tab: Alpine prints `localhost login:` after a few seconds. The console window shows the same prompt
+on the guest's screen; log in as `root` (no password) there, or in its **Terminal** tab.
 
 `scripts/e2e.sh` boots both ISOs headless without the UI and checks that `login:` appears on the serial
 console (ARM on the hypervisor, x86_64 under TCG; it takes under a minute on an Apple Silicon Mac).
 
 ### Using the console
 
-> 🚧 Planned for M5
+Every VM with a screen has a console window: the guest's screen at full size, with your mouse and
+keyboard. **Starting a VM opens it.** To open it again, right-click the VM → **Open Console**, or
+click the screen picture on the VM's page. The window is titled *“<name> — Jellybean”*, and its
+title bar has the architecture's colour (terracotta for ARM, brown for x86).
 
-Starting a VM opens its console window.
+While the guest boots you see *Connecting…*; if the connection drops (for example when the guest
+switches its display driver), the console reconnects by itself. A stopped VM's console window
+says so and has a **Start** button.
 
-- **Scaling**: Fit to window, 1:1, or Fullscreen (toolbar).
-- **Mouse**: works without capture by default. In capture mode, press **⌃⌥** to release the mouse.
-- **Special keys**: use the keyboard menu to send Ctrl+Alt+Del and combinations macOS would catch.
-- **Clipboard**: install `spice-vdagent` in a Linux guest to copy and paste text between host and guest.
-- **Serial**: the Serial tab shows a text terminal connected to the guest's serial port.
-- Closing the console asks whether to keep the VM running in the background or shut it down.
+**Toolbar** (on the title bar, from left to right):
+
+| Button | What it does |
+|---|---|
+| **Screen** / **Terminal** | Switch between the guest's screen and its serial terminal (see below). |
+| Power | **Shut Down**, **Reset**, or **Force Stop…** (asks first). |
+| Pause / Resume | Freezes the VM and continues it. |
+| ⌃⌥⌦ | Sends Ctrl+Alt+Del. |
+| Keyboard | **Send keys**: combinations the Mac would catch itself, see below. |
+| Camera | **Save screenshot…**: saves the screen as a PNG wherever you choose. |
+| Pointer | **Capture mouse**, see below. |
+| `1280×720` | The guest's current screen resolution. |
+| Fit / 1:1 / Full screen | Scaling, see below. |
+| Sliders | Opens the VM's settings. |
+
+**Scaling** — remembered for each VM:
+
+- **Fit to window** (default) — the screen is scaled to the window. The guest is also asked to
+  switch to the window's size: Linux with the VirtIO GPU display (the default for new VMs) follows
+  as you resize the window. Its text console can't grow beyond the size it booted with, and a
+  desktop can. With *ramfb* or *Standard VGA*, the guest keeps its resolution and is only scaled.
+- **1:1** — one guest pixel per screen pixel. A screen larger than the window gets scroll bars.
+- **Full screen** — the window goes full screen. The title bar hides; move the pointer to the top
+  edge to show it. Leave with the same button or the green window button.
+
+**Mouse** — the pointer works without capturing: the guest's pointer follows yours. This is a
+USB tablet in the guest, so moving out of the window just works. Some guests and games want a
+captured mouse: click **Capture mouse**. Your pointer disappears and moves only the guest's
+pointer. Press **⌃⌥** (Control and Option together) to release it; the toolbar shows that while it
+is captured.
+
+**Keyboard** — keys are sent as *physical* keys, so the guest's own keyboard layout decides what
+they type. Set the layout inside the guest to match your keyboard: in Alpine run
+`setup-keymap de de` (German) or `setup-keymap us us`; Debian's installer asks for it. The
+⌘ key is the guest's Windows/Super key. **Send keys** (the keyboard button) types combinations
+the Mac would handle itself: Ctrl+Alt+Del, Ctrl+Alt+Backspace, Ctrl+Alt+F1 … F7 (Linux text
+consoles), Alt+Tab, Alt+F4, Ctrl+Esc, the Windows key and Print Screen.
+
+**Clipboard** — text copied in the guest lands on the Mac clipboard. Text you copied on the Mac
+goes to the guest when the console window comes to the front. This needs the SPICE agent in the
+guest, running in its desktop session:
+
+```sh
+# Debian / Ubuntu
+sudo apt install spice-vdagent
+# Fedora
+sudo dnf install spice-vdagent
+# Alpine (with a desktop)
+apk add spice-vdagent && rc-update add spice-vdagentd && rc-service spice-vdagentd start
+```
+
+Log out and back in (or reboot) after installing. Only text is shared, not files or images.
+
+**Terminal** — the **Terminal** tab is the guest's first serial port as an interactive terminal:
+the same output as the main window's **Serial** tab, and you can type into it, for example to log in
+to Alpine as `root`. A VM without a screen opens on this tab. The terminal stays connected while
+you look at the screen.
+
+**Closing the console** of a running VM asks:
+- **Keep Running** (the default) — closes the window; the VM goes on in the background.
+- **Shut Down** — presses the guest's power button and closes the window. The main window shows the
+  VM's state.
+- **Cancel** — keeps the window open.
 
 ### Changing VM settings
 
@@ -408,7 +473,8 @@ My Debian.jellybean/
 ├── disks/           # disk images (qcow2), e.g. disk0.qcow2
 ├── efi/vars.qcow2   # UEFI variables (boot entries) for UEFI VMs
 ├── logs/            # QEMU output, one qemu-<date>-<time>.log per start (newest 5 kept)
-└── run/             # qemu.pid and qmp.sock while it runs; serial.log of the last boot
+└── run/             # while it runs: qemu.pid, qmp.sock, serial.sock, console.json (screen ports);
+                     # kept after it stops: serial.log of the last boot, thumb.png (last screen)
 ```
 
 - The folder name is the VM's name. Characters that can't be in a file name (`/`, `:` and similar)
