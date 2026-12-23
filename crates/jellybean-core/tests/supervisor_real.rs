@@ -204,3 +204,105 @@ async fn start_pause_resume_adopt_quit() {
     wait_for(&again, id, VmState::Stopped).await;
     assert!(!again.adopt(&bundle, None), "nothing left to adopt");
 }
+
+/// Swaps discs in a real ARM VM's CD drives (a USB one and an empty one, which is SCSI)
+/// the way the console's CD/DVD menu does, and follows the tray events.
+#[tokio::test]
+async fn swaps_cd_media_while_running() {
+    use jellybean_core::config::{Drive, DriveInterface};
+    use jellybean_core::runner::MediaState;
+    let tmp = tempfile::tempdir().unwrap();
+    let host = HostInfo::detect(&SearchPaths::from_env(None, None), tmp.path());
+    let (Some(img), true) = (
+        host.binaries.img.clone(),
+        host.firmware.missing().is_empty(),
+    ) else {
+        eprintln!("skipped: qemu-img or edk2 firmware not found");
+        return;
+    };
+    let Ok(spec) = LaunchSpec::from_host(&host, Arch::Aarch64) else {
+        eprintln!("skipped: no qemu-system-aarch64");
+        return;
+    };
+    let one = tmp.path().join("one.iso");
+    let two = tmp.path().join("two.iso");
+    std::fs::write(&one, vec![0u8; 64 * 1024]).unwrap();
+    std::fs::write(&two, vec![0u8; 64 * 1024]).unwrap();
+
+    let lib = Library::open(tmp.path().join("VMs")).unwrap();
+    let mut config = preset(Arch::Aarch64, OsKind::Other);
+    config.name = "Discs".into();
+    let mut usb = Drive::new_cdrom("cd0", DriveInterface::Usb);
+    usb.path = Some(one.clone());
+    // Empty: becomes a SCSI CD-ROM.
+    config.drives = vec![usb, Drive::new_cdrom("cd1", DriveInterface::Usb)];
+    config.network.mode = NetworkMode::None;
+    config.display.vnc = false;
+    config.system.memory_mib = 256;
+    config.system.cores = 1;
+    let tools = Tools {
+        qemu_img: Some(QemuImg::new(img)),
+        firmware: host.firmware.clone(),
+    };
+    let limits = HostLimits {
+        cpus: 64,
+        memory_mib: 1 << 20,
+    };
+    let entry = lib.create_vm(&config, None, &tools, limits).unwrap();
+    let id = entry.config.as_ref().unwrap().id;
+    let bundle = lib.find(id).unwrap();
+
+    let sup = Supervisor::new();
+    let mut rx = sup.subscribe_media();
+    sup.start(&bundle, &spec).unwrap();
+    wait_for(&sup, id, VmState::Running).await;
+    let media = |path: Option<&std::path::Path>, d: &str| MediaState {
+        drive_id: d.into(),
+        path: path.map(Into::into),
+        tray_open: false,
+    };
+    let mut seen = next_media(&mut rx).await;
+    seen.sort_by(|a, b| a.drive_id.cmp(&b.drive_id));
+    assert_eq!(seen, [media(Some(&one), "cd0"), media(None, "cd1")]);
+
+    sup.insert_media(id, "cd0", &two).await.unwrap();
+    sup.insert_media(id, "cd1", &one).await.unwrap();
+    sup.eject_media(id, "cd0").await.unwrap();
+    // Tray events arrive as QEMU moves the trays; wait for the final picture.
+    let want = {
+        let mut w = vec![
+            MediaState {
+                drive_id: "cd0".into(),
+                path: None,
+                tray_open: true,
+            },
+            media(Some(&one), "cd1"),
+        ];
+        w.sort_by(|a, b| a.drive_id.cmp(&b.drive_id));
+        w
+    };
+    for _ in 0..20 {
+        let mut m = sup.media(id);
+        m.sort_by(|a, b| a.drive_id.cmp(&b.drive_id));
+        if m == want {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let mut m = sup.media(id);
+    m.sort_by(|a, b| a.drive_id.cmp(&b.drive_id));
+    assert_eq!(m, want);
+
+    sup.kill(id).await.unwrap();
+    assert!(sup.media(id).is_empty());
+}
+
+async fn next_media(
+    rx: &mut tokio::sync::broadcast::Receiver<jellybean_core::runner::VmMediaEvent>,
+) -> Vec<jellybean_core::runner::MediaState> {
+    tokio::time::timeout(Duration::from_secs(5), rx.recv())
+        .await
+        .unwrap()
+        .unwrap()
+        .media
+}

@@ -7,8 +7,8 @@ use jellybean_core::host::HostInfo;
 use jellybean_core::library::Bundle;
 use jellybean_core::qemu::{build_args, pick_accel, AccelChoice, LaunchContext};
 use jellybean_core::runner::{
-    lock, ports::allocate as console_ports, LaunchSpec, ShutdownOutcome, Supervisor, VmState,
-    VmStateEvent, SHUTDOWN_TIMEOUT, THUMB_FILE,
+    lock, ports::allocate as console_ports, LaunchSpec, MediaState, ShutdownOutcome, Supervisor,
+    VmMediaEvent, VmState, VmStateEvent, SHUTDOWN_TIMEOUT, THUMB_FILE,
 };
 use jellybean_core::{Error, Result};
 use serde::Serialize;
@@ -70,6 +70,31 @@ pub async fn forward_states(
             Err(broadcast::error::RecvError::Closed) => return,
         }
     }
+}
+
+/// What is in a running VM's CD drives changed (a disc went in or out, a tray moved).
+/// `media` is empty once the VM stops: the settings show what it starts with.
+#[derive(Debug, Clone, PartialEq, Serialize, Type, Event)]
+#[tauri_specta(event_name = "vm-media")]
+pub struct VmMedia {
+    pub id: Uuid,
+    pub media: Vec<MediaState>,
+}
+
+impl From<VmMediaEvent> for VmMedia {
+    fn from(e: VmMediaEvent) -> Self {
+        VmMedia {
+            id: e.id,
+            media: e.media,
+        }
+    }
+}
+
+/// What is in the CD drives of a running VM, as QEMU reports it (empty while it is
+/// stopped or QMP is not up yet). Changes then arrive as `vm-media` events.
+#[tauri::command]
+pub fn vm_media(state: State<'_, AppState>, id: Uuid) -> Vec<MediaState> {
+    state.supervisor.media(id)
 }
 
 /// A running VM's screen thumbnail was renewed: fetch it with `vm_thumbnail`.

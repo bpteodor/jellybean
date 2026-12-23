@@ -103,6 +103,11 @@ export const commands = {
 	 */
 	vmThumbnail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("vm_thumbnail", { id }, options),
 	/**
+	 * What is in the CD drives of a running VM, as QEMU reports it (empty while it is
+	 * stopped or QMP is not up yet). Changes then arrive as `vm-media` events.
+	 */
+	vmMedia: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<MediaState_Serialize[]>("vm_media", { id }, options),
+	/**
 	 * The state of every VM that ran (or was adopted) in this session, for the UI's first
 	 * load. VMs not listed are Stopped. Changes then arrive as `vm-state` events.
 	 */
@@ -147,6 +152,7 @@ export const commands = {
 export const events = {
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	opProgress: makeEvent<OpProgress, OpProgress>("op-progress"),
+	vmMedia: makeEvent<VmMedia_Serialize, VmMedia_Deserialize>("vm-media"),
 	vmSerial: makeEvent<VmSerial, VmSerial>("vm-serial"),
 	vmState: makeEvent<VmStateChanged_Serialize, VmStateChanged_Deserialize>("vm-state"),
 	vmTerminal: makeEvent<VmTerminal, VmTerminal>("vm-terminal"),
@@ -555,6 +561,29 @@ export type LibraryChanged = {
 	from: string,
 };
 
+/**  One removable drive of a running VM. */
+export type MediaState = MediaState_Serialize | MediaState_Deserialize;
+
+/**  One removable drive of a running VM. */
+export type MediaState_Deserialize = {
+	/**  The drive's id in `vm.toml`, e.g. `cd0`. */
+	drive_id: string,
+	/**  The image in the drive; `None` when it is empty (or the tray is open with no disc). */
+	path?: string | null,
+	/**  The guest (or an eject) opened the tray. */
+	tray_open: boolean,
+};
+
+/**  One removable drive of a running VM. */
+export type MediaState_Serialize = {
+	/**  The drive's id in `vm.toml`, e.g. `cd0`. */
+	drive_id: string,
+	/**  The image in the drive; `None` when it is empty (or the tray is open with no disc). */
+	path: string | null,
+	/**  The guest (or an eject) opened the tray. */
+	tray_open: boolean,
+};
+
 /**  The `[network]` section. */
 export type NetworkConfig = NetworkConfig_Serialize | NetworkConfig_Deserialize;
 
@@ -767,6 +796,30 @@ export type VmEntry_Serialize = {
 	error: string | null,
 	/**  When the VM was last started (UTC, `YYYY-MM-DDTHH:MM:SSZ`), from its newest QEMU log. */
 	last_used: string | null,
+};
+
+/**
+ *  What is in a running VM's CD drives changed (a disc went in or out, a tray moved).
+ *  `media` is empty once the VM stops: the settings show what it starts with.
+ */
+export type VmMedia = VmMedia_Serialize | VmMedia_Deserialize;
+
+/**
+ *  What is in a running VM's CD drives changed (a disc went in or out, a tray moved).
+ *  `media` is empty once the VM stops: the settings show what it starts with.
+ */
+export type VmMedia_Deserialize = {
+	id: string,
+	media: MediaState_Deserialize[],
+};
+
+/**
+ *  What is in a running VM's CD drives changed (a disc went in or out, a tray moved).
+ *  `media` is empty once the VM stops: the settings show what it starts with.
+ */
+export type VmMedia_Serialize = {
+	id: string,
+	media: MediaState_Serialize[],
 };
 
 /**  A starting configuration for the create form. */

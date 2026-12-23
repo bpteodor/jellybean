@@ -36,7 +36,12 @@
       <MTabs v-model="tab" :tabs="tabs" aria-label="VM sections">
         <template #overview>
           <div class="vm-detail__overview">
-            <VmSpecGrid :config="config" :drives="drives[id] ?? null" :speed="speed" />
+            <VmSpecGrid
+              :config="config"
+              :drives="drives[id] ?? null"
+              :cds="cdDrivesOf(id)"
+              :speed="speed"
+            />
             <VmNotes :vm-id="id" :notes="config.notes" :save="saveNotes" />
           </div>
         </template>
@@ -105,7 +110,15 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useVmsStore, ['loaded', 'drives', 'hostInfo', 'runOf', 'entryOf', 'thumbs']),
+    ...mapState(useVmsStore, [
+      'loaded',
+      'drives',
+      'hostInfo',
+      'runOf',
+      'entryOf',
+      'thumbs',
+      'cdDrivesOf',
+    ]),
     entry(): VmEntry | undefined {
       return this.entryOf(this.id)
     },

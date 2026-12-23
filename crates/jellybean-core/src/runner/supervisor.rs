@@ -12,12 +12,11 @@ use specta::Type;
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
+use super::media::{parse_query_block, MediaState, RemovableDevice};
 use super::{lock, logs, ports, ConsoleAccess, ConsolePorts, VmState};
 use crate::host::{Accel, FirmwareInfo, HostInfo};
 use crate::library::Bundle;
-use crate::qemu::{
-    build_args, device_id, image_format, pick_accel, AccelChoice, LaunchContext, QMP_SOCKET,
-};
+use crate::qemu::{build_args, image_format, pick_accel, AccelChoice, LaunchContext, QMP_SOCKET};
 use crate::{Arch, Error, Result};
 
 /// What starting a VM needs to know about the host.
@@ -71,6 +70,14 @@ pub struct VmStateEvent {
     pub accel: Option<AccelChoice>,
 }
 
+/// What is in a VM's CD drives changed (a disc went in or out, a tray moved). Sent to
+/// every [`Supervisor::subscribe_media`]r; empty once the VM stops.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct VmMediaEvent {
+    pub id: Uuid,
+    pub media: Vec<MediaState>,
+}
+
 /// How long a graceful shutdown waits for the guest by default.
 pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -120,6 +127,8 @@ struct Entry {
     console: Option<ConsolePorts>,
     /// This boot's VNC password, once QMP has set it.
     console_password: Option<String>,
+    /// The CD drives as QEMU last reported them.
+    media: Vec<RemovableDevice>,
 }
 
 impl Entry {
@@ -134,6 +143,7 @@ impl Entry {
             run: 0,
             console: None,
             console_password: None,
+            media: Vec::new(),
         }
     }
 
@@ -153,6 +163,7 @@ pub struct Supervisor {
     events: broadcast::Sender<VmStateEvent>,
     /// The id of a VM whose `run/thumb.png` was just renewed.
     thumbs: broadcast::Sender<Uuid>,
+    media: broadcast::Sender<VmMediaEvent>,
 }
 
 impl Default for Supervisor {
@@ -161,6 +172,7 @@ impl Default for Supervisor {
             vms: Arc::default(),
             events: broadcast::channel(64).0,
             thumbs: broadcast::channel(64).0,
+            media: broadcast::channel(64).0,
         }
     }
 }
@@ -178,6 +190,20 @@ impl Supervisor {
     /// Every renewed screen thumbnail (the VM's id), as it happens.
     pub fn subscribe_thumbnails(&self) -> broadcast::Receiver<Uuid> {
         self.thumbs.subscribe()
+    }
+
+    /// Every change of a VM's CD drives, as it happens.
+    pub fn subscribe_media(&self) -> broadcast::Receiver<VmMediaEvent> {
+        self.media.subscribe()
+    }
+
+    /// What is in the VM's CD drives, while it runs and QMP is up (else empty).
+    pub fn media(&self, id: Uuid) -> Vec<MediaState> {
+        self.lock()
+            .get(&id)
+            .filter(|e| e.state.is_active())
+            .map(|e| e.media.iter().map(|d| d.media.clone()).collect())
+            .unwrap_or_default()
     }
 
     /// Starts QEMU for `bundle`. QEMU runs in the bundle folder with stdout and stderr
@@ -251,6 +277,7 @@ impl Supervisor {
         entry.qmp = None;
         entry.console = console;
         entry.console_password = None;
+        entry.media.clear();
         entry.run += 1;
         let run = entry.run;
         let _ = self.events.send(entry.event(vm.id));
@@ -285,6 +312,7 @@ impl Supervisor {
         entry.qmp = None;
         entry.console = ports::load(&bundle.dir);
         entry.console_password = None;
+        entry.media.clear();
         entry.run += 1;
         let run = entry.run;
         let _ = self.events.send(entry.event(id));
@@ -333,18 +361,21 @@ impl Supervisor {
         if let Ok(status) = qmp.query_status().await {
             self.update(id, run, run_state(&status));
         }
+        self.refresh_media(id, run, &qmp).await;
         loop {
             match events.recv().await {
                 Ok(ev) => match ev.name.as_str() {
                     "STOP" => self.update(id, run, VmState::Paused),
                     "RESUME" => self.update(id, run, VmState::Running),
                     "SHUTDOWN" => self.update(id, run, VmState::Stopping),
+                    "DEVICE_TRAY_MOVED" => self.refresh_media(id, run, &qmp).await,
                     _ => {}
                 },
                 Err(broadcast::error::RecvError::Lagged(_)) => {
                     if let Ok(s) = qmp.query_status().await {
                         self.update(id, run, run_state(&s));
                     }
+                    self.refresh_media(id, run, &qmp).await;
                 }
                 Err(broadcast::error::RecvError::Closed) => break,
             }
@@ -360,6 +391,28 @@ impl Supervisor {
                 }
             }
             self.ended(id, run, VmState::Stopped);
+        }
+    }
+
+    /// Reads the CD drives from QEMU (`query-block`) and announces them when they changed.
+    async fn refresh_media(&self, id: Uuid, run: u64, qmp: &Qmp) {
+        let Ok(reply) = qmp.execute("query-block", None).await else {
+            return;
+        };
+        let devices = parse_query_block(&reply);
+        let mut vms = self.lock();
+        let Some(e) = vms
+            .get_mut(&id)
+            .filter(|e| e.run == run && e.state.is_active())
+        else {
+            return;
+        };
+        if e.media != devices {
+            e.media = devices;
+            let _ = self.media.send(VmMediaEvent {
+                id,
+                media: e.media.iter().map(|d| d.media.clone()).collect(),
+            });
         }
     }
 
@@ -395,6 +448,10 @@ impl Supervisor {
         entry.console = None;
         entry.console_password = None;
         entry.stop_requested = false;
+        if !entry.media.is_empty() {
+            entry.media.clear();
+            let _ = self.media.send(VmMediaEvent { id, media: vec![] });
+        }
         if entry.state.transition(state).is_ok() {
             let _ = self.events.send(entry.event(id));
         }
@@ -566,19 +623,19 @@ impl Supervisor {
 
     /// Puts the image at `image` in the guest's CD drive `drive_id` (QMP
     /// `blockdev-change-medium`), replacing any disc. The caller checks the drive is a
-    /// CD-ROM; QEMU refuses ids it does not know.
+    /// CD-ROM.
     pub async fn insert_media(&self, id: Uuid, drive_id: &str, image: &Path) -> Result<()> {
         let qmp = self.qmp_in(id, MEDIA_STATES, "change the disc of")?;
-        Ok(qmp
-            .change_medium(&device_id(drive_id), image, image_format(image))
-            .await?)
+        let qdev = media_device(&qmp, drive_id).await?;
+        Ok(qmp.change_medium(&qdev, image, image_format(image)).await?)
     }
 
     /// Takes the disc out of the guest's CD drive `drive_id` (QMP `eject`, forced: a
     /// guest that locked the tray does not stop it).
     pub async fn eject_media(&self, id: Uuid, drive_id: &str) -> Result<()> {
         let qmp = self.qmp_in(id, MEDIA_STATES, "eject the disc of")?;
-        Ok(qmp.eject(&device_id(drive_id), true).await?)
+        let qdev = media_device(&qmp, drive_id).await?;
+        Ok(qmp.eject(&qdev, true).await?)
     }
 
     /// The VM's QMP connection when its state is one of `allowed`.
@@ -757,6 +814,22 @@ impl Supervisor {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, Entry>> {
         self.vms.lock().unwrap_or_else(|p| p.into_inner())
     }
+}
+
+/// The id QEMU's media commands take for CD drive `drive_id`: the device's qdev id, or
+/// the QOM path of the SCSI device inside a USB CD-ROM.
+async fn media_device(qmp: &Qmp, drive_id: &str) -> Result<String> {
+    let reply = qmp.execute("query-block", None).await?;
+    parse_query_block(&reply)
+        .into_iter()
+        .find(|d| d.media.drive_id == drive_id)
+        .map(|d| d.qdev)
+        .ok_or_else(|| {
+            Error::NotFound(format!(
+                "The running VM has no CD drive \"{drive_id}\". Drives added since it started \
+                 appear after a restart."
+            ))
+        })
 }
 
 /// Running or Paused, as QEMU reports it.
@@ -1051,11 +1124,26 @@ pub(crate) mod tests {
                 .await
                 .unwrap();
             let mut lines = BufReader::new(r).lines();
+            let mut medium: Option<String> = None;
             while let Ok(Some(line)) = lines.next_line().await {
                 let cmd: serde_json::Value = serde_json::from_str(&line).unwrap();
                 let ret = match cmd["execute"].as_str() {
                     Some("query-status") => {
                         serde_json::json!({"running": true, "status": "running"})
+                    }
+                    Some("query-block") => serde_json::json!([{
+                        "qdev": "/machine/peripheral/dev-cd0/dev-cd0.0/legacy[0]",
+                        "removable": true,
+                        "tray_open": false,
+                        "inserted": medium.as_ref().map(|f| serde_json::json!({ "file": f })),
+                    }]),
+                    Some("blockdev-change-medium") => {
+                        medium = cmd["arguments"]["filename"].as_str().map(str::to_owned);
+                        serde_json::json!({})
+                    }
+                    Some("eject") => {
+                        medium = None;
+                        serde_json::json!({})
                     }
                     _ => serde_json::json!({}),
                 };
@@ -1065,6 +1153,13 @@ pub(crate) mod tests {
                 }
                 if w.write_all(format!("{reply}\n").as_bytes()).await.is_err() {
                     return;
+                }
+                if matches!(
+                    cmd["execute"].as_str(),
+                    Some("eject" | "blockdev-change-medium")
+                ) {
+                    let ev = r#"{"event": "DEVICE_TRAY_MOVED", "data": {"id": "x", "tray-open": false}, "timestamp": {"seconds": 1, "microseconds": 0}}"#;
+                    let _ = w.write_all(format!("{ev}\n").as_bytes()).await;
                 }
                 if cmd["execute"] == "stop" {
                     let ev = r#"{"event": "STOP", "data": {}, "timestamp": {"seconds": 1, "microseconds": 0}}"#;
@@ -1264,13 +1359,35 @@ pub(crate) mod tests {
             Err(Error::Busy(_))
         ));
         wait_ready(&started.log).await;
+        let mut rx = sup.subscribe_media();
         fake_qmp(&b.dir, None);
         wait_state(&sup, id, VmState::Running).await;
+        let first = rx.recv().await.unwrap();
+        assert_eq!(first.id, id);
+        assert_eq!(
+            first.media,
+            [MediaState {
+                drive_id: "cd0".into(),
+                path: None,
+                tray_open: false
+            }]
+        );
         sup.insert_media(id, "cd0", iso).await.unwrap();
+        // The tray event makes the supervisor read the drives again.
+        let ev = rx.recv().await.unwrap();
+        assert_eq!(ev.media[0].path.as_deref(), Some(iso));
+        assert_eq!(sup.media(id), ev.media);
         sup.eject_media(id, "cd0").await.unwrap();
+        assert_eq!(rx.recv().await.unwrap().media[0].path, None);
+        assert!(matches!(
+            sup.eject_media(id, "cd7").await,
+            Err(Error::NotFound(_))
+        ));
         sup.kill_with_grace(id, Duration::from_millis(200))
             .await
             .unwrap();
+        assert_eq!(rx.recv().await.unwrap().media, []);
+        assert!(sup.media(id).is_empty());
     }
 
     fn nix_kill(pid: u32) {

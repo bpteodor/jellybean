@@ -22,28 +22,25 @@ vi.mock('../bindings', () => ({ commands, events: {} }))
 import ConsoleToolbar from '../components/console/ConsoleToolbar.vue'
 import {
   mediaMenuItems,
+  mediaSummary,
   parseMediaAction,
   powerMenuItems,
   screenshotName,
 } from '../components/console/consoleToolbar'
 import { useConsoleStore } from '../stores/console'
 import { useToastsStore } from '../stores/toasts'
-import type { RunState, VmConfig } from '../stores/vms'
+import type { RunState } from '../stores/vms'
+import type { CdDrive } from '../media'
 
-type Drives = VmConfig['drives']
-const cd = (id: string, path: string | null): Drives[number] => ({
+const cd = (id: string, path: string | null, trayOpen = false): CdDrive => ({
   id,
-  kind: 'cdrom',
-  interface: 'sata',
   path,
-  read_only: true,
-  removable: true,
+  trayOpen,
 })
-const disk: Drives[number] = { ...cd('disk0', 'disks/disk0.qcow2'), kind: 'disk' }
 
-function mountBar(state: RunState = 'running', screen = true, drives: Drives = []) {
+function mountBar(state: RunState = 'running', screen = true, cds: CdDrive[] = []) {
   return mount(ConsoleToolbar, {
-    props: { vmId: 'a', name: 'Alpine', state, screen, drives },
+    props: { vmId: 'a', name: 'Alpine', state, screen, cds },
     attachTo: document.body,
   })
 }
@@ -60,8 +57,8 @@ describe('console toolbar', () => {
   })
 
   it('offers each CD drive in the disc menu', () => {
-    expect(mediaMenuItems([disk])).toEqual([])
-    const one = mediaMenuItems([disk, cd('cd0', '/Users/me/Downloads/alpine.iso')])
+    expect(mediaMenuItems([])).toEqual([])
+    const one = mediaMenuItems([cd('cd0', '/Users/me/Downloads/alpine.iso')])
     expect(one.map((i) => [i.id, i.label, !!i.disabled])).toEqual([
       ['insert:cd0', 'Choose Disc Image…', false],
       ['eject:cd0', 'Eject alpine.iso', false],
@@ -77,10 +74,22 @@ describe('console toolbar', () => {
     expect(two[1].disabled).toBe(true)
     expect(parseMediaAction('eject:cd1')).toEqual({ action: 'eject', driveId: 'cd1' })
     expect(parseMediaAction('stop')).toBeNull()
+    expect(mediaSummary([])).toBe('')
+    expect(mediaSummary([cd('cd0', '/a/x.iso')])).toBe('x.iso')
+    expect(mediaSummary([cd('cd0', null, true), cd('cd1', null)])).toBe('Tray open +1')
+  })
+
+  it('shows the disc in the drive', async () => {
+    const w = mountBar('running', true, [cd('cd0', '/isos/alpine.iso')])
+    expect(w.find('[data-test="media-summary"]').text()).toBe('alpine.iso')
+    await w.setProps({ cds: [cd('cd0', null)] })
+    expect(w.find('[data-test="media-summary"]').text()).toBe('No disc')
+    expect(w.find('[data-test="media"]').attributes('aria-label')).toBe('CD/DVD: No disc')
+    w.unmount()
   })
 
   it('inserts a chosen disc and ejects it', async () => {
-    const w = mountBar('running', true, [disk, cd('cd0', '/isos/old.iso')])
+    const w = mountBar('running', true, [cd('cd0', '/isos/old.iso')])
     open.mockResolvedValueOnce('/isos/new disc.iso')
     await w.find('[data-test="media"]').trigger('click')
     byTest('menu-insert:cd0').click()
@@ -103,8 +112,9 @@ describe('console toolbar', () => {
   })
 
   it('has no disc menu without a CD drive', () => {
-    const w = mountBar('running', true, [disk])
+    const w = mountBar('running', true, [])
     expect(w.find('[data-test="media"]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-test="media-summary"]').exists()).toBe(false)
     w.unmount()
   })
 

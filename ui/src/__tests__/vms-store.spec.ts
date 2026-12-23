@@ -13,8 +13,10 @@ const commands = vi.hoisted(() => ({
   hostInfo: vi.fn(),
   shutdownVm: vi.fn(),
   updateVm: vi.fn(),
+  vmMedia: vi.fn().mockResolvedValue([]),
 }))
 const thumbListen = vi.hoisted(() => vi.fn().mockResolvedValue(() => {}))
+const mediaListen = vi.hoisted(() => vi.fn().mockResolvedValue(() => {}))
 vi.mock('../bindings', () => ({
   commands,
   events: {
@@ -23,6 +25,7 @@ vi.mock('../bindings', () => ({
     opProgress: { listen: opListen },
     libraryChanged: library,
     vmThumbnail: { listen: thumbListen },
+    vmMedia: { listen: mediaListen },
   },
 }))
 
@@ -56,6 +59,47 @@ describe('vms store', () => {
     expect(store.runOf('a').state.state).toBe('running')
     handler?.({ payload: { id: 'a', state: { state: 'paused' }, accel: null } })
     expect(store.runOf('a').state.state).toBe('paused')
+    store.unsubscribe()
+  })
+
+  it('keeps the live CD media of running VMs', async () => {
+    type H = (e: { payload: unknown }) => void
+    let onState: H | undefined
+    let onMedia: H | undefined
+    listen.mockImplementation(async (h: H) => ((onState = h), () => {}))
+    mediaListen.mockImplementation(async (h: H) => ((onMedia = h), () => {}))
+    serialListen.mockResolvedValue(() => {})
+    opListen.mockResolvedValue(() => {})
+    const iso = { drive_id: 'cd0', path: '/isos/live.iso', tray_open: false }
+    commands.getVmStates.mockResolvedValue([
+      { id: 'a', state: { state: 'running' }, accel: null },
+      { id: 'b', state: { state: 'stopped' }, accel: null },
+    ])
+    commands.vmMedia.mockResolvedValueOnce([iso])
+    const store = useVmsStore()
+    store.vms = [
+      {
+        ...entry('a', 'A'),
+        config: {
+          id: 'a',
+          name: 'A',
+          drives: [
+            { id: 'disk0', kind: 'disk', path: 'disks/disk0.qcow2' },
+            { id: 'cd0', kind: 'cdrom', path: '/isos/old.iso' },
+          ],
+        },
+      },
+    ] as never
+    await store.subscribe()
+    expect(commands.vmMedia).toHaveBeenCalledTimes(1)
+    expect(commands.vmMedia).toHaveBeenCalledWith('a')
+    expect(store.cdDrivesOf('a')).toEqual([{ id: 'cd0', path: '/isos/live.iso', trayOpen: false }])
+    onMedia?.({ payload: { id: 'a', media: [{ ...iso, path: null, tray_open: true }] } })
+    expect(store.cdDrivesOf('a')).toEqual([{ id: 'cd0', path: null, trayOpen: true }])
+    // Once it stops, the settings' disc shows again.
+    onState?.({ payload: { id: 'a', state: { state: 'stopped' }, accel: null } })
+    expect(store.cdDrivesOf('a')).toEqual([{ id: 'cd0', path: '/isos/old.iso', trayOpen: false }])
+    expect(store.cdDrivesOf('zzz')).toEqual([])
     store.unsubscribe()
   })
 

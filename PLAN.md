@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M6** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.1.1 |
+| Last completed subtask | M6.1.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -604,7 +604,7 @@ Goal: change media, network and sharing; take snapshots; see live stats.
 ### M6.1 Removable media
 - [x] **M6.1.1** Eject / insert
   QMP `eject` and `blockdev-change-medium` for CD-ROMs; file dialog to pick the ISO.
-- [ ] **M6.1.2** Tray events
+- [x] **M6.1.2** Tray events
   Handle `DEVICE_TRAY_MOVED`; show current media in console toolbar and detail page.
 
 ### M6.2 Networking
@@ -949,3 +949,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5 COMPLETE
 2026-12-23 · M6 · started at the user's request before the M5 review (M5 REVIEW box left unchecked; the user reviews M5 later)
 2026-12-23 · M6.1.1 · eject / insert: QMP `eject` (forced) and `blockdev-change-medium` (read-only, by qdev id dev-<drive>); insert_media / eject_media commands swap the disc in a running or paused guest and save it to vm.toml (stopped VMs: saved only); CD/DVD menu in the console toolbar with the ISO file dialog; real-QEMU test swaps media in empty and filled AHCI CD drives; tests
+2026-12-23 · M6.1.2 · tray events: the supervisor reads the CD drives with `query-block` when QMP comes up and on every DEVICE_TRAY_MOVED, and sends them as `vm-media` events (+ `vm_media` command); media commands now take the device from `query-block`, which fixes USB CD-ROMs (their medium sits on an inner SCSI device, so `dev-<id>` was refused); the console toolbar shows the disc next to the CD/DVD button and the detail page shows the live disc and an open tray; real-QEMU supervisor test swaps discs in a USB and an empty CD drive on ARM

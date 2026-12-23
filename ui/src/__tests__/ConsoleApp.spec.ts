@@ -45,6 +45,7 @@ vi.mock('../bindings', () => ({
     opProgress: noop,
     libraryChanged: noop,
     vmThumbnail: noop,
+    vmMedia: noop,
   },
 }))
 

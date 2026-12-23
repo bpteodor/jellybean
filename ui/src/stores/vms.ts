@@ -7,6 +7,7 @@ import {
   type DriveInterface,
   type DriveStatus_Serialize,
   type HostInfo_Serialize,
+  type MediaState_Serialize,
   type DiskSource,
   type ShutdownOutcome,
   type VmConfig_Serialize,
@@ -18,6 +19,7 @@ import {
 import { useOpsStore } from './ops'
 import { windowLabel } from '../platform'
 import { appendCapped, cleanSerial } from '../serial'
+import { cdDrives, type CdDrive } from '../media'
 
 export type VmEntry = VmEntry_Serialize
 export type VmConfig = VmConfig_Serialize
@@ -90,6 +92,8 @@ export const useVmsStore = defineStore('vms', {
     states: {} as Record<string, VmRun>,
     /** Serial output per VM id, filled while a serial view tails it (see `serial_tail`). */
     serial: {} as Record<string, string>,
+    /** What is in the CD drives of each running VM, as QEMU reports it (see `vm-media`). */
+    media: {} as Record<string, MediaState_Serialize[]>,
     /** Latest screen thumbnail per VM id (data URL), in windows that asked for them. */
     thumbs: {} as Record<string, string>,
     /** This window shows thumbnails: renewed ones are fetched (see `loadThumbs`). */
@@ -111,6 +115,13 @@ export const useVmsStore = defineStore('vms', {
     },
     entryOf(state) {
       return (id: string): VmEntry | undefined => state.vms.find((v) => v.config?.id === id)
+    },
+    /** The VM's CD drives, with what is in them now while it runs. */
+    cdDrivesOf(state) {
+      return (id: string): CdDrive[] => {
+        const config = state.vms.find((v) => v.config?.id === id)?.config
+        return config ? cdDrives(config, state.media[id]) : []
+      }
     },
     selected(state): VmEntry | null {
       const id = state.selectedId
@@ -309,6 +320,7 @@ export const useVmsStore = defineStore('vms', {
     applyState(event: VmStateChanged_Serialize) {
       const before = this.states[event.id]?.state.state
       this.states[event.id] = { state: event.state, accel: event.accel ?? null }
+      if (!isActive(event.state.state)) delete this.media[event.id]
       if (event.state.state === 'starting' && before !== 'starting') this.touch(event.id)
     },
     // ---- backend events ----
@@ -326,6 +338,7 @@ export const useVmsStore = defineStore('vms', {
         events.vmState.listen((e) => this.applyState(e.payload)),
         events.vmSerial.listen((e) => this.receiveSerial(e.payload)),
         events.opProgress.listen((e) => ops.progress(e.payload)),
+        events.vmMedia.listen((e) => this.applyMedia(e.payload.id, e.payload.media)),
         events.vmThumbnail.listen((e) => {
           if (this.thumbsWanted) void this.loadThumb(e.payload.id)
         }),
@@ -374,9 +387,26 @@ export const useVmsStore = defineStore('vms', {
       await this.ensureLoaded()
       await Promise.all(this.vms.flatMap((vm) => (vm.config ? [this.loadThumb(vm.config.id)] : [])))
     },
-    /** Loads the current run states (after subscribing to `vm-state`). */
+    /** Loads the current run states (after subscribing to `vm-state`), and the CD drives of
+     * the VMs that run. */
     async loadStates() {
-      for (const s of await call(commands.getVmStates)) this.applyState(s)
+      const states = await call(commands.getVmStates)
+      for (const s of states) this.applyState(s)
+      await Promise.all(
+        states.filter((s) => isActive(s.state.state)).map((s) => this.loadMedia(s.id)),
+      )
+    },
+    /** Fetches what is in a running VM's CD drives. */
+    async loadMedia(id: string) {
+      try {
+        this.applyMedia(id, await call(commands.vmMedia, id))
+      } catch {
+        // Unknown: the settings' discs show.
+      }
+    },
+    applyMedia(id: string, media: MediaState_Serialize[]) {
+      if (media.length) this.media[id] = media
+      else delete this.media[id]
     },
     async start(id: string) {
       await call(commands.startVm, id)

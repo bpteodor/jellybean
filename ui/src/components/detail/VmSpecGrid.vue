@@ -79,6 +79,7 @@ import MBadge, { type BadgeTone } from '../ui/MBadge.vue'
 import MCard from '../ui/MCard.vue'
 import MTooltip from '../ui/MTooltip.vue'
 import type { Speed } from './speed'
+import type { CdDrive } from '../../media'
 
 interface DriveRow {
   id: string
@@ -116,6 +117,8 @@ export default defineComponent({
     /** From `vm_drives`; may be missing while loading. */
     drives: { type: Array as PropType<DriveStatus_Serialize[] | null>, default: null },
     speed: { type: Object as PropType<Speed>, required: true },
+    /** The CD drives with what is in them now (live while the VM runs). */
+    cds: { type: Array as PropType<CdDrive[] | null>, default: null },
   },
   computed: {
     archShort(): string {
@@ -139,12 +142,16 @@ export default defineComponent({
         const status = this.drives?.find((s) => s.drive_id === d.id)
         const iface = IFACE[d.interface] ?? d.interface
         if (d.kind === 'cdrom') {
+          const now = this.cds?.find((c) => c.id === d.id)
+          const path = now ? now.path : d.path
           return {
             id: d.id,
             cd: true,
-            name: d.path ? baseName(d.path) : 'Empty CD drive',
-            title: status?.path ?? d.path ?? '',
-            detail: `CD · ${iface}`,
+            name: path ? baseName(path) : now?.trayOpen ? 'Tray open' : 'Empty CD drive',
+            title: path ?? '',
+            detail: [`CD · ${iface}`, path && now?.trayOpen ? 'tray open' : '']
+              .filter(Boolean)
+              .join(' · '),
           }
         }
         const size = status?.info?.virtual_size

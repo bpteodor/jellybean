@@ -194,6 +194,24 @@ describe('VmDetailView', () => {
     w.unmount()
   })
 
+  it('shows the disc that is in the CD drive while the VM runs', async () => {
+    const w = await mountDetail()
+    const store = useVmsStore()
+    store.applyState({ id: 'a', state: { state: 'running' }, accel: null })
+    store.applyMedia('a', [{ drive_id: 'cd0', path: '/isos/debian.iso', tray_open: false }])
+    await flushPromises()
+    const drives = () => w.getComponent(VmSpecGrid).get('[data-test="spec-drives"]').text()
+    expect(drives()).toContain('debian.iso')
+    expect(drives()).not.toContain('alpine.iso')
+    store.applyMedia('a', [{ drive_id: 'cd0', path: null, tray_open: true }])
+    await flushPromises()
+    expect(drives()).toContain('Tray open')
+    store.applyMedia('a', [{ drive_id: 'cd0', path: '/isos/debian.iso', tray_open: true }])
+    await flushPromises()
+    expect(drives()).toContain('CD · SATA · tray open')
+    w.unmount()
+  })
+
   it('shows the crash panel with exit code and log, and opens the full log', async () => {
     const w = await mountDetail()
     expect(w.find('[data-test="crash-panel"]').exists()).toBe(false)

@@ -49,7 +49,7 @@
         <KeyboardIcon :size="16" />
       </MIconButton>
       <MIconButton
-        label="CD/DVD"
+        :label="mediaTitle"
         size="sm"
         :disabled="!mediaItems.length"
         data-test="media"
@@ -57,6 +57,13 @@
       >
         <Disc3 :size="16" />
       </MIconButton>
+      <span
+        v-if="mediaText"
+        class="console-toolbar__disc"
+        :title="mediaTitle"
+        data-test="media-summary"
+        >{{ mediaText }}</span
+      >
       <MIconButton
         label="Save screenshot…"
         size="sm"
@@ -198,10 +205,12 @@ import { attempt } from '../../notify'
 import { useConsoleStore } from '../../stores/console'
 import { useLayoutStore } from '../../stores/layout'
 import { useToastsStore } from '../../stores/toasts'
-import { isActive, type RunState, type VmConfig } from '../../stores/vms'
+import { discLabel, type CdDrive } from '../../media'
+import { isActive, type RunState } from '../../stores/vms'
 import { chooseAndInsertMedia, ejectMedia, runVmAction, type RunAction } from '../../vmActions'
 import {
   mediaMenuItems,
+  mediaSummary,
   parseMediaAction,
   powerMenuItems,
   screenshotName,
@@ -238,8 +247,8 @@ export default defineComponent({
     captured: { type: Boolean, default: false },
     /** The guest's screen size, e.g. "1280×720" (empty while unknown). */
     resolution: { type: String, default: '' },
-    /** The VM's drives; its CD drives get the disc menu. */
-    drives: { type: Array as PropType<VmConfig['drives']>, default: () => [] },
+    /** The VM's CD drives with what is in them now; they get the disc menu. */
+    cds: { type: Array as PropType<CdDrive[]>, default: () => [] },
   },
   emits: {
     ctrlAltDel: () => true,
@@ -273,7 +282,14 @@ export default defineComponent({
       return powerMenuItems(this.state)
     },
     mediaItems(): MenuItem[] {
-      return mediaMenuItems(this.drives)
+      return mediaMenuItems(this.cds)
+    },
+    mediaText(): string {
+      return mediaSummary(this.cds)
+    },
+    mediaTitle(): string {
+      if (!this.cds.length) return 'CD/DVD (this VM has no CD drive)'
+      return `CD/DVD: ${this.cds.map((c) => discLabel(c)).join(', ')}`
     },
   },
   methods: {
@@ -396,6 +412,14 @@ export default defineComponent({
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   opacity: 0.85;
+  white-space: nowrap;
+}
+.console-toolbar__disc {
+  max-width: 16ch;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  opacity: 0.85;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .console-toolbar__text {

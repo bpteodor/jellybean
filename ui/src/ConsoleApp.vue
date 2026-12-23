@@ -46,7 +46,7 @@
         :screen="screenConnected"
         :captured="captured"
         :resolution="screenConnected ? resolution : ''"
-        :drives="config.drives"
+        :cds="cdDrivesOf(vmId)"
         @ctrl-alt-del="sendCtrlAltDel"
         @capture="captureMouse"
         @send-keys="sendKeys"
@@ -181,7 +181,7 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useVmsStore, ['loaded', 'entryOf', 'runOf']),
+    ...mapState(useVmsStore, ['loaded', 'entryOf', 'runOf', 'cdDrivesOf']),
     ...mapState(useConsoleStore, ['scale', 'fullscreen']),
     config(): VmConfig | null {
       return this.entryOf(this.vmId)?.config ?? null

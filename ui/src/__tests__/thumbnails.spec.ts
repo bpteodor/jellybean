@@ -18,6 +18,7 @@ vi.mock('../bindings', () => ({
     vmSerial: noop,
     opProgress: noop,
     libraryChanged: noop,
+    vmMedia: noop,
     vmThumbnail: {
       listen: vi.fn(async (h: H) => {
         handlers.thumb = h

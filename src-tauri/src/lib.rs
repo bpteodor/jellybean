@@ -51,6 +51,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::reset_vm,
             runner::screenshot_vm,
             runner::vm_thumbnail,
+            runner::vm_media,
             runner::get_vm_states,
             runner::qemu_command_preview,
             serial::serial_tail,
@@ -67,6 +68,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::LibraryChanged,
             runner::VmStateChanged,
             runner::VmThumbnail,
+            runner::VmMedia,
             serial::VmSerial,
             terminal::VmTerminal
         ])
@@ -120,6 +122,21 @@ pub fn run() {
                     match thumbs.recv().await {
                         Ok(id) => {
                             let _ = runner::VmThumbnail { id }.emit(&handle);
+                        }
+                        Err(RecvError::Lagged(_)) => {}
+                        Err(RecvError::Closed) => return,
+                    }
+                }
+            });
+            // CD drive changes go to the UI as `vm-media` events.
+            let handle = app.handle().clone();
+            let mut media = sup.subscribe_media();
+            tauri::async_runtime::spawn(async move {
+                use tokio::sync::broadcast::error::RecvError;
+                loop {
+                    match media.recv().await {
+                        Ok(ev) => {
+                            let _ = runner::VmMedia::from(ev).emit(&handle);
                         }
                         Err(RecvError::Lagged(_)) => {}
                         Err(RecvError::Closed) => return,
