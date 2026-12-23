@@ -2,6 +2,7 @@
   <MCard class="hero" padding="none" :class="`hero--${arch === 'aarch64' ? 'arm' : 'x86'}`">
     <div class="hero__thumb" data-test="hero-thumb">
       <!-- Placeholder art until the live screen thumbnail arrives with the console (M5). -->
+      <BeanScatter :offset="beanOffset" />
       <OsIcon :os="os" :icon="icon" :size="88" />
       <span v-if="state === 'paused'" class="hero__thumb-badge">Paused</span>
     </div>
@@ -91,6 +92,7 @@
 import { defineComponent, type PropType } from 'vue'
 import { Pause, Play, RotateCcw, SlidersHorizontal, Square, Zap } from 'lucide-vue-next'
 import type { Arch, OsKind } from '../../bindings'
+import BeanScatter from '../art/BeanScatter.vue'
 import OsIcon from '../art/OsIcon.vue'
 import { STATE_LABEL } from '../../vmState'
 import MButton from '../ui/MButton.vue'
@@ -101,6 +103,7 @@ import MStatusDot, { type DotState } from '../ui/MStatusDot.vue'
 export default defineComponent({
   name: 'VmHero',
   components: {
+    BeanScatter,
     MButton,
     MCard,
     MStatusDot,
@@ -127,6 +130,12 @@ export default defineComponent({
   },
   emits: ['start', 'stop', 'pause', 'resume', 'reset', 'force-stop', 'settings'],
   computed: {
+    /** Each VM gets its own mix of bean colours, derived from its name. */
+    beanOffset(): number {
+      let h = 0
+      for (const ch of this.name) h = (h * 31 + ch.charCodeAt(0)) % 997
+      return h
+    },
     stateLabel(): string {
       return STATE_LABEL[this.state]
     },
@@ -173,6 +182,7 @@ export default defineComponent({
   border-bottom: 1px solid var(--border);
 }
 .hero__thumb :deep(.os-icon) {
+  position: relative;
   box-shadow: var(--shadow-md);
 }
 .hero__thumb-badge {
@@ -198,6 +208,7 @@ export default defineComponent({
 }
 .hero__name {
   margin: 0;
+  font-family: var(--font-display);
   font-size: var(--text-2xl);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
@@ -233,13 +244,19 @@ export default defineComponent({
   height: 64px;
   border-radius: 50%;
   border: none;
-  background: var(--hero-accent);
+  background-color: var(--hero-accent);
+  /* A round candy: a shine at the top left and a darker bottom. */
+  background-image:
+    radial-gradient(ellipse 38% 24% at 36% 24%, rgb(255 255 255 / 45%), rgb(255 255 255 / 0%)),
+    linear-gradient(to bottom, rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 14%));
   color: #fff;
-  box-shadow: var(--shadow-md);
+  box-shadow:
+    inset 0 -2px 4px rgb(0 0 0 / 12%),
+    var(--shadow-md);
   cursor: pointer;
   transition:
     transform var(--duration-fast) var(--ease),
-    background var(--duration) var(--ease);
+    background-color var(--duration) var(--ease);
 }
 .hero__power:not(:disabled):hover {
   transform: scale(1.05);
@@ -252,7 +269,7 @@ export default defineComponent({
   box-shadow: var(--focus-ring);
 }
 .hero__power--stop {
-  background: var(--n-800);
+  background-color: var(--n-800);
   color: var(--n-0);
 }
 .hero__power:disabled {

@@ -23,3 +23,14 @@ pre {
   font-family: var(--font-mono);
   font-size: 12.5px;
 }
+/* Headings and titles use the rounded display face. */
+h1,
+h2,
+h3,
+.m-card__title,
+.m-dialog__title,
+.m-empty__title,
+.toolbar__title,
+.crash__title {
+  font-family: var(--font-display);
+}

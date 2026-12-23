@@ -51,12 +51,13 @@ export default defineComponent({
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
   line-height: 1;
-  border-radius: var(--radius-md);
+  /* Bean-round ends. */
+  border-radius: var(--radius-full);
   border: 1px solid transparent;
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease),
     border-color var(--duration-fast) var(--ease),
     color var(--duration-fast) var(--ease);
 }
@@ -65,7 +66,8 @@ export default defineComponent({
   box-shadow: var(--focus-ring);
 }
 .m-button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
+  filter: saturate(0.35);
   cursor: default;
 }
 .m-button--sm {
@@ -86,12 +88,20 @@ export default defineComponent({
   display: flex;
   width: 100%;
 }
+.m-button--primary,
+.m-button--danger {
+  /* Candy shine: a light top half and a thin inner highlight. */
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / 20%), rgb(255 255 255 / 0%) 60%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 35%),
+    var(--shadow-sm);
+}
 .m-button--primary {
-  background: var(--accent);
+  background-color: var(--accent);
   color: var(--accent-contrast);
 }
 .m-button--primary:not(:disabled):hover {
-  background: var(--accent-hover);
+  background-color: var(--accent-hover);
 }
 .m-button--secondary {
   background: var(--surface-raised);
@@ -110,11 +120,11 @@ export default defineComponent({
   background: var(--surface-hover);
 }
 .m-button--danger {
-  background: var(--danger);
+  background-color: var(--danger);
   color: var(--danger-contrast);
 }
 .m-button--danger:not(:disabled):hover {
-  background: var(--danger-hover);
+  background-color: var(--danger-hover);
 }
 .m-button :deep(svg) {
   width: 15px;

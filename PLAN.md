@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.fix.2 |
+| Last completed subtask | M3.fix.3 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -416,7 +416,7 @@ User review comments (2026-12-23): "the VM configurations should be editable whe
   (+ `rename_vm`), shows validation errors inline; disabled while the VM runs.
   NOTE: the M4.4 settings window keeps its full scope (own window, icon, boot order, add/remove/resize
   disks, port forwards, Advanced tab); this dialog is the stopped-VM editor until then.
-- [ ] **M3.fix.3** Jellybean palette & shapes
+- [x] **M3.fix.3** Jellybean palette & shapes
   Candy palette in the tokens (berry accent, tangerine ARM, blueberry x86, lime/lemon/cherry states),
   bean-shaped status dots, glossy OS tiles, a soft candy hero background.
 - [ ] **M3.fix.4** Jellybean art
@@ -853,3 +853,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3 COMPLETE · awaiting review — see docs/reviews/M3.md
 2026-12-23 · M3.fix.1 · rename_vm is refused with Busy while the VM runs (settings, name included, are editable only when the VM is not started); renaming to the same name stays fine; test
 2026-12-23 · M3.fix.2 · Edit Settings dialog for stopped VMs, opened from the context menu, the toolbar Settings button and the VM page: General (name, OS), System (cores, memory, firmware, acceleration, machine, CPU model), Drives (interface, eject CD), Display (device, VNC), Network (mode, card); saves via update_vm then rename_vm, validation errors inline, read-only while the VM runs; tests
+2026-12-23 · M3.fix.3 · Jellybean look: candy palette in tokens.css (sugar neutrals / liquorice dark, raspberry accent, tangerine ARM, blueberry x86, lime/lemon/cherry states, candy colours for art), status dots as tiny glossy beans, shiny candy OS tiles, pill buttons with a sugar-glass shine (disabled ones desaturate), round-candy power button, scattered-bean hero backdrop per VM, rounded display font for headings; JellyBean/BeanScatter art
