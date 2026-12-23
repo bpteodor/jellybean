@@ -10,6 +10,7 @@ interface FakeRfb extends EventTarget {
   disconnected: boolean
   disconnect(): void
   sendCredentials: ReturnType<typeof vi.fn>
+  sendKey: ReturnType<typeof vi.fn>
   focus: ReturnType<typeof vi.fn>
   fire(name: string, detail?: unknown): void
 }
@@ -21,6 +22,7 @@ vi.mock('@novnc/novnc', () => ({
     background = ''
     disconnected = false
     sendCredentials = vi.fn()
+    sendKey = vi.fn()
     focus = vi.fn()
     constructor(_target: HTMLElement, url: string, options: unknown) {
       super()
@@ -114,6 +116,20 @@ describe('VncConsole', () => {
     await w.setProps({ scale: 'actual' })
     expect(last().scaleViewport).toBe(false)
     expect(rfbs).toHaveLength(1)
+  })
+
+  it('sends key combinations through noVNC', () => {
+    const w = mountVnc()
+    w.vm.sendKeys([
+      { keysym: 0xffe9, code: 'AltLeft' },
+      { keysym: 0xff09, code: 'Tab' },
+    ])
+    expect(last().sendKey.mock.calls).toEqual([
+      [0xffe9, 'AltLeft', true],
+      [0xff09, 'Tab', true],
+      [0xff09, 'Tab', false],
+      [0xffe9, 'AltLeft', false],
+    ])
   })
 
   it('disconnects for good when unmounted', () => {

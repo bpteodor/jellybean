@@ -40,6 +40,15 @@
         <span class="console-toolbar__text">⌃⌥⌦</span>
       </MIconButton>
       <MIconButton
+        label="Send keys"
+        size="sm"
+        :disabled="!screen"
+        data-test="send-keys"
+        @click="openKeys"
+      >
+        <KeyboardIcon :size="16" />
+      </MIconButton>
+      <MIconButton
         label="Save screenshot…"
         size="sm"
         :disabled="!screen"
@@ -116,6 +125,15 @@
       @select="onPower"
       @close="powerOpen = false"
     />
+    <MMenu
+      :open="keysOpen"
+      :items="keyItems"
+      :x="menuPos.x"
+      :y="menuPos.y"
+      aria-label="Send keys"
+      @select="onKeys"
+      @close="keysOpen = false"
+    />
     <MConfirmDialog
       :open="confirmingForce"
       :title="`Force stop ${name}?`"
@@ -134,6 +152,7 @@ import { mapActions, mapState } from 'pinia'
 import { save } from '@tauri-apps/plugin-dialog'
 import {
   Camera as CameraIcon,
+  Keyboard as KeyboardIcon,
   Maximize,
   Minimize,
   MousePointer2,
@@ -155,12 +174,14 @@ import { useToastsStore } from '../../stores/toasts'
 import { isActive, type RunState } from '../../stores/vms'
 import { runVmAction, type RunAction } from '../../vmActions'
 import { powerMenuItems, screenshotName, type PowerAction } from './consoleToolbar'
+import { KEY_COMBOS, type Key } from './sendKeys'
 
 /** The console window's controls, on its title bar. */
 export default defineComponent({
   name: 'ConsoleToolbar',
   components: {
     CameraIcon,
+    KeyboardIcon,
     Maximize,
     MConfirmDialog,
     MIconButton,
@@ -185,10 +206,13 @@ export default defineComponent({
   emits: {
     ctrlAltDel: () => true,
     capture: () => true,
+    /** Send this key combination to the guest. */
+    sendKeys: (keys: Key[]) => Array.isArray(keys),
   },
   data() {
     return {
       powerOpen: false,
+      keysOpen: false,
       menuPos: { x: 0, y: 0 },
       confirmingForce: false,
     }
@@ -197,6 +221,9 @@ export default defineComponent({
     ...mapState(useConsoleStore, ['scale', 'fullscreen']),
     active(): boolean {
       return isActive(this.state)
+    },
+    keyItems(): MenuItem[] {
+      return KEY_COMBOS.map((c) => ({ id: c.id, label: c.label }))
     },
     powerItems(): MenuItem[] {
       return powerMenuItems(this.state)
@@ -208,10 +235,22 @@ export default defineComponent({
     toggleFullscreen() {
       this.setFullscreen(!this.fullscreen)
     },
-    openPower(event: MouseEvent) {
+    placeMenu(event: MouseEvent) {
       const el = (event.currentTarget as HTMLElement | null)?.getBoundingClientRect()
       this.menuPos = { x: el?.left ?? 0, y: el ? el.bottom + 4 : 0 }
+    },
+    openPower(event: MouseEvent) {
+      this.placeMenu(event)
       this.powerOpen = true
+    },
+    openKeys(event: MouseEvent) {
+      this.placeMenu(event)
+      this.keysOpen = true
+    },
+    onKeys(id: string) {
+      this.keysOpen = false
+      const combo = KEY_COMBOS.find((c) => c.id === id)
+      if (combo) this.$emit('sendKeys', combo.keys)
     },
     async onPower(id: string) {
       this.powerOpen = false

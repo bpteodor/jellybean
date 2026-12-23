@@ -14,6 +14,7 @@ import RFB from '@novnc/novnc'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { ScaleMode } from '../../stores/console'
 import { PointerCapture } from './pointerCapture'
+import { pressCombo, type Key } from './sendKeys'
 
 /** Holds and hides the host cursor through the window (when Pointer Lock is missing). */
 async function grabCursor(on: boolean) {
@@ -173,6 +174,13 @@ export default defineComponent({
     },
     async releaseMouse() {
       await this.capture?.stop()
+    },
+    /** Presses a key combination in the guest. */
+    sendKeys(keys: Key[]) {
+      const rfb = this.rfb
+      if (!rfb) return
+      pressCombo(keys, (keysym, code, down) => rfb.sendKey(keysym, code, down))
+      this.focus()
     },
     /** Sends Ctrl+Alt+Del to the guest. */
     sendCtrlAltDel() {

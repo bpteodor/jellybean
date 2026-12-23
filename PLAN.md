@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M5** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.3.1 |
+| Last completed subtask | M5.3.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -554,7 +554,7 @@ Goal: see and use the guest screen in an app window.
 ### M5.3 Input
 - [x] **M5.3.1** Pointer
   Absolute pointer via `usb-tablet` by default; capture mode with a release shortcut (⌃⌥) shown in the toolbar.
-- [ ] **M5.3.2** Keyboard
+- [x] **M5.3.2** Keyboard
   Map browser key codes to QEMU keys; send-keys menu for combos the host would catch (⌘Tab, Ctrl+Alt+Fn).
 - [ ] **M5.3.3** Keyboard layout
   Setting for guest keyboard layout; test German and US layouts on Linux.
@@ -926,3 +926,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5.2.4 · console toolbar on the title bar: Power menu (Shut Down, Reset, Force Stop… with confirmation), Pause/Resume, Send Ctrl+Alt+Del, Save screenshot… (save dialog → QMP screendump PNG via new screenshot_vm command), scaling toggles, Settings…; in full screen the bar hides and slides in when the pointer touches the top edge; tests incl. real-QEMU screenshot
 2026-12-23 · M5.2.5 · open behaviour: start_vm opens (or raises) the console window of a VM with a screen, from any start button or menu; closing the console of a running VM asks Keep Running (default) / Shut Down / Cancel; deleting a VM also closes its console; tests
 2026-12-23 · M5.3.1 · pointer: absolute USB tablet by default (M5.1.2); Capture mouse in the toolbar hides and holds the host cursor (Pointer Lock, else the window's cursor grab) and drives a virtual pointer from mouse movement; release with ⌃⌥ (or Esc under Pointer Lock), shown in the toolbar while captured; the full-screen bar reveal now listens in the capture phase (noVNC stops mouse events); tests
+2026-12-23 · M5.3.2 · keyboard: noVNC sends physical keys as QEMU extended key events (browser code → scancode, independent of the host layout); Send keys menu in the toolbar for combos the Mac would catch: Ctrl+Alt+Del, Ctrl+Alt+Backspace, Ctrl+Alt+F1–F7, Alt+Tab, Alt+F4, Ctrl+Esc, Super, Print Screen (pressed in order, released in reverse); tests

@@ -32,6 +32,7 @@
         :captured="captured"
         @ctrl-alt-del="sendCtrlAltDel"
         @capture="captureMouse"
+        @send-keys="sendKeys"
       />
     </header>
 
@@ -94,6 +95,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import OsIcon from './components/art/OsIcon.vue'
 import ConsoleToolbar from './components/console/ConsoleToolbar.vue'
 import VncConsole, { type VncStatus } from './components/console/VncConsole.vue'
+import type { Key } from './components/console/sendKeys'
 import MButton from './components/ui/MButton.vue'
 import MDialog from './components/ui/MDialog.vue'
 import MToastStack from './components/ui/MToastStack.vue'
@@ -245,6 +247,9 @@ export default defineComponent({
     },
     captureMouse() {
       void (this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.captureMouse()
+    },
+    sendKeys(keys: Key[]) {
+      ;(this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.sendKeys(keys)
     },
     sendCtrlAltDel() {
       ;(this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.sendCtrlAltDel()

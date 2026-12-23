@@ -111,6 +111,16 @@ describe('console toolbar', () => {
     w.unmount()
   })
 
+  it('sends a key combination from the menu', async () => {
+    const w = mountBar()
+    await w.find('[data-test="send-keys"]').trigger('click')
+    byTest('menu-ctrl-alt-f2').click()
+    await flushPromises()
+    const keys = w.emitted('sendKeys')![0][0] as { code: string }[]
+    expect(keys.map((k) => k.code)).toEqual(['ControlLeft', 'AltLeft', 'F2'])
+    w.unmount()
+  })
+
   it('opens the settings window', async () => {
     const w = mountBar()
     await w.find('[data-test="console-settings"]').trigger('click')
