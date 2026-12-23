@@ -255,6 +255,12 @@ export type AppError = {
 /**  A guest (or host) CPU architecture. */
 export type Arch = "x86_64" | "aarch64";
 
+/**  A socket_vmnet instance bridged to host interface `interface`. */
+export type BridgedSocket = {
+	interface: string,
+	socket: string,
+};
+
 /**  The QEMU command a VM would start with. */
 export type CommandPreview = {
 	/**  The `qemu-system-*` binary. */
@@ -517,6 +523,8 @@ export type HostInfo_Deserialize = {
 	warnings: string[],
 	/**  Shell command that installs or upgrades QEMU, when that is needed. */
 	install_hint?: string | null,
+	/**  socket_vmnet's sockets, for the experimental vmnet network modes. */
+	vmnet: VmnetInfo_Deserialize,
 };
 
 /**  The host as Jellybean sees it. */
@@ -541,6 +549,8 @@ export type HostInfo_Serialize = {
 	warnings: string[],
 	/**  Shell command that installs or upgrades QEMU, when that is needed. */
 	install_hint: string | null,
+	/**  socket_vmnet's sockets, for the experimental vmnet network modes. */
+	vmnet: VmnetInfo_Serialize,
 };
 
 /**  What the host can give to VMs. */
@@ -616,6 +626,8 @@ export type NetworkConfig_Deserialize = {
 	/**  `52:54:00:xx:xx:xx`. Kept stable so the guest keeps its DHCP lease. */
 	mac: string,
 	port_forwards?: PortForward_Deserialize[],
+	/**  Host interface for [`NetworkMode::VmnetBridged`], e.g. `en0`. */
+	bridge_interface?: string | null,
 };
 
 /**  The `[network]` section. */
@@ -626,6 +638,8 @@ export type NetworkConfig_Serialize = {
 	/**  `52:54:00:xx:xx:xx`. Kept stable so the guest keeps its DHCP lease. */
 	mac: string,
 	port_forwards: PortForward_Serialize[],
+	/**  Host interface for [`NetworkMode::VmnetBridged`], e.g. `en0`. */
+	bridge_interface?: string,
 };
 
 /**  How the guest reaches the network. */
@@ -633,7 +647,17 @@ export type NetworkMode =
 /**  QEMU user-mode NAT (slirp): no host setup needed. */
 "user" | 
 /**  No network card. */
-"none";
+"none" | 
+/**
+ *  vmnet "shared" through the socket_vmnet daemon (experimental): the guest gets an
+ *  address on a NAT network the Mac can reach (192.168.105.x by default).
+ */
+"vmnet_shared" | 
+/**
+ *  vmnet "bridged" to `bridge_interface` through socket_vmnet (experimental): the guest
+ *  joins the Mac's LAN.
+ */
+"vmnet_bridged";
 
 /**  A new disk to create with a VM. */
 export type NewDiskSpec = {
@@ -995,6 +1019,25 @@ export type VmTerminal = {
 /**  A running VM's screen thumbnail was renewed: fetch it with `vm_thumbnail`. */
 export type VmThumbnail = {
 	id: string,
+};
+
+/**  What socket_vmnet offers on this host. */
+export type VmnetInfo = VmnetInfo_Serialize | VmnetInfo_Deserialize;
+
+/**  What socket_vmnet offers on this host. */
+export type VmnetInfo_Deserialize = {
+	/**  The shared-mode socket, if one is there. */
+	shared?: string | null,
+	/**  Bridged-mode sockets, one per host interface, sorted by interface. */
+	bridged: BridgedSocket[],
+};
+
+/**  What socket_vmnet offers on this host. */
+export type VmnetInfo_Serialize = {
+	/**  The shared-mode socket, if one is there. */
+	shared: string | null,
+	/**  Bridged-mode sockets, one per host interface, sorted by interface. */
+	bridged: BridgedSocket[],
 };
 
 /* Tauri Specta runtime */

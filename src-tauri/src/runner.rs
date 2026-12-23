@@ -286,6 +286,7 @@ fn preview(config: &VmConfig, dir: &std::path::Path, spec: &LaunchSpec) -> Resul
         &spec.accelerators,
         config.system.accel_pref,
     )?;
+    let preview_socket = jellybean_core::host::vmnet::preview_socket(&config.network, &spec.vmnet);
     let args = build_args(
         config,
         &LaunchContext {
@@ -299,6 +300,7 @@ fn preview(config: &VmConfig, dir: &std::path::Path, spec: &LaunchSpec) -> Resul
             } else {
                 None
             },
+            vmnet_socket: preview_socket.as_deref(),
         },
     )?;
     Ok(CommandPreview {
@@ -344,6 +346,7 @@ pub(crate) mod tests {
             accelerators: vec![jellybean_core::host::Accel::Tcg],
             firmware: jellybean_core::host::FirmwareInfo::default(),
             extra_args: String::new(),
+            vmnet: jellybean_core::host::VmnetInfo::default(),
         };
         (bundle, spec)
     }

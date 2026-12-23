@@ -166,6 +166,7 @@ async fn start_pause_resume_adopt_quit() {
             firmware: &spec.firmware,
             extra_args: "",
             console: Some(orphan_ports),
+            vmnet_socket: None,
         },
     )
     .unwrap();

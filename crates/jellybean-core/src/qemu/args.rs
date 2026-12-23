@@ -38,6 +38,9 @@ pub struct LaunchContext<'a> {
     /// Where to serve the screen (VNC and its WebSocket). `None` serves no screen,
     /// whatever `[display] vnc` says: the VM runs headless.
     pub console: Option<ConsolePorts>,
+    /// The socket_vmnet socket for the vmnet network modes (from
+    /// [`vmnet::socket_for`](crate::host::vmnet::socket_for)); `None` otherwise.
+    pub vmnet_socket: Option<&'a Path>,
 }
 
 /// Builds the arguments (without the binary) to start `vm`.
@@ -52,7 +55,7 @@ pub fn build_args(vm: &VmConfig, ctx: &LaunchContext) -> Result<Vec<String>> {
     let mut buses = Buses::new(vm);
     drives(&mut a, vm, &mut buses)?;
     display(&mut a, vm, ctx, &mut buses);
-    network(&mut a, vm);
+    network(&mut a, vm, ctx)?;
     shared_dirs(&mut a, vm);
     a.0.extend(split_extra_args(ctx.extra_args)?);
     Ok(a.0)
@@ -335,24 +338,38 @@ fn display(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext, buses: &mut Buses) 
     );
 }
 
-/// User-mode NAT with the configured port forwards, and the NIC with its fixed MAC.
-/// Forwards listen on 127.0.0.1 only, so a guest port is never exposed to the LAN.
-fn network(a: &mut Args, vm: &VmConfig) {
+/// The NIC with its fixed MAC, and its backend: user-mode NAT with the configured port
+/// forwards (they listen on 127.0.0.1 only, so a guest port is never exposed to the LAN),
+/// or socket_vmnet's unix socket through `-netdev stream` (no wrapper process; see
+/// `docs/research/vmnet.md`).
+fn network(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
     let net = &vm.network;
-    if net.mode == NetworkMode::None {
-        return;
-    }
-    let mut netdev = "user,id=net0".to_owned();
-    for f in &net.port_forwards {
-        let proto = match f.protocol {
-            Protocol::Tcp => "tcp",
-            Protocol::Udp => "udp",
-        };
-        netdev.push_str(&format!(
-            ",hostfwd={proto}:127.0.0.1:{}-:{}",
-            f.host_port, f.guest_port
-        ));
-    }
+    let netdev = match net.mode {
+        NetworkMode::None => return Ok(()),
+        NetworkMode::User => {
+            let mut netdev = "user,id=net0".to_owned();
+            for f in &net.port_forwards {
+                let proto = match f.protocol {
+                    Protocol::Tcp => "tcp",
+                    Protocol::Udp => "udp",
+                };
+                netdev.push_str(&format!(
+                    ",hostfwd={proto}:127.0.0.1:{}-:{}",
+                    f.host_port, f.guest_port
+                ));
+            }
+            netdev
+        }
+        NetworkMode::VmnetShared | NetworkMode::VmnetBridged => {
+            let socket = ctx.vmnet_socket.ok_or_else(|| {
+                Error::InvalidConfig("The socket_vmnet socket was not found.".into())
+            })?;
+            format!(
+                "stream,id=net0,server=off,addr.type=unix,addr.path={}",
+                escape_opt(&socket.to_string_lossy())
+            )
+        }
+    };
     a.opt("-netdev", netdev);
     a.opt(
         "-device",
@@ -362,6 +379,7 @@ fn network(a: &mut Args, vm: &VmConfig) {
             escape_opt(&net.mac)
         ),
     );
+    Ok(())
 }
 
 /// edk2 as two pflash drives: the shared code image (read-only) and the VM's own
@@ -474,6 +492,7 @@ pub(crate) mod tests {
                 vnc: 5901,
                 websocket: 5701,
             }),
+            vmnet_socket: None,
         }
     }
 
@@ -814,6 +833,38 @@ pub(crate) mod tests {
                 "virtio-9p-pci,fsdev=fsdev1,mount_tag=music",
             ]
         );
+    }
+
+    #[test]
+    fn vmnet_connects_to_the_socket_vmnet_socket() {
+        use crate::config::PortForward;
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.display.vnc = false;
+        v.drives.clear();
+        v.network.mode = NetworkMode::VmnetShared;
+        v.network.mac = "52:54:00:12:34:56".into();
+        // Forwards don't apply: the guest has its own address.
+        v.network.port_forwards = vec![PortForward {
+            protocol: Protocol::Tcp,
+            host_port: 2222,
+            guest_port: 22,
+        }];
+        let socket = Path::new("/opt/homebrew/var/run/socket_vmnet");
+        let mut c = ctx(Accel::Hvf);
+        c.vmnet_socket = Some(socket);
+        let args = build_args(&v, &c).unwrap();
+        assert_eq!(
+            value(&args, "-netdev"),
+            "stream,id=net0,server=off,addr.type=unix,addr.path=/opt/homebrew/var/run/socket_vmnet"
+        );
+        assert!(all(&args, "-device")
+            .contains(&"virtio-net-pci,netdev=net0,mac=52:54:00:12:34:56".to_string()));
+        assert!(!args.iter().any(|a| a.contains("hostfwd")));
+        // Without a socket the args can't be built.
+        assert!(matches!(
+            build_args(&v, &ctx(Accel::Hvf)),
+            Err(Error::InvalidConfig(_))
+        ));
     }
 
     #[test]

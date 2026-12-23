@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use super::media::{parse_query_block, MediaState, RemovableDevice};
 use super::{lock, logs, ports, ConsoleAccess, ConsolePorts, VmState};
-use crate::host::{Accel, FirmwareInfo, HostInfo};
+use crate::host::{vmnet, Accel, FirmwareInfo, HostInfo, VmnetInfo};
 use crate::library::Bundle;
 use crate::qemu::{build_args, image_format, pick_accel, AccelChoice, LaunchContext, QMP_SOCKET};
 use crate::{Arch, Error, Result};
@@ -30,6 +30,8 @@ pub struct LaunchSpec {
     pub firmware: FirmwareInfo,
     /// User "advanced" arguments, shell syntax.
     pub extra_args: String,
+    /// socket_vmnet's sockets, looked up when the spec is made.
+    pub vmnet: VmnetInfo,
 }
 
 impl LaunchSpec {
@@ -48,6 +50,8 @@ impl LaunchSpec {
             accelerators: guest.map(|g| g.accelerators.clone()).unwrap_or_default(),
             firmware: host.firmware.clone(),
             extra_args: String::new(),
+            // Looked up again: the daemon may have been set up since the host was detected.
+            vmnet: vmnet::detect(),
         })
     }
 }
@@ -228,6 +232,7 @@ impl Supervisor {
             vm.system.accel_pref,
         )?;
         ports::check_forwards(&vm.network)?;
+        let vmnet_socket = vmnet::socket_for(&vm.network, &spec.vmnet)?;
         let console = if vm.display.vnc {
             let mut taken: Vec<u16> = vms
                 .iter()
@@ -249,6 +254,7 @@ impl Supervisor {
                 firmware: &spec.firmware,
                 extra_args: &spec.extra_args,
                 console,
+                vmnet_socket: vmnet_socket.as_deref(),
             },
         )?;
         std::fs::create_dir_all(bundle.dir.join("run"))?;
@@ -939,6 +945,7 @@ pub(crate) mod tests {
             accelerators: vec![Accel::Tcg, Accel::Hvf],
             firmware: FirmwareInfo::default(),
             extra_args: String::new(),
+            vmnet: VmnetInfo::default(),
         }
     }
 

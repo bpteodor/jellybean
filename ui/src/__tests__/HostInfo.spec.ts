@@ -60,6 +60,7 @@ const found: HostInfo = {
   resources,
   warnings: [],
   install_hint: null,
+  vmnet: { shared: null, bridged: [] },
 }
 
 const missing: HostInfo = {

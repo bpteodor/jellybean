@@ -14,8 +14,8 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M6** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.6.1 |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M6.fix.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -592,7 +592,7 @@ Goal: see and use the guest screen in an app window.
 ### M5 REVIEW (user)
 Test: install Alpine or Debian in an ARM VM and an x86 VM through the console; mouse and keyboard
 (incl. German layout) work; thumbnails appear; clipboard works with spice-vdagent; serial tab works.
-- [ ] **M5 REVIEW — approved by user**
+- [x] **M5 REVIEW — approved by user**
 
 ---
 
@@ -651,6 +651,27 @@ Goal: change media, network and sharing; take snapshots; see live stats.
 ### M6.6 Docs
 - [x] **M6.6.1** README update
   README "CDs and ISOs", "Networking and port forwarding", "Shared folders", "Snapshots".
+
+### M6 review fixes
+User review comments (2026-12-23): implement M6.2.4 (the config/ permission block was a misreading of
+the rules); VM settings as a tab of the VM page instead of their own window; the screen preview out of
+the hero, into its own tab after Serial.
+- [x] **M6.fix.1** vmnet network modes (M6.2.4)
+  `NetworkMode::VmnetShared` / `VmnetBridged` (+ `bridge_interface`) through socket_vmnet with
+  `-netdev stream`; host detection of socket_vmnet's sockets; a clear start error with the setup
+  commands when the socket is missing; validation; tests.
+- [ ] **M6.fix.2** vmnet in the UI
+  Settings → Network offers the vmnet modes behind an "Experimental" switch, with the setup steps and
+  which sockets were found; spec grid shows the mode; port forwards hidden for vmnet; tests.
+- [ ] **M6.fix.3** Settings as a VM page tab
+  The settings editor moves from its own window into a "Settings" tab between Overview and Snapshots;
+  every "Edit Settings…" (sidebar, toolbar, hero, console window) opens that tab; unsaved changes are
+  asked about before switching VM; the settings window is removed; tests.
+- [ ] **M6.fix.4** Screen tab
+  The hero no longer shows the screen; a "Screen" tab after Serial shows the latest thumbnail (click
+  opens the console) or an empty state; tests.
+- [ ] **M6.fix.5** Docs & review
+  README and `docs/reviews/M6.md` updated; stale config/-permission notes removed.
 
 ### M6 REVIEW (user)
 Test: swap ISOs while running; `ssh -p 2222 localhost` into a guest via a port forward; mount a shared
@@ -973,3 +994,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.6.1 · README: CDs and ISOs (live swap), Networking and port forwarding (busy-port check, defaults; bridged not available), Shared folders (mount commands, fstab, ownership, limits), Snapshots (running vs stopped, restore semantics, qcow2 rule), new "Watching a VM's CPU and memory"; M6 🚧 markers removed
 2026-12-23 · M6 check · port forward verified end to end in Alpine guests (ARM/HVF, x86/TCG): Mac TCP → forwarded port → `nc -l` in the guest, both directions; `npm run tauri dev` starts cleanly
 2026-12-23 · M6 COMPLETE
+2026-12-23 · M6.fix.1 · vmnet modes: `NetworkMode::VmnetShared` / `VmnetBridged` + `bridge_interface`; `host::vmnet` finds socket_vmnet's sockets (Homebrew run dirs, shared + `socket_vmnet.bridged.<if>`), in `HostInfo.vmnet` and looked up again per start; start connects to the socket first and fails with the setup commands when it's missing or dead; args `-netdev stream,server=off,addr.type=unix,addr.path=…` (no port forwards); bridged needs a valid interface (validation); real QEMU 11.2 connects to a listening unix socket with these args; tests

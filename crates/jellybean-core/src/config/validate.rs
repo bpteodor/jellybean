@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 use specta::Type;
 
-use super::{DriveKind, Firmware, VmConfig};
+use super::{DriveKind, Firmware, NetworkMode, VmConfig};
 use crate::host::HostInfo;
 use crate::Arch;
 
@@ -109,6 +109,20 @@ pub fn validate_with(vm: &VmConfig, host_cpus: u32, host_memory_mib: u32) -> Vec
                 "drives",
                 format!("Drive id \"{}\" is used twice.", d.id),
             ));
+        }
+    }
+
+    if vm.network.mode == NetworkMode::VmnetBridged {
+        match vm.network.bridge_interface.as_deref() {
+            Some(i) if crate::host::vmnet::valid_interface(i) => {}
+            Some(i) => issues.push(Issue::error(
+                "network.bridge_interface",
+                format!("\"{i}\" is not a network interface name (like en0)."),
+            )),
+            None => issues.push(Issue::error(
+                "network.bridge_interface",
+                "Choose the Mac interface to bridge to (like en0).".into(),
+            )),
         }
     }
 
@@ -250,6 +264,27 @@ mod tests {
         assert_eq!(fields(&issues), [("drives", Severity::Warning)]);
         assert!(is_valid(&issues));
         v.drives[0].path = Some("/tmp/x.iso".into());
+        assert!(validate_with(&v, CPUS, MEM).is_empty());
+    }
+
+    #[test]
+    fn bridged_needs_an_interface() {
+        let mut v = vm(Arch::Aarch64);
+        v.drives = vec![Drive::new_disk("disk0", DriveInterface::Nvme)];
+        v.drives[0].path = Some("disks/disk0.qcow2".into());
+        v.network.mode = NetworkMode::VmnetBridged;
+        let issues = validate_with(&v, CPUS, MEM);
+        assert_eq!(
+            fields(&issues),
+            [("network.bridge_interface", Severity::Error)]
+        );
+        v.network.bridge_interface = Some("en0 ; x".into());
+        assert!(!is_valid(&validate_with(&v, CPUS, MEM)));
+        v.network.bridge_interface = Some("en0".into());
+        assert!(validate_with(&v, CPUS, MEM).is_empty());
+        // Shared mode needs none.
+        v.network.mode = NetworkMode::VmnetShared;
+        v.network.bridge_interface = None;
         assert!(validate_with(&v, CPUS, MEM).is_empty());
     }
 

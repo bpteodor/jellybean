@@ -44,6 +44,19 @@ pub enum NetworkMode {
     User,
     /// No network card.
     None,
+    /// vmnet "shared" through the socket_vmnet daemon (experimental): the guest gets an
+    /// address on a NAT network the Mac can reach (192.168.105.x by default).
+    VmnetShared,
+    /// vmnet "bridged" to `bridge_interface` through socket_vmnet (experimental): the guest
+    /// joins the Mac's LAN.
+    VmnetBridged,
+}
+
+impl NetworkMode {
+    /// Goes through socket_vmnet (no port forwards: the guest has its own address).
+    pub fn is_vmnet(self) -> bool {
+        matches!(self, NetworkMode::VmnetShared | NetworkMode::VmnetBridged)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, Type)]
@@ -74,6 +87,9 @@ pub struct NetworkConfig {
     pub mac: String,
     #[serde(default)]
     pub port_forwards: Vec<PortForward>,
+    /// Host interface for [`NetworkMode::VmnetBridged`], e.g. `en0`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bridge_interface: Option<String>,
 }
 
 impl Default for NetworkConfig {
@@ -83,6 +99,7 @@ impl Default for NetworkConfig {
             nic_model: "virtio-net-pci".to_string(),
             mac: random_mac(),
             port_forwards: Vec::new(),
+            bridge_interface: None,
         }
     }
 }
@@ -128,6 +145,21 @@ mod tests {
         assert!(n.port_forwards.is_empty());
         assert!(n.mac.starts_with("52:54:00:"), "{}", n.mac);
         assert_eq!(n.mac.len(), 17);
+    }
+
+    #[test]
+    fn vmnet_modes_serialize_snake_case() {
+        let n: NetworkConfig = toml::from_str(
+            "mode = \"vmnet_bridged\"\nnic_model = \"virtio-net-pci\"\nmac = \"52:54:00:00:00:01\"\nbridge_interface = \"en0\"",
+        )
+        .unwrap();
+        assert_eq!(n.mode, NetworkMode::VmnetBridged);
+        assert_eq!(n.bridge_interface.as_deref(), Some("en0"));
+        assert!(n.mode.is_vmnet() && NetworkMode::VmnetShared.is_vmnet());
+        assert!(!NetworkMode::User.is_vmnet());
+        // Older files have no interface; it is not written when unset.
+        let plain = toml::to_string(&NetworkConfig::default()).unwrap();
+        assert!(!plain.contains("bridge_interface"), "{plain}");
     }
 
     #[test]

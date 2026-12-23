@@ -10,6 +10,7 @@ use super::binaries::{QemuBinaries, SearchPaths};
 use super::firmware::{locate_firmware, share_dirs_for, FirmwareInfo};
 use super::resources::{host_resources, HostResources};
 use super::version::{detect_version, QemuVersion, MIN_QEMU_VERSION};
+use super::vmnet::{self, VmnetInfo};
 use crate::Arch;
 
 /// What one guest architecture can use on this host.
@@ -50,6 +51,8 @@ pub struct HostInfo {
     pub warnings: Vec<String>,
     /// Shell command that installs or upgrades QEMU, when that is needed.
     pub install_hint: Option<String>,
+    /// socket_vmnet's sockets, for the experimental vmnet network modes.
+    pub vmnet: VmnetInfo,
 }
 
 impl HostInfo {
@@ -139,6 +142,7 @@ impl HostInfo {
             resources: host_resources(library_dir),
             warnings,
             install_hint,
+            vmnet: vmnet::detect(),
         }
     }
 }

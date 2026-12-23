@@ -7,6 +7,7 @@ pub mod info;
 pub mod resources;
 pub(crate) mod run;
 pub mod version;
+pub mod vmnet;
 
 pub use accel::Accel;
 pub use binaries::{QemuBinaries, SearchPaths};
@@ -14,3 +15,4 @@ pub use firmware::{FirmwareInfo, FirmwareRole};
 pub use info::{GuestSupport, HostInfo};
 pub use resources::HostResources;
 pub use version::{QemuVersion, MIN_QEMU_VERSION};
+pub use vmnet::VmnetInfo;
