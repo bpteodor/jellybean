@@ -56,6 +56,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::get_vm_states,
             runner::qemu_command_preview,
             snapshots::snapshot_eligibility,
+            snapshots::list_snapshots,
             snapshots::take_snapshot,
             snapshots::restore_snapshot,
             snapshots::delete_snapshot,

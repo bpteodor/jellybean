@@ -3,7 +3,8 @@
 
 use jellybean_core::library::Bundle;
 use jellybean_core::snapshot::{
-    delete_offline, eligibility, restore_offline, take_offline, SnapshotEligibility,
+    delete_offline, eligibility, list_offline, restore_offline, take_offline, SnapshotEligibility,
+    VmSnapshot,
 };
 use jellybean_core::{Error, QemuImg, Result};
 use tauri::State;
@@ -21,6 +22,21 @@ pub async fn snapshot_eligibility(
     state
         .run(move |lib| Ok(eligibility(&lib.find(id)?.config)))
         .await
+}
+
+/// The VM's snapshots, oldest first: from QEMU while it runs, from its images while
+/// it is stopped.
+#[tauri::command]
+pub async fn list_snapshots(state: State<'_, AppState>, id: Uuid) -> Result<Vec<VmSnapshot>> {
+    let bundle: Bundle = state.run(move |lib| lib.find(id)).await?;
+    let sup = state.supervisor.clone();
+    if sup.state(id).is_active() {
+        return sup.snapshot_list(&bundle).await;
+    }
+    let img = qemu_img()?;
+    tauri::async_runtime::spawn_blocking(move || list_offline(&bundle, &img))
+        .await
+        .map_err(|e| Error::Busy(format!("A background task failed: {e}")))?
 }
 
 /// What a snapshot command does.

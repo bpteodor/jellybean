@@ -1,7 +1,10 @@
 //! Snapshots of a whole VM (disks plus, when it runs, memory and device state), stored
 //! inside its qcow2 images by QEMU's `snapshot-save`.
 
+pub mod list;
 pub mod ops;
+
+pub use list::{list_offline, VmSnapshot};
 
 pub use ops::{
     check_name, delete_offline, restore_offline, take_offline, take_pending_loadvm, LOADVM_FILE,

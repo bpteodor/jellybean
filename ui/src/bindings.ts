@@ -120,6 +120,11 @@ export const commands = {
 	/** Whether the VM can take snapshots; when not, the reasons to show. */
 	snapshotEligibility: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SnapshotEligibility_Serialize>("snapshot_eligibility", { id }, options),
 	/**
+	 * The VM's snapshots, oldest first: from QEMU while it runs, from its images while
+	 * it is stopped.
+	 */
+	listSnapshots: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<VmSnapshot[]>("list_snapshots", { id }, options),
+	/**
 	 * Takes snapshot `name` of the VM, running (disks, memory and devices) or stopped
 	 * (disks only).
 	 */
@@ -895,6 +900,22 @@ export type VmSerial = {
 	chunk: string,
 	/**  The log started over (the VM booted again): clear what is shown first. */
 	reset: boolean,
+};
+
+/**  One snapshot of the whole VM. */
+export type VmSnapshot = {
+	name: string,
+	/**  When it was taken, seconds since the Unix epoch. */
+	date_sec: number | null,
+	/**  Bytes of saved memory and device state (0: taken while the VM was stopped). */
+	vm_state_size: number | null,
+	/**  It holds memory state: restoring it resumes the guest where it was. */
+	has_state: boolean,
+	/**
+	 *  Every image the VM has now holds it. When false (a disk was added since, or a
+	 *  snapshot was made outside Jellybean) restoring it is refused.
+	 */
+	complete: boolean,
 };
 
 /**  Where a VM is in its life cycle. */

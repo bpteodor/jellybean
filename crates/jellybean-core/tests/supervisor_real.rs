@@ -325,7 +325,9 @@ async fn next_media(
 #[tokio::test]
 async fn snapshots_of_a_running_and_a_stopped_vm() {
     use jellybean_core::library::{NewDiskSpec, EFI_VARS_FILE};
-    use jellybean_core::snapshot::{eligibility, restore_offline, take_offline, LOADVM_FILE};
+    use jellybean_core::snapshot::{
+        eligibility, list_offline, restore_offline, take_offline, LOADVM_FILE,
+    };
     let tmp = tempfile::tempdir().unwrap();
     let host = HostInfo::detect(&SearchPaths::from_env(None, None), tmp.path());
     let (Some(img_bin), true) = (
@@ -393,6 +395,20 @@ async fn snapshots_of_a_running_and_a_stopped_vm() {
     assert!(dup.to_string().contains("already exists"), "{dup}");
     sup.snapshot_load(&bundle, "live one").await.unwrap();
     sup.snapshot_save(&bundle, "second").await.unwrap();
+    let live: Vec<_> = sup
+        .snapshot_list(&bundle)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| (s.name, s.has_state, s.complete))
+        .collect();
+    assert_eq!(
+        live,
+        [
+            ("live one".to_owned(), true, true),
+            ("second".to_owned(), true, true)
+        ]
+    );
     sup.snapshot_delete(&bundle, "second").await.unwrap();
     assert_eq!(tags(&disk).len(), 1);
     sup.kill(id).await.unwrap();
@@ -400,6 +416,15 @@ async fn snapshots_of_a_running_and_a_stopped_vm() {
     // Stopped: a disk-only snapshot, and restoring the live one resumes it next start.
     take_offline(&bundle, &img, "cold").unwrap();
     assert_eq!(tags(&disk)[1], ("cold".to_owned(), false));
+    let stopped: Vec<_> = list_offline(&bundle, &img)
+        .unwrap()
+        .into_iter()
+        .map(|s| (s.name, s.has_state))
+        .collect();
+    assert_eq!(
+        stopped,
+        [("live one".to_owned(), true), ("cold".to_owned(), false)]
+    );
     restore_offline(&bundle, &img, "live one").unwrap();
     assert_eq!(
         std::fs::read_to_string(bundle.dir.join(LOADVM_FILE)).unwrap(),

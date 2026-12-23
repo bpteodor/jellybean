@@ -41,7 +41,7 @@ pub fn parse_info(json: &str) -> Result<DiskInfo> {
 }
 
 /// One internal snapshot of a qcow2 image, as `qemu-img info` reports it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
 pub struct ImageSnapshot {
     pub id: String,
     pub name: String,
@@ -51,6 +51,9 @@ pub struct ImageSnapshot {
     /// When it was taken, seconds since the Unix epoch.
     #[serde(rename = "date-sec", default)]
     pub date_sec: u64,
+    /// The nanoseconds of `date_sec`.
+    #[serde(rename = "date-nsec", default)]
+    pub date_nsec: u64,
 }
 
 /// What [`QemuImg::snapshot`] does.
@@ -427,7 +430,8 @@ pub(crate) mod tests {
                 id: "1".into(),
                 name: "first".into(),
                 vm_state_size: 4096,
-                date_sec: 1798026158
+                date_sec: 1798026158,
+                date_nsec: 353707000
             }]
         );
         assert!(parse_snapshots(r#"{"format": "raw"}"#).unwrap().is_empty());
