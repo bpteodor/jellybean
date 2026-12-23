@@ -7,6 +7,7 @@
         :maxlength="120"
         :disabled="locked"
         hint="Also the name of the VM's folder."
+        :error="issues.name ?? ''"
         data-test="set-name"
       />
       <MSelect
@@ -60,7 +61,7 @@ export default defineComponent({
     return { osOptions: OS_OPTIONS }
   },
   computed: {
-    ...mapState(useSettingsStore, ['draft', 'locked']),
+    ...mapState(useSettingsStore, ['draft', 'locked', 'issues']),
     ...mapWritableState(useSettingsStore, ['name']),
     archText(): string {
       return this.draft ? archLabel(this.draft.arch) : ''

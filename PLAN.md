@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.4.5a |
+| Last completed subtask | M4.4.6 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -505,7 +505,7 @@ Goal: users create and edit VMs entirely from the UI.
   BLOCKED: needs an `extra_args` field in `VmConfig` (`crates/jellybean-core/src/config/`), and this
   session's auto-mode permission check refuses reading or editing any path containing `config/`.
   Needs the user to allow that folder (or do it in a session without that rule).
-- [ ] **M4.4.6** Save / revert & lock
+- [x] **M4.4.6** Save / revert & lock
   Dirty tracking, Save/Revert, validation issues inline; hardware fields disabled while the VM runs.
 
 ### M4.5 Clone & delete
@@ -911,3 +911,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.4.4 · Display tab: device with a hint per device; Network tab: mode, card, MAC with 'New address' (random 52:54:00:…), port forward table (protocol, host port, guest port; add/remove; range and duplicate checks inline, which block Save); Sharing tab: share folders (path, unique mount tag checked inline, read-only, remove) — saved with the VM, clearly marked as not yet connected to the guest (M6); tests
 2026-12-23 · M4.4.5b · BLOCKED: the extra QEMU args field needs a VmConfig field in crates/jellybean-core/src/config/, which this session's permission check won't let me read or edit
 2026-12-23 · M4.4.5a · Advanced tab: read-only QEMU command line for the settings as edited (qemu_command_preview: a dry run of the launch builder — nothing started or written), refreshed as settings change, with how the VM would run, errors such as missing firmware shown, one option per line with shell quoting for reading, Copy; tests
+2026-12-23 · M4.4.6 · settings window: tabs with unsaved changes get a dot, footer says 'Unsaved changes', name / port / tag problems inline and block Save, Save (also ⌘S) and Revert; closing the window with unsaved changes asks Save / Don't Save / Cancel; hardware locked while the VM runs, notes free; tests

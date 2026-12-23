@@ -16,6 +16,13 @@ const commands = vi.hoisted(() => ({
   getVmStates: vi.fn().mockResolvedValue([]),
 }))
 const noop = vi.hoisted(() => ({ listen: vi.fn().mockResolvedValue(() => {}) }))
+const win = vi.hoisted(() => ({
+  close: null as null | ((e: { preventDefault: () => void }) => void),
+  setTitle: vi.fn(),
+  destroy: vi.fn(),
+  onCloseRequested: vi.fn(),
+}))
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => win }))
 const dialogOpen = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 vi.mock('../bindings', () => ({
@@ -78,7 +85,7 @@ function setValue(sel: string, value: string) {
 }
 async function openTab(label: string) {
   const tab = [...document.querySelectorAll('[role="tab"]')].find(
-    (t) => t.textContent?.trim() === label,
+    (t) => t.textContent?.replace('(changed)', '').trim() === label,
   )
   ;(tab as HTMLElement).click()
   await flushPromises()
@@ -98,6 +105,12 @@ async function mountWindow() {
 
 describe('settings window', () => {
   beforeEach(() => {
+    win.setTitle.mockResolvedValue(undefined)
+    win.destroy.mockReset().mockResolvedValue(undefined)
+    win.onCloseRequested.mockImplementation(async (h) => {
+      win.close = h
+      return () => {}
+    })
     pinia = createPinia()
     setActivePinia(pinia)
     commands.listVms.mockResolvedValue([entry()])
@@ -454,6 +467,71 @@ describe('settings window', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('marks changed tabs and checks the name inline', async () => {
+    await mountWindow()
+    expect(document.querySelectorAll('[data-test="tab-mark"]')).toHaveLength(0)
+    setValue('[data-test="set-name"]', '  ')
+    await openTab('Network')
+    q('[data-test="regenerate-mac"]').click()
+    await flushPromises()
+    const marked = [...document.querySelectorAll('[role="tab"]')]
+      .filter((t) => t.querySelector('[data-test="tab-mark"]'))
+      .map((t) => t.firstChild?.textContent?.trim())
+    expect(marked).toEqual(['General', 'Network'])
+    expect(q('[data-test="settings-status"]').textContent).toContain('Unsaved changes')
+    await openTab('General')
+    expect(q('[data-test="set-name"]').textContent).toContain('Give the VM a name.')
+    expect(q('[data-test="settings-save"]').hasAttribute('disabled')).toBe(true)
+  })
+
+  it('saves with Cmd+S', async () => {
+    commands.renameVm.mockResolvedValue(entry(config('Keys')))
+    await mountWindow()
+    setValue('[data-test="set-name"]', 'Keys')
+    await flushPromises()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', metaKey: true }))
+    await flushPromises()
+    expect(commands.renameVm).toHaveBeenCalledWith('a', 'Keys')
+  })
+
+  it('asks before closing with unsaved changes', async () => {
+    commands.updateVm.mockImplementation(async (c) => entry(c))
+    await mountWindow()
+    const prevent = vi.fn()
+    win.close!({ preventDefault: prevent }) // nothing changed: closes
+    expect(prevent).not.toHaveBeenCalled()
+
+    await openTab('System')
+    setValue('[data-test="set-cores"]', '1')
+    await flushPromises()
+    win.close!({ preventDefault: prevent })
+    await flushPromises()
+    expect(prevent).toHaveBeenCalled()
+    expect(document.body.textContent).toContain('Save your changes?')
+    q('[data-test="close-cancel"]').click()
+    await flushPromises()
+    expect(win.destroy).not.toHaveBeenCalled()
+
+    win.close!({ preventDefault: prevent })
+    await flushPromises()
+    q('[data-test="close-save"]').click()
+    await flushPromises()
+    expect(commands.updateVm.mock.calls.at(-1)![0].system.cores).toBe(1)
+    expect(win.destroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('can close without saving', async () => {
+    await mountWindow()
+    setValue('[data-test="set-name"]', 'Throwaway')
+    await flushPromises()
+    win.close!({ preventDefault: vi.fn() })
+    await flushPromises()
+    q('[data-test="close-discard"]').click()
+    await flushPromises()
+    expect(win.destroy).toHaveBeenCalledTimes(1)
+    expect(commands.renameVm).not.toHaveBeenCalled()
   })
 
   it('is read-only while the VM runs', async () => {

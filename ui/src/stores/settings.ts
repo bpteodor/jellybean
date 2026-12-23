@@ -124,6 +124,7 @@ export const useSettingsStore = defineStore('settings', {
             `Host port ${f.host_port} (${f.protocol.toUpperCase()}) is used twice.`
         seen.add(key)
       })
+      if (!this.name.trim()) out.name = 'Give the VM a name.'
       const tags = new Set<string>()
       d.shared_dirs.forEach((dir, i) => {
         if (!TAG_RE.test(dir.tag)) out[`share-${i}`] = 'Use 1–31 letters, digits, - or _.'
@@ -131,6 +132,29 @@ export const useSettingsStore = defineStore('settings', {
         tags.add(dir.tag)
       })
       return out
+    },
+    /** The tabs whose settings differ from the saved ones (marked in the tab list). */
+    changedTabs(): SettingsTab[] {
+      const d = this.draft
+      const v = this.saved
+      if (!d || !v) return []
+      const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+      const { firmware: f1, ...sys1 } = d.system
+      const { firmware: f2, ...sys2 } = v.system
+      const pick = (c: VmConfig_Serialize) => ({ os: c.os, icon: c.icon, notes: c.notes })
+      const order = (c: VmConfig_Serialize) => c.drives.map((x) => x.id)
+      const byId = (c: VmConfig_Serialize) => [...c.drives].sort((a, b) => a.id.localeCompare(b.id))
+      const changed: Record<SettingsTab, boolean> = {
+        general: this.nameChanged || !same(pick(d), pick(v)),
+        system: !same(sys1, sys2),
+        boot: f1 !== f2 || !same(order(d), order(v)),
+        drives: !same(byId(d), byId(v)),
+        display: !same(d.display, v.display),
+        network: !same(d.network, v.network),
+        sharing: !same(d.shared_dirs, v.shared_dirs),
+        advanced: false,
+      }
+      return SETTINGS_TABS.map((t) => t.id).filter((id) => changed[id])
     },
     /** Notes can be saved any time; everything else only while the VM is stopped. */
     canSave(): boolean {

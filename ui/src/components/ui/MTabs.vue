@@ -22,6 +22,9 @@
         @click="select(tab.id)"
       >
         {{ tab.label }}
+        <span v-if="tab.marked" class="m-tabs__mark" data-test="tab-mark">
+          <span class="m-tabs__mark-text">{{ tab.markLabel ?? '(marked)' }}</span>
+        </span>
       </button>
     </div>
     <div
@@ -45,6 +48,9 @@ export interface TabItem {
   id: string
   label: string
   disabled?: boolean
+  /** Shows a dot after the label, e.g. for unsaved changes; `markLabel` is read out. */
+  marked?: boolean
+  markLabel?: string
 }
 
 /** Tab strip for `v-model` (the active tab id). Content goes in a slot named after the tab id. */
@@ -141,6 +147,22 @@ export default defineComponent({
   height: 2px;
   border-radius: 2px;
   background: var(--accent);
+}
+.m-tabs__mark {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+  vertical-align: middle;
+}
+.m-tabs__mark-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }
 .m-tabs__panel {
   padding-top: var(--space-4);
