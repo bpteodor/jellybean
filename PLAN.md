@@ -14,7 +14,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M6** |
-| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
 | Last completed subtask | M6.6.1 |
 | Last updated | 2026-12-23 |
 
@@ -971,3 +971,5 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.5.1 · sampler: every 2 s the CPU % (of one core, like Activity Monitor) and RSS of each running VM's QEMU pid via `sysinfo` (one System kept between samples for CPU deltas; dead pids left out; nothing sent while no VM runs); `vm-stats` event with all samples; unit tests + real-QEMU check
 2026-12-23 · M6.5.2 · sparklines: `MSparkline.vue` (SVG line + area, newest on the right, fixed 60-slot width); stats store keeps 60 samples per VM from `vm-stats` (cleared when the VM stops); "Activity" card on the detail page while running: CPU (share of the VM's cores) and memory (RSS against the RAM given) with current values; sidebar rows show a small CPU bar in place of the state while hovered; tests
 2026-12-23 · M6.6.1 · README: CDs and ISOs (live swap), Networking and port forwarding (busy-port check, defaults; bridged not available), Shared folders (mount commands, fstab, ownership, limits), Snapshots (running vs stopped, restore semantics, qcow2 rule), new "Watching a VM's CPU and memory"; M6 🚧 markers removed
+2026-12-23 · M6 check · port forward verified end to end in Alpine guests (ARM/HVF, x86/TCG): Mac TCP → forwarded port → `nc -l` in the guest, both directions; `npm run tauri dev` starts cleanly
+2026-12-23 · M6 COMPLETE

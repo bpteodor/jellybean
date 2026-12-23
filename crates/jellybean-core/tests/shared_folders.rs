@@ -1,7 +1,9 @@
 //! M6.3.3: shared folders (virtio-9p) work in real Linux guests. Boots the Alpine "virt"
 //! live ISO with a writable and a read-only share, logs in on the serial port, mounts both
 //! with the commands Settings → Sharing shows, and checks reads, writes and the read-only
-//! refusal from both sides. Slow and needs the ISOs, so ignored by default:
+//! refusal from both sides. It also checks a port forward end to end: a TCP connection to
+//! the forwarded port on the Mac reaches a listener in the guest. Slow and needs the ISOs,
+//! so ignored by default:
 //!
 //!   scripts/fetch-test-images.sh
 //!   cargo test -p jellybean-core --test shared_folders -- --ignored --nocapture
@@ -9,7 +11,9 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use jellybean_core::config::{preset, AccelPref, DriveKind, NetworkMode, SharedDir};
+use jellybean_core::config::{
+    preset, AccelPref, DriveKind, NetworkMode, PortForward, Protocol, SharedDir,
+};
 use jellybean_core::host::{HostInfo, SearchPaths};
 use jellybean_core::library::{HostLimits, Tools};
 use jellybean_core::qemu::{SERIAL_LOG, SERIAL_SOCKET};
@@ -117,7 +121,16 @@ async fn shares_work(arch: Arch, accel: AccelPref, boot_timeout: Duration) {
     config.name = format!("9p {name}");
     config.system.memory_mib = 1024;
     config.system.accel_pref = accel;
-    config.network.mode = NetworkMode::None;
+    let host_port = {
+        let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        l.local_addr().unwrap().port()
+    };
+    config.network.mode = NetworkMode::User;
+    config.network.port_forwards = vec![PortForward {
+        protocol: Protocol::Tcp,
+        host_port,
+        guest_port: 7777,
+    }];
     config.display.vnc = false;
     config.drives.retain(|d| d.kind == DriveKind::Cdrom);
     config.drives[0].path = Some(iso);
@@ -192,6 +205,41 @@ async fn shares_work(arch: Arch, accel: AccelPref, boot_timeout: Duration) {
     assert!(out.contains("status=1"), "{out}");
     assert!(out.contains("Read-only file system"), "{out}");
     run("sync".into()).await;
+
+    // Port forward: Mac 127.0.0.1:<host_port> → guest :7777 (user-mode network, 10.0.2.15).
+    // (Short lines: the guest's terminal wraps long ones, splitting the marker.)
+    run("ip link set eth0 up".into()).await;
+    run("ip addr add 10.0.2.15/24 dev eth0".into()).await;
+    run("echo pong-from-guest >/tmp/p".into()).await;
+    run("(nc -lp 7777 </tmp/p >/tmp/got &)".into()).await;
+    let out = run("sleep 1; echo listening".into()).await;
+    assert!(out.contains("listening\r"), "{out}");
+    let mut tcp = tokio::net::TcpStream::connect(("127.0.0.1", host_port))
+        .await
+        .unwrap();
+    tcp.write_all(b"ping-from-mac\n").await.unwrap();
+    let mut reply = Vec::new();
+    let _ = tokio::time::timeout(Duration::from_secs(10), async {
+        let mut buf = [0u8; 256];
+        while let Ok(n) = tcp.read(&mut buf).await {
+            if n == 0 {
+                break;
+            }
+            reply.extend_from_slice(&buf[..n]);
+            if String::from_utf8_lossy(&reply).contains("pong-from-guest") {
+                break;
+            }
+        }
+    })
+    .await;
+    assert!(
+        String::from_utf8_lossy(&reply).contains("pong-from-guest"),
+        "{:?}",
+        String::from_utf8_lossy(&reply)
+    );
+    drop(tcp);
+    let out = run("sleep 1; cat /tmp/got".into()).await;
+    assert!(out.contains("ping-from-mac"), "{out}");
 
     assert_eq!(
         std::fs::read_to_string(rw.join("from-guest.txt")).unwrap(),
