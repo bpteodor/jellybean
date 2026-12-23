@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M8** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M8.4.3 |
+| Last completed subtask | M8.5.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -767,7 +767,7 @@ Goal: a comfortable everyday app.
   Rust side is covered by its own tests and the real-QEMU suites.
 
 ### M8.5 Docs
-- [ ] **M8.5.1** README update
+- [x] **M8.5.1** README update
   README "Preferences", "Exporting and importing VMs", "Keyboard shortcuts", "Troubleshooting".
 
 ### M8 REVIEW (user)
@@ -1032,3 +1032,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M8.4.1 · axe-core checks in the tests over every screen (shell, palette, shortcuts, VM page tabs, settings tabs, wizard steps, Preferences tabs, home/empty states, host info, console, VM list + menu, clone, snapshots, logs); fixed: buttons nested in wizard choices, two h1s, empty listbox, dialog header/footer as page landmarks; arrow keys in radio groups; Escape closes the sidebar overlay; global :focus-visible ring fallback. Colour contrast not checked automatically (jsdom has no layout)
 2026-12-23 · M8.4.2 · Setup checklist on the home page: QEMU (missing / too old), UEFI firmware (missing → brew reinstall qemu), swtpm (optional, Windows 11), each with its install command + Copy and one Check again; blocks the home page while something required is missing; on first run (no VMs) lists optional tools still to install
 2026-12-23 · M8.4.3 · Playwright (WebKit) end-to-end test: create a VM with the wizard, rename it and set 2 cores in Settings, Move to Trash; fake backend with fixtures generated from jellybean-core presets; `npm run e2e`, part of scripts/check.sh
+2026-12-23 · M8.5.1 · README: Exporting and importing VMs, Preferences, Keyboard shortcuts, Troubleshooting written and their 🚧 markers removed; main window (Import button, menu bar, palette, Logs tab, setup checklist), QEMU folder in Preferences, storage location, `npm run e2e`

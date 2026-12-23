@@ -65,7 +65,7 @@ From the repository root:
 ```sh
 npm install          # install UI and build-tool dependencies
 npm run tauri dev    # build and open Jellybean in development mode
-scripts/check.sh     # run all formatters, linters and tests (Rust and UI)
+scripts/check.sh     # run all formatters, linters and tests (Rust, UI, end to end)
 ```
 
 Other useful commands:
@@ -76,11 +76,13 @@ Other useful commands:
 | `npm run format` / `npm run format:rust` | Format UI / Rust code |
 | `npm run typecheck` | Type-check the UI with `vue-tsc` |
 | `npm test` | UI tests (Vitest) |
+| `npm run e2e` | UI end-to-end tests in WebKit (Playwright, with a fake backend); the first time run `npx playwright install webkit` |
 | `cargo test --workspace` | Rust tests |
 | `UPDATE_BINDINGS=1 cargo test -p jellybean bindings` | Regenerate `ui/src/bindings.ts` after changing IPC commands or types (a debug run of the app also does this) |
 
 Project layout: `crates/jellybean-core` (VM model and host detection), `crates/jellybean-qmp`
-(QMP client), `src-tauri` (the app and its IPC commands), `ui` (the Vue 3 front end).
+(QMP client), `src-tauri` (the app and its IPC commands), `ui` (the Vue 3 front end), `e2e`
+(end-to-end tests).
 
 ---
 
@@ -102,16 +104,28 @@ setting.</sub>
   - **Sort** — the arrows button next to the search field: by **Name**, **Last used** (the last
     start, newest first) or **Status** (running first). Jellybean remembers your choice.
   - **Right-click** a VM for **Start**, **Shut Down**, **Pause**/**Resume**, **Edit Settings…**,
-    **Clone…**, **Attach ISO…**, **Import Disk…**, **Show in Finder** and **Move to Trash…**.
+    **Clone…**, **Attach ISO…**, **Import Disk…**, **Export…**, **Show in Finder** and **Move to
+    Trash…** (**Remove from Jellybean…** for a VM [added from another folder](#exporting-and-importing-vms)).
     Actions that don't fit the VM's state are greyed out.
   - **Keyboard** — click the list (or press **↓** in the search field), then **↑**/**↓** move the
     selection, **Return** starts the selected VM and **⌫** asks to move it to the Trash.
   - Drag the sidebar's right edge to make it wider or narrower (double-click the edge to reset).
     In a window narrower than 700 px the sidebar hides; the sidebar button at the top left of the
-    toolbar shows it again.
+    toolbar shows it again (**Esc** hides it). **View → Toggle Sidebar** (⌃⌘S) hides and shows it
+    in any window.
+  - At the bottom: **Preferences** (see [Preferences](#preferences)) and **About this host**.
 - **Toolbar** — the selected VM's name, and **New VM** (+, see [Creating a VM](#creating-a-vm)),
-  **Start** (▷), **Shut down** (□) and **Settings** (the sliders; only for a stopped VM, see
+  **Import** (the open box: **Import Exported VM…** and **Add Existing VM…**, see
+  [Exporting and importing VMs](#exporting-and-importing-vms)), **Start** (▷), **Shut down** (□) and
+  **Settings** (the sliders; only for a stopped VM, see
   [Changing VM settings](#changing-vm-settings)).
+- **Menu bar** — **File** (New VM, Import, Add Existing VM), **VM** (Start, Shut Down, Pause,
+  Resume, Open Console, Settings — for the selected VM, or for the VM of the focused console
+  window), **View** (Command Palette, Toggle Sidebar, full screen) and **Help** (Keyboard Shortcuts,
+  About this Host). See [Keyboard shortcuts](#keyboard-shortcuts).
+- **Command palette** — press **⌘K** and type: a VM's name opens its page, *start debian* or
+  *shut ubu* runs that action, and *new*, *import*, *prefs* reach the rest. **↑**/**↓** choose,
+  **Return** runs, **Esc** closes.
 - **VM page** — select a VM to see it:
   - a dark band with the OS mark and a status line such as `> running · native · hvf`, then the
     VM's name, its state and, while it runs, **Native · HVF** or **Emulated · TCG**;
@@ -127,14 +141,24 @@ setting.</sub>
   - the **Screen** tab: the VM's screen, renewed every 5 seconds while it runs. Click it (or
     **Open Console**) to open the [console](#using-the-console). After the VM stops its last
     picture stays, dimmed. A VM without a screen (Settings → Display → **Screen over VNC** off)
-    says it runs headless.
+    says it runs headless;
+  - the **Logs** tab: QEMU's log of each start, newest first (pick an older one from the list).
+    Warnings are marked in yellow and errors in red, with their count; **Warnings and errors
+    only** hides the rest. **Copy Diagnostics** copies a report for a bug: the Jellybean and macOS
+    versions, QEMU and its accelerators and firmware, the VM's `vm.toml` and the end of its newest
+    log. The arrow button opens the log in the Console app.
 - **Speed badge** — the **Native** / **Emulated** badge on the Specifications card says whether the
   VM uses the Mac's hypervisor (fast) or QEMU's emulator (several times slower). Hover over it for
   the reason. On an Apple Silicon Mac, ARM VMs are Native and x86 VMs are Emulated.
 - **Notes** — anything you want to remember about the VM. It is saved to the VM's `vm.toml` a moment
   after you stop typing (the card shows *Saved*), also while the VM runs.
-- **No VMs yet** — the main pane shows **Create your first VM**. If QEMU is missing or too old, it
-  shows the steps to install it instead, with a **Copy** button for the command and **Check again**.
+- **No VMs yet** — the main pane shows **Create your first VM**, and below it anything optional
+  that is not installed yet (`swtpm`, for Windows 11) with its install command.
+- **Setup** — if QEMU is missing or too old, or its UEFI firmware is missing, the main pane shows
+  a checklist instead: **QEMU**, **UEFI firmware** and **swtpm (optional)**, each *Ready* or with
+  the command that fixes it (`brew install qemu`, `brew upgrade qemu`, `brew reinstall qemu`,
+  `brew install swtpm`) and a **Copy** button. Run the commands in Terminal, then click **Check
+  again**.
 
 ### Check your host
 
@@ -155,9 +179,10 @@ Click **About this host** at the bottom of the sidebar. The dialog shows:
 If QEMU is not installed (or is older than 8.2), the dialog shows the command to fix it —
 `brew install qemu` on macOS — with a **Copy** button. Run it in Terminal, then click **Check again**.
 
-To use a QEMU from another folder, start the app with `JELLYBEAN_QEMU_DIR` set to the folder holding
-the `qemu-system-*` binaries, e.g. `JELLYBEAN_QEMU_DIR=/path/to/qemu/bin npm run tauri dev`
-(a Preferences setting replaces this in M8).
+To use a QEMU from another folder, choose it in **Preferences → QEMU** (see
+[Preferences](#preferences)). For a single run you can also set `JELLYBEAN_QEMU_DIR` to the folder
+holding the `qemu-system-*` binaries, e.g. `JELLYBEAN_QEMU_DIR=/path/to/qemu/bin npm run tauri dev`;
+it wins over the Preferences setting.
 
 ### Creating a VM
 
@@ -570,42 +595,91 @@ architectures, with install times, are in [`docs/compat.md`](docs/compat.md).
 
 ### Exporting and importing VMs
 
-> 🚧 Planned for M8
-
-**File → Export** saves a stopped VM as a single `.jellybean.tar.zst` file. **File → Import** brings it back,
-on this Mac or another one. **File → Add existing VM…** registers a `.jellybean` folder stored anywhere.
+- **Export** — right-click a stopped VM → **Export…** and pick where to save it. The VM becomes one
+  `<Name>.jellybean.tar.zst` file: its folder (settings, disks, UEFI variables, TPM state),
+  compressed with zstd, without logs and run files. A linked clone is exported with full disks, so
+  the file works on its own. Empty disk space takes no room, so the file is often much smaller than
+  the disks (a 1.7 GB Debian VM exports to about 0.6 GB in a second). A progress bar shows the
+  export; meanwhile the VM can't be started or deleted.
+- **Import** — toolbar **Import** → **Import Exported VM…** (or **File → Import Exported VM…**,
+  ⌘O), then pick a `.jellybean.tar.zst`. It is unpacked into your library and opens. Importing a
+  VM the library already has (e.g. a second import of the same file) makes a copy with its own
+  identity and network (MAC) address, named *… 2*. Jellybean refuses archives that hold anything
+  but one exported VM.
+- **Add an existing VM folder** — toolbar **Import** → **Add Existing VM…** (⇧⌘O) and choose a
+  `.jellybean` folder stored anywhere, e.g. on an external disk. It stays where it is: Jellybean
+  only remembers where it is and lists it with your other VMs. If the folder goes missing (the
+  disk isn't connected), the VM shows as **Can't open** until it is back. Right-click →
+  **Remove from Jellybean…** forgets it and leaves the folder alone. A folder that is already in
+  the library, or a copy of a VM the library has, is refused.
 
 ### Preferences
 
-> 🚧 Planned for M8
+Open them with **⌘,**, **Jellybean → Preferences…** or **Preferences** at the bottom of the sidebar.
+Every change is saved at once (to `~/Library/Application Support/Jellybean/preferences.toml`).
 
-QEMU location, VM library location, default CPU and memory, theme, and what happens to running VMs
-when you quit Jellybean.
+- **General**
+  - **Appearance** — **System** (follows macOS), **Light** or **Dark**.
+  - **New virtual machines** — off: new VMs get each OS's suggested cores and memory. Turn on
+    **Use my own cores and memory** to start every new VM with your numbers instead (Windows VMs
+    still get at least 2 cores and 4 GB).
+- **Behaviour**
+  - **Quitting while VMs run** — **Ask each time**; **Shut them down** (each guest is asked to
+    power off, then forced after the timeout); or **Keep them running** (they go on in the
+    background, and Jellybean reconnects to them when it opens again).
+  - **Shutdown timeout** — how long **Shut Down** waits for the guest before it offers **Force
+    stop** (5–600 s, default 60).
+  - **QEMU logs per VM** — how many logs (one per start) each VM keeps (1–100, default 5).
+- **Library** — where VMs are stored. **Move…** moves every VM to another folder (the dialog says
+  how many and how much); on the same disk that is instant, to another disk every VM is copied,
+  then deleted here, with a progress bar. If anything fails, everything stays where it was.
+  **Move back to the default folder** returns to `~/Library/Application Support/Jellybean/VMs`.
+  Shut every VM down first.
+- **QEMU** — **Automatic** looks in your `PATH`, then `/opt/homebrew/bin` and `/usr/local/bin`.
+  **Choose…** picks a folder with the `qemu-system-*` binaries instead; the tab shows the version
+  found there. **Use automatic** goes back.
 
 ### Keyboard shortcuts
 
-> 🚧 Planned for M8
+**Help → Keyboard Shortcuts** (⌘/) shows this list in the app.
 
 | Shortcut | Action |
 |---|---|
 | ⌘K | Command palette |
 | ⌘N | New VM |
-| ⌘R | Start selected VM |
-| ⌃⌥ | Release captured mouse |
+| ⌘O | Import an exported VM |
+| ⇧⌘O | Add an existing VM folder |
+| ⌘, | Preferences |
+| ⌃⌘S | Show or hide the sidebar |
+| ⌘/ | Keyboard shortcuts |
+| ⌘R | Start the selected VM (in a console window: its VM) |
+| ⇧⌘R | Shut it down |
+| ⌥⌘P / ⌥⌘R | Pause / Resume |
+| ⇧⌘E | Open its console |
+| ⌘I | Its settings |
+| ↑ ↓, ↩, ⌫ | In the VM list: select, start, move to the Trash |
+| ⌃⌥ | Release the mouse and keyboard captured by a console |
+| ⌃⌘F | Full screen |
+
+Everything works from the keyboard: **Tab** moves between controls (the focused one has a red
+ring), arrow keys move within tabs, choice cards and menus, and **Esc** closes dialogs, menus and
+the palette.
 
 ---
 
 ## Where VMs are stored
 
-Each VM is one folder (a *bundle*) in `~/Library/Application Support/Jellybean/VMs/`. The folder
-is created the first time Jellybean starts.
+Each VM is one folder (a *bundle*) in `~/Library/Application Support/Jellybean/VMs/`, or in the
+folder chosen in **Preferences → Library**. The folder is created the first time Jellybean starts.
+VMs added with **Add Existing VM…** stay in their own folders.
 
 ```
 My Debian.jellybean/
 ├── vm.toml          # VM configuration (readable text)
 ├── disks/           # disk images (qcow2), e.g. disk0.qcow2
 ├── efi/vars.qcow2   # UEFI variables (boot entries) for UEFI VMs
-├── logs/            # QEMU output, one qemu-<date>-<time>.log per start (newest 5 kept)
+├── logs/            # QEMU output, one qemu-<date>-<time>.log per start (newest 5 kept;
+│                    #   Preferences → Behaviour)
 └── run/             # while it runs: qemu.pid, qmp.sock, serial.sock, console.json (screen ports);
                      # kept after it stops: serial.log of the last boot, thumb.png (last screen)
 ```
@@ -620,9 +694,22 @@ My Debian.jellybean/
 
 ## Troubleshooting
 
-> 🚧 Planned for M8
-
-- **"QEMU not found"** — install it with `brew install qemu`, or set its path in Preferences.
-- **VM crashes on start** — open the log from the crash panel; **Copy diagnostics** collects
-  everything needed for a bug report.
-- **x86 guest is very slow** — expected on Apple Silicon (emulation); give it more cores and memory.
+- **The main pane shows a setup checklist** — QEMU or its firmware is missing, or QEMU is too
+  old. Run the command shown (**Copy** puts it on the clipboard), then **Check again**. A QEMU
+  that isn't in `PATH` or Homebrew: **Preferences → QEMU → Choose…**.
+- **A VM doesn't start or crashes** — the VM page shows the error, and a crash panel shows QEMU's
+  last lines with **Open full log**. The **Logs** tab has every recent start with warnings and errors
+  marked. For a bug report, **Copy Diagnostics** in the Logs tab and paste it.
+- **"socket_vmnet … does not answer"** — the vmnet network modes need the `socket_vmnet` service;
+  see [vmnet shared and bridged](#vmnet-shared-and-bridged-experimental), or switch the VM back to
+  **Shared (NAT)**.
+- **"This VM has a TPM, but swtpm was not found"** — `brew install swtpm`, then start it again.
+- **x86 guest is very slow** — expected on Apple Silicon: x86 is emulated (see
+  [Choosing native vs emulated](#choosing-native-vs-emulated)). Give it more cores and memory, or
+  use the ARM version of the OS.
+- **A VM shows "Can't open"** — its `vm.toml` can't be read (hover for the reason), or, for a VM
+  added from another folder, that folder is missing (connect the disk, or **Remove from
+  Jellybean…**).
+- **The mouse is stuck in the console** — press **⌃⌥** (Control and Option) to release it.
+- **Quit asks about running VMs** — choose **Keep Running** or **Shut Down**, or set what quitting
+  does in **Preferences → Behaviour**.
