@@ -415,17 +415,21 @@ impl Run {
         w.write_all(format!("{PASSWORD}\n").as_bytes())
             .await
             .unwrap();
-        tokio::time::sleep(Duration::from_secs(3)).await;
+        // Emulated guests still busy booting a desktop take a while to give a shell.
+        self.wait_serial("root@", Duration::from_secs(300), None)
+            .await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
         w.write_all(format!("{cmd}; echo @@done@@\n").as_bytes())
             .await
             .unwrap();
-        self.wait_serial("echo @@done@@", Duration::from_secs(30), None)
+        self.wait_serial("echo @@done@@", Duration::from_secs(120), None)
             .await;
         let from = self.pos;
-        self.wait_serial("@@done@@", Duration::from_secs(120), None)
+        self.wait_serial("@@done@@", Duration::from_secs(300), None)
             .await;
         let out = self.serial[from..self.pos - "@@done@@".len()].to_owned();
         self.note(&format!("ran {cmd:?}:\n{out}"));
+        self.shot("logged-in").await;
         w.write_all(b"poweroff\n").await.unwrap();
         out
     }
@@ -642,10 +646,20 @@ async fn ubuntu(
     let out = run
         .login_and_run(
             Duration::from_secs(900),
-            "sleep 8; uname -m; . /etc/os-release; echo $PRETTY_NAME; ip -br a | grep -v lo",
+            // A desktop also waits for its login screen (the display manager).
+            if name.contains("desktop") {
+                "sleep 8; uname -m; . /etc/os-release; echo $PRETTY_NAME; ip -br a | grep -v lo; \
+                 until systemctl is-active -q gdm; do sleep 5; done; sleep 30; \
+                 echo dm=$(systemctl is-active gdm)"
+            } else {
+                "sleep 8; uname -m; . /etc/os-release; echo $PRETTY_NAME; ip -br a | grep -v lo"
+            },
         )
         .await;
     assert!(out.contains("Ubuntu"), "{out}");
+    if name.contains("desktop") {
+        assert!(out.contains("dm=active"), "no login screen: {out}");
+    }
     assert!(out.contains("10.0.2.15/24"), "no IPv4 address: {out}");
     run.wait_exit(Duration::from_secs(180), Duration::from_secs(30))
         .await;

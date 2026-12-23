@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M7** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M7.3.4 |
+| Last completed subtask | M7.3.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -706,7 +706,7 @@ Goal: the main guests install and run well on both architectures; results are do
 ### M7.3 Compatibility matrix
 - [x] **M7.3.1** Linux ARM
   Debian and Ubuntu Server aarch64 install + boot with HVF; note issues.
-- [ ] **M7.3.2** Linux x86
+- [x] **M7.3.2** Linux x86
   Debian x86_64 and Ubuntu Desktop x86_64 under TCG; note issues.
 - [~] **M7.3.3** Windows
   Windows 11 ARM to desktop (HVF); Windows x86 to installer (TCG). Needs user-supplied ISOs — ask if missing.
@@ -1012,3 +1012,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M7.3.1 · compat harness (tests/compat.rs: presets + supervisor, GRUB typed over QMP send-key, preseed/autoinstall from an in-test HTTP server, serial login check) and scripts/fetch-compat-images.sh; Debian 13.8 arm64 installs in ~105 s and Ubuntu Server 26.04.1 arm64 in ~4 min under hvf, both boot from disk with network; fixed: an ARM USB CD now always brings its virtio-scsi controller, so ejecting the ISO no longer shifts the NIC's PCI slot (Debian's network was DOWN after install)
 2026-12-23 · M7.3.3 · BLOCKED: needs user-supplied Windows 11 ISOs (ARM and x86)
 2026-12-23 · M7.3.4 · FreeBSD 15.2 aarch64 installs (pkgbase from the disc) and boots to a login with network under hvf; FreeDOS 1.4 installs and boots to C:\> under TCG with BIOS, the pc machine and the new IDE (legacy) drive interface (q35 AHCI makes its CD driver halt)
+2026-12-23 · M7.3.2 · Debian 13.8 amd64 (12 min) and Ubuntu Desktop 26.04.1 amd64 (85 min, half of it security updates; needs 4 GB+) install under TCG and boot to a login with network, Ubuntu to its graphical login screen; harness waits for the shell prompt on slow guests
