@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to Jellybean. Versions follow [Semantic Versioning](https://semver.org).
+
+## 0.1.0 — 2026-12-23
+
+First release. macOS only (Apple Silicon DMG; Intel Macs build from source), with QEMU from
+Homebrew.
+
+### Virtual machines
+
+- ARM (AArch64) guests run natively with Hypervisor.framework. x86_64 guests run emulated (TCG),
+  or natively on an Intel Mac.
+- **New VM assistant**: virtualize or emulate, OS presets (Linux, Windows 11, other), boot ISO or an
+  existing disk image, cores and memory, disk size, optional shared folder, summary.
+- **Settings tab** with General, System, Boot, Drives, Display, Network, Sharing and Advanced
+  (including a read-only preview of the QEMU command line). It marks unsaved changes and saves
+  with ⌘S.
+- **Start, pause, resume, shut down, reset and force stop.** VMs keep running when the app quits,
+  and Jellybean reconnects to them on the next launch.
+- **Clone** (full or linked), **Move to Trash**, **Export** / **Import** as one
+  `.jellybean.tar.zst` file, and **Add Existing VM** from any folder.
+- **Snapshots** while the VM is running (with memory) or stopped.
+
+### Console and devices
+
+- **Console window per VM:**
+  - the screen through a built-in VNC client, with mouse, keyboard and clipboard;
+  - an interactive serial terminal;
+  - send keys, screenshots, scaling and full screen.
+- **CD/DVD:** swap ISOs while the VM runs, and eject.
+- **Networking:**
+  - shared NAT with port forwarding;
+  - no network;
+  - experimental vmnet shared/bridged through socket_vmnet.
+- **Shared folders** (virtio-9p, optionally read-only).
+- **TPM 2.0** (swtpm) and **Secure Boot** for Windows 11. Windows 11 on ARM and x86 presets.
+- Live CPU and memory graphs.
+
+### App
+
+- **Main window:**
+  - sidebar with search, sort and keyboard navigation;
+  - VM page with Overview, Settings, Snapshots, Serial, Screen and Logs;
+  - Bran.Tech design.
+- **Native menu bar**, **⌘K command palette** and a keyboard shortcuts list.
+- **Preferences:** theme, new-VM defaults, what quitting does, shutdown timeout, logs kept,
+  library location (with a move), and the QEMU folder.
+- **First-run setup checklist** for QEMU, UEFI firmware and swtpm.
+- **Logs tab** with warnings marked, and **Copy Diagnostics** for bug reports.
+- **Accessibility:** keyboard access everywhere, with axe checks in the tests.
+
+### Known limitations
+
+- The app is signed ad hoc, not with a Developer ID. The first launch needs **Open Anyway** in
+  System Settings.
+- There are no Linux or Windows builds yet.
+- A Windows 11 install has not been tested end to end yet: there was no Windows ISO to test with.
+- vmnet modes have not been verified end to end.
