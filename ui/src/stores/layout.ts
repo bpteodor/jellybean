@@ -15,6 +15,7 @@ const STORAGE_KEY = 'jellybean.sidebarWidth'
 const SORT_KEY = 'jellybean.vmSort'
 const SORTS: readonly VmSort[] = ['name', 'lastUsed', 'status']
 const EXPERIMENTAL_NET_KEY = 'jellybean.experimentalNetworking'
+const SIDEBAR_HIDDEN_KEY = 'jellybean.sidebarHidden'
 
 function loadFlag(key: string): boolean {
   try {
@@ -64,6 +65,8 @@ export const useLayoutStore = defineStore('layout', {
     windowWidth: typeof window === 'undefined' ? 1100 : window.innerWidth,
     /** In a narrow window: whether the sidebar overlay is shown. */
     overlayOpen: false,
+    /** In a wide window: the sidebar was hidden with View → Toggle Sidebar (persisted). */
+    sidebarHidden: loadFlag(SIDEBAR_HIDDEN_KEY),
     /** Sidebar VM list: sort order (persisted) and search text. */
     vmSort: loadSort(),
     vmQuery: '',
@@ -86,7 +89,7 @@ export const useLayoutStore = defineStore('layout', {
       return useWizardStore().open
     },
     sidebarVisible(): boolean {
-      return !this.narrow || this.overlayOpen
+      return this.narrow ? this.overlayOpen : !this.sidebarHidden
     },
   },
   actions: {
@@ -112,6 +115,19 @@ export const useLayoutStore = defineStore('layout', {
     },
     setVmQuery(query: string) {
       this.vmQuery = query
+    },
+    /** Shows or hides the sidebar (the overlay, in a narrow window). */
+    toggleSidebar() {
+      if (this.narrow) {
+        this.toggleOverlay()
+        return
+      }
+      this.sidebarHidden = !this.sidebarHidden
+      try {
+        localStorage.setItem(SIDEBAR_HIDDEN_KEY, String(this.sidebarHidden))
+      } catch {
+        // not remembered
+      }
     },
     setExperimentalNetworking(on: boolean) {
       this.experimentalNetworking = on

@@ -1,6 +1,7 @@
 //! Jellybean Tauri application: window setup and IPC commands.
 
 pub mod commands;
+pub mod menu;
 pub mod prefs;
 pub mod quit;
 pub mod runner;
@@ -52,6 +53,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::import_vm,
             vms::add_existing_vm,
             vms::forget_vm,
+            menu::set_vm_menu,
             vms::vm_drives,
             vms::show_vm_in_finder,
             vms::open_vm_log,
@@ -84,6 +86,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::OpProgress,
             vms::LibraryChanged,
             prefs::PreferencesChanged,
+            menu::MenuAction,
             runner::VmStateChanged,
             runner::VmThumbnail,
             runner::VmMedia,
@@ -121,6 +124,7 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app)?;
+            menu::install(app.handle())?;
             let state = app.state::<state::AppState>().inner().clone();
             // Every state change goes to the UI as a `vm-state` event. Subscribed
             // before adopting, so no change is missed.

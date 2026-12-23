@@ -129,12 +129,14 @@ import MButton from './components/ui/MButton.vue'
 import MDialog from './components/ui/MDialog.vue'
 import MToastStack from './components/ui/MToastStack.vue'
 import { call } from './api'
-import { commands, type ConsoleAccess } from './bindings'
+import { commands, events, type ConsoleAccess } from './bindings'
 import { isMac } from './platform'
 import { useConsoleStore } from './stores/console'
 import { isActive, useVmsStore, type VmConfig } from './stores/vms'
-import { runVmAction } from './vmActions'
-import { STATE_LABEL } from './vmState'
+import { runVmAction, type RunAction } from './vmActions'
+import { STATE_LABEL, syncVmMenu } from './vmState'
+import { useLayoutStore } from './stores/layout'
+import type { DotState } from './components/ui/MStatusDot.vue'
 import { usePrefsStore } from './stores/prefs'
 
 type ConsoleView = 'screen' | 'terminal'
@@ -179,6 +181,8 @@ export default defineComponent({
       ] as { id: ConsoleView; label: string }[],
       closing: false,
       unlistenClose: null as null | (() => void),
+      unlistenMenu: null as null | (() => void),
+      unlistenFocus: null as null | (() => void),
     }
   },
   computed: {
@@ -214,6 +218,12 @@ export default defineComponent({
     },
   },
   watch: {
+    runState: {
+      immediate: true,
+      handler(state: DotState) {
+        void syncVmMenu(state)
+      },
+    },
     /** A fresh run starts on the screen (the terminal for VMs without one). */
     active: {
       handler(active: boolean) {
@@ -251,6 +261,7 @@ export default defineComponent({
     if (this.fullscreen) void this.applyFullscreen(true)
     await this.followFullscreen()
     await this.guardClose()
+    await this.followMenu()
     const vms = useVmsStore()
     void vms.subscribe()
     await vms.ensureLoaded()
@@ -258,6 +269,8 @@ export default defineComponent({
   beforeUnmount() {
     this.unlistenResize?.()
     this.unlistenClose?.()
+    this.unlistenMenu?.()
+    this.unlistenFocus?.()
     clearTimeout(this.accessTimer)
     useVmsStore().unsubscribe()
   },
@@ -334,6 +347,35 @@ export default defineComponent({
       this.access = null
       this.screenKey++
       this.accessTimer = setTimeout(() => void this.fetchAccess(), 1000)
+    },
+    /** VM menu items act on this window's VM while it is focused. */
+    async followMenu() {
+      try {
+        this.unlistenMenu = await events.menuAction.listen(
+          (e) => void this.onMenu(e.payload.action),
+        )
+        this.unlistenFocus = await getCurrentWindow().onFocusChanged((e) => {
+          if (e.payload) void syncVmMenu(this.runState)
+        })
+      } catch {
+        // Not in Tauri.
+      }
+    },
+    async onMenu(action: string) {
+      const name = this.config?.name ?? 'VM'
+      switch (action) {
+        case 'vm.start':
+        case 'vm.stop':
+        case 'vm.pause':
+        case 'vm.resume':
+          await runVmAction(action.slice(3) as RunAction, this.vmId, name)
+          break
+        case 'vm.settings':
+          await useLayoutStore().openSettings(this.vmId)
+          break
+        default:
+          break
+      }
     },
     async start() {
       if (this.config) await runVmAction('start', this.vmId, this.config.name)

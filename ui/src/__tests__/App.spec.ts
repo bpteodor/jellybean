@@ -5,6 +5,9 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 const unlistenState = vi.hoisted(() => vi.fn())
 const stateListen = vi.hoisted(() => vi.fn().mockResolvedValue(() => {}))
+const menu = vi.hoisted(() => ({
+  handler: null as null | ((e: { payload: { action: string } }) => void),
+}))
 vi.mock('../bindings', () => ({
   commands: {
     appVersion: vi.fn().mockResolvedValue('1.2.3'),
@@ -24,6 +27,13 @@ vi.mock('../bindings', () => ({
     vmThumbnail: { listen: vi.fn().mockResolvedValue(() => {}) },
     vmMedia: { listen: vi.fn().mockResolvedValue(() => {}) },
     vmStats: { listen: vi.fn().mockResolvedValue(() => {}) },
+    showVmSettings: { listen: vi.fn().mockResolvedValue(() => {}) },
+    menuAction: {
+      listen: vi.fn((h) => {
+        menu.handler = h
+        return Promise.resolve(() => {})
+      }),
+    },
   },
 }))
 
@@ -82,6 +92,51 @@ describe('App', () => {
     await flushPromises()
     expect(document.querySelector('[data-test="palette"]')).toBeNull()
     expect(useLayoutStore(pinia).hostOpen).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('runs menu bar items', async () => {
+    localStorage.clear()
+    const pinia = createPinia()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    const wrapper = mount(App, { global: { plugins: [pinia, router] }, attachTo: document.body })
+    await router.isReady()
+    await flushPromises()
+    const fire = async (action: string) => {
+      menu.handler!({ payload: { action } })
+      await flushPromises()
+    }
+    const layout = useLayoutStore(pinia)
+
+    await fire('help.shortcuts')
+    const dialog = document.querySelector('[role="dialog"]')!
+    expect(dialog.textContent).toContain('Keyboard shortcuts')
+    expect(dialog.textContent).toContain('Command palette')
+    ;(dialog.querySelector('[aria-label="Close"]') as HTMLElement | null)?.click()
+    await flushPromises()
+
+    await fire('view.palette')
+    expect(document.querySelector('[data-test="palette"]')).not.toBeNull()
+    await fire('view.palette')
+    expect(document.querySelector('[data-test="palette"]')).toBeNull()
+
+    const sidebar = wrapper.get('[data-test="sidebar"]')
+    expect(sidebar.isVisible()).toBe(true)
+    await fire('view.sidebar')
+    expect(sidebar.isVisible()).toBe(false)
+    expect(localStorage.getItem('jellybean.sidebarHidden')).toBe('true')
+    await wrapper.get('[data-test="sidebar-toggle"]').trigger('click')
+    expect(sidebar.isVisible()).toBe(true)
+
+    await fire('app.preferences')
+    expect(layout.prefsOpen).toBe(true)
+    layout.openPrefs(false)
+    await fire('help.host')
+    expect(layout.hostOpen).toBe(true)
+    layout.openHost(false)
+    await fire('file.new')
+    expect(layout.newVmOpen).toBe(true)
+    layout.openNewVm(false)
     wrapper.unmount()
   })
 

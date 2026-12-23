@@ -1,5 +1,12 @@
 <template>
-  <div class="shell" :class="{ 'shell--mac': mac, 'shell--narrow': narrow }">
+  <div
+    class="shell"
+    :class="{
+      'shell--mac': mac,
+      'shell--narrow': narrow,
+      'shell--no-sidebar': narrow || sidebarHidden,
+    }"
+  >
     <div
       v-if="narrow && overlayOpen"
       class="shell__scrim"
@@ -63,12 +70,12 @@
       >
         <template #lead>
           <MIconButton
-            v-if="narrow"
+            v-if="narrow || sidebarHidden"
             label="Show sidebar"
             toggle
-            :active="overlayOpen"
+            :active="sidebarVisible"
             data-test="sidebar-toggle"
-            @click="toggleOverlay()"
+            @click="toggleSidebar()"
           >
             <PanelLeft />
           </MIconButton>
@@ -83,6 +90,7 @@
     <HostDialog :open="hostOpen" @update:open="openHost" />
     <PreferencesDialog :open="prefsOpen" @update:open="openPrefs" />
     <CommandPalette v-model:open="paletteOpen" :commands="paletteCommands" />
+    <ShortcutsDialog v-model:open="shortcutsOpen" />
     <MToastStack />
   </div>
 </template>
@@ -103,16 +111,18 @@ import PreferencesDialog from './components/prefs/PreferencesDialog.vue'
 import { usePrefsStore } from './stores/prefs'
 import HostDialog from './components/shell/HostDialog.vue'
 import CommandPalette from './components/shell/CommandPalette.vue'
+import ShortcutsDialog from './components/shell/ShortcutsDialog.vue'
 import { paletteCommands, type PaletteCommand } from './palette'
 import NewVmFlow from './components/wizard/NewVmFlow.vue'
 import CloneDialog from './components/shell/CloneDialog.vue'
 import OpsIndicator from './components/shell/OpsIndicator.vue'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
 import MToastStack from './components/ui/MToastStack.vue'
-import { isMac } from './platform'
 import { events } from './bindings'
-import { chooseAndAddExisting, chooseAndImportVm, runVmAction } from './vmActions'
-import { isStoppedState } from './vmState'
+import { chooseAndAddExisting, chooseAndImportVm, runVmAction, type RunAction } from './vmActions'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { isStoppedState, syncVmMenu } from './vmState'
+import { inTauri, isMac } from './platform'
 import type { DotState } from './components/ui/MStatusDot.vue'
 
 const PAGE_TITLES: Record<string, string> = {
@@ -136,6 +146,7 @@ export default defineComponent({
     OpsIndicator,
     PanelLeft,
     PreferencesDialog,
+    ShortcutsDialog,
     SidebarResizer,
     Settings,
     VmSidebarList,
@@ -143,6 +154,9 @@ export default defineComponent({
   data() {
     return {
       unlistenShowSettings: null as (() => void) | null,
+      unlistenMenu: null as (() => void) | null,
+      unlistenFocus: null as (() => void) | null,
+      shortcutsOpen: false,
       isDev: import.meta.env.DEV,
       mac: isMac(),
       sidebarMin: SIDEBAR_MIN,
@@ -158,6 +172,7 @@ export default defineComponent({
       'narrow',
       'overlayOpen',
       'sidebarVisible',
+      'sidebarHidden',
       'hostOpen',
       'prefsOpen',
       'pendingVmPage',
@@ -194,6 +209,12 @@ export default defineComponent({
     },
   },
   watch: {
+    selectedState: {
+      immediate: true,
+      handler(state: DotState | null) {
+        void syncVmMenu(state)
+      },
+    },
     /** Edit Settings… asked for a VM page (its Settings tab is already chosen). */
     pendingVmPage(id: string | null) {
       if (!id) return
@@ -223,12 +244,24 @@ export default defineComponent({
         .listen((e) => void this.openSettings(e.payload.id))
         .then((un) => (this.unlistenShowSettings = un))
         .catch(() => {})
+      events.menuAction
+        .listen((e) => void this.onMenu(e.payload.action))
+        .then((un) => (this.unlistenMenu = un))
+        .catch(() => {})
+      getCurrentWindow()
+        .onFocusChanged((e) => {
+          if (e.payload) void syncVmMenu(this.selectedState)
+        })
+        .then((un) => (this.unlistenFocus = un))
+        .catch(() => {})
     } catch {
       // Not in Tauri (tests, browser preview).
     }
   },
   unmounted() {
     this.unlistenShowSettings?.()
+    this.unlistenMenu?.()
+    this.unlistenFocus?.()
     window.removeEventListener('resize', this.onResize)
     window.removeEventListener('keydown', this.onShortcut)
     this.unsubscribeVms()
@@ -245,6 +278,7 @@ export default defineComponent({
       'setSidebarWidth',
       'setWindowWidth',
       'toggleOverlay',
+      'toggleSidebar',
       'openNewVm',
       'openHost',
       'openPrefs',
@@ -256,7 +290,9 @@ export default defineComponent({
       this.setWindowWidth(window.innerWidth)
     },
     /** ⌘, (Ctrl+, elsewhere) opens Preferences. */
+    /** ⌘, and ⌘K outside the app (browser preview, tests); in the app the menu bar has them. */
     onShortcut(event: KeyboardEvent) {
+      if (inTauri()) return
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
       if (event.key === ',') {
         event.preventDefault()
@@ -267,6 +303,41 @@ export default defineComponent({
       }
     },
     isStoppedState,
+    /** A menu bar item (see src-tauri/src/menu.rs). */
+    async onMenu(action: string) {
+      const id = this.selectedId
+      const name = this.selectedName ?? 'VM'
+      switch (action) {
+        case 'app.preferences':
+          return this.openPrefs()
+        case 'file.new':
+          return this.openNewVm()
+        case 'file.import':
+          return this.importArchive()
+        case 'file.addExisting':
+          return this.addExisting()
+        case 'vm.start':
+        case 'vm.stop':
+        case 'vm.pause':
+        case 'vm.resume':
+          if (id) await runVmAction(action.slice(3) as RunAction, id, name)
+          return
+        case 'vm.console':
+          return this.openConsole(id)
+        case 'vm.settings':
+          return this.openSettings(id)
+        case 'view.palette':
+          this.paletteOpen = !this.paletteOpen
+          return
+        case 'view.sidebar':
+          return this.toggleSidebar()
+        case 'help.shortcuts':
+          this.shortcutsOpen = true
+          return
+        case 'help.host':
+          return this.openHost()
+      }
+    },
     async startSelected() {
       if (this.selectedId) await runVmAction('start', this.selectedId, this.selectedName ?? 'VM')
     },
@@ -289,6 +360,10 @@ export default defineComponent({
 </script>
 
 <style scoped>
+/* The window buttons sit over the top-left corner: without the sidebar, the toolbar makes room. */
+.shell--mac.shell--no-sidebar .pane :deep(.toolbar) {
+  padding-left: 84px;
+}
 .shell {
   --toolbar-height: 52px;
   display: flex;

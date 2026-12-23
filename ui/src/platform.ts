@@ -29,3 +29,8 @@ export function consoleVmIdOf(label: string): string | null {
     ? label.slice(CONSOLE_WINDOW_PREFIX.length) || null
     : null
 }
+
+/** True inside the Tauri app (false in tests and a plain browser). */
+export function inTauri(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+}

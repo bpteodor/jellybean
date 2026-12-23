@@ -111,6 +111,11 @@ export const commands = {
 	 * running VM is refused.
 	 */
 	forgetVm: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("forget_vm", { path }, options),
+	/**
+	 * Enables the VM menu items the focused window's VM allows. Called by a window when it
+	 * gains focus and when its VM changes state.
+	 */
+	setVmMenu: (state: VmMenuState, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_vm_menu", { state }, options),
 	/** Format and size of each of the VM's drive images. */
 	vmDrives: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DriveStatus_Serialize[]>("vm_drives", { id }, options),
 	/** Shows the VM's bundle in Finder (Explorer / the file manager elsewhere). */
@@ -211,6 +216,7 @@ export const commands = {
 /** Events */
 export const events = {
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
+	menuAction: makeEvent<MenuAction, MenuAction>("menu-action"),
 	opProgress: makeEvent<OpProgress, OpProgress>("op-progress"),
 	preferencesChanged: makeEvent<PreferencesChanged_Serialize, PreferencesChanged_Deserialize>("preferences-changed"),
 	showVmSettings: makeEvent<ShowVmSettings, ShowVmSettings>("show-vm-settings"),
@@ -707,6 +713,11 @@ export type MediaState_Serialize = {
 	tray_open: boolean,
 };
 
+/**  Sent to one window: run the menu item `action` (an [`Entry::Item`] id). */
+export type MenuAction = {
+	action: string,
+};
+
 /**  The `[network]` section. */
 export type NetworkConfig = NetworkConfig_Serialize | NetworkConfig_Deserialize;
 
@@ -1093,6 +1104,16 @@ export type VmMedia_Deserialize = {
 export type VmMedia_Serialize = {
 	id: string,
 	media: MediaState_Serialize[],
+};
+
+/**  Which VM menu items the focused window's VM allows. */
+export type VmMenuState = {
+	start: boolean,
+	stop: boolean,
+	pause: boolean,
+	resume: boolean,
+	console: boolean,
+	settings: boolean,
 };
 
 /**  A starting configuration for the create form. */
