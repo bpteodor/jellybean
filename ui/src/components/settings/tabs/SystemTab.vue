@@ -112,9 +112,14 @@ export default defineComponent({
     },
     cpuHint(): string {
       const model = this.draft?.system.cpu_model
-      return model === 'host' || model === 'max'
-        ? "This Mac's CPU with the hypervisor, every emulated feature otherwise."
-        : 'QEMU -cpu. A named model may need emulation.'
+      const x86 = this.draft?.arch === 'x86_64'
+      if (model === 'host' || (model === 'max' && !x86))
+        return x86
+          ? "This Mac's CPU with the hypervisor; emulated, a lean x86-64-v2 CPU (the fastest)."
+          : "This Mac's CPU with the hypervisor, every emulated feature otherwise."
+      if (model === 'max')
+        return "This Mac's CPU with the hypervisor; emulated, every feature (slower, most compatible)."
+      return 'QEMU -cpu. A named model may need emulation.'
     },
   },
   methods: {

@@ -25,6 +25,8 @@ pub fn preset(arch: Arch, os: OsKind) -> VmConfig {
     if os == OsKind::Windows {
         s.tpm = true;
         s.secure_boot = true;
+        // Every CPU feature: Windows checks for more than the lean emulated model has.
+        s.cpu_model = "max".to_string();
     }
 
     let disk_if = match (arch, os) {

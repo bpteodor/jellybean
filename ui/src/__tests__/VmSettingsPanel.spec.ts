@@ -240,7 +240,9 @@ describe('settings panel', () => {
     )
     expect(machines).toEqual(['q35 — modern PC (PCIe)', 'pc — older PC (i440FX)'])
     const cpu = field('[data-test="set-cpu"]') as unknown as HTMLSelectElement
-    expect(cpu.selectedOptions[0]?.textContent).toBe('Best available') // max
+    // An x86 VM: `max` is its own choice, every feature.
+    expect(cpu.selectedOptions[0]?.textContent).toBe('Every feature (max)')
+    expect([...cpu.options].map((o) => o.textContent)).toContain('Best available')
     expect(field('[data-test="set-cores"]').getAttribute('max')).toBe('4') // no host info: 4
   })
 

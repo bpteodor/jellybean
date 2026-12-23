@@ -57,8 +57,8 @@ impl SystemConfig {
         };
         SystemConfig {
             machine: machine.to_string(),
-            // `max` works under both TCG and hypervisors; the engine may pick `host` when native.
-            cpu_model: "max".to_string(),
+            // "Best available": the host CPU when native, a tuned model under TCG.
+            cpu_model: "host".to_string(),
             cores: 2,
             memory_mib: 2048,
             firmware: Firmware::Uefi,

@@ -27,7 +27,7 @@ tcg,thread=multi
 -machine
 q35
 -cpu
-max
+qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+3dnowprefetch
 -drive
 if=pflash,unit=0,format=raw,readonly=on,file=/qemu/share/edk2-x86_64-code.fd
 -drive

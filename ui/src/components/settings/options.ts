@@ -92,8 +92,9 @@ export function machineOptions(arch: Arch, current: string): Option[] {
 }
 
 /**
- * QEMU CPU models offered per architecture. `host` (like `max`) means the best available:
- * the Mac's own CPU under the hypervisor, every emulated feature under TCG.
+ * QEMU CPU models offered per architecture. `host` means the best available: the Mac's
+ * own CPU under the hypervisor; under emulation a lean x86-64-v2 model for x86 guests
+ * (faster than `max`) and every feature for ARM ones. `max` asks for every feature.
  */
 export function cpuOptions(arch: Arch, current: string): Option[] {
   const base =
@@ -106,11 +107,14 @@ export function cpuOptions(arch: Arch, current: string): Option[] {
         ]
       : [
           { value: 'host', label: 'Best available' },
+          { value: 'max', label: 'Every feature (max)' },
           { value: 'qemu64', label: 'qemu64 — basic x86-64' },
           { value: 'Skylake-Client', label: 'Skylake (Intel)' },
           { value: 'EPYC', label: 'EPYC (AMD)' },
         ]
-  if (current === 'max') return [{ value: 'max', label: 'Best available' }, ...base.slice(1)]
+  // On ARM `max` and `host` are the same choice.
+  if (arch === 'aarch64' && current === 'max')
+    return [{ value: 'max', label: 'Best available' }, ...base.slice(1)]
   return withCurrent(base, current)
 }
 

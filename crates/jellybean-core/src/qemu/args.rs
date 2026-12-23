@@ -102,11 +102,19 @@ fn common(a: &mut Args, vm: &VmConfig) {
     a.opt("-serial", "chardev:serial0");
 }
 
-/// The `-cpu` model: `host` and `max` mean "the best available", which is `host`
-/// on a hypervisor and `max` under TCG (where `host` does not exist).
+/// The x86 CPU emulated for "best available" under TCG: the x86-64-v2 level (what
+/// Windows 11 and current distributions require) on top of `qemu64`, plus PrefetchW.
+/// It boots Alpine about 15 % faster than `max`, whose extra features (AVX and up) TCG
+/// emulates slowly; see `docs/performance.md`.
+pub const TCG_X86_CPU: &str = "qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+3dnowprefetch";
+
+/// The `-cpu` model. `host` (or empty) means "the best available": the host CPU on a
+/// hypervisor; under TCG [`TCG_X86_CPU`] for x86 guests and `max` for ARM ones.
+/// `max` asks for every feature: `host` on a hypervisor, `max` under TCG.
 fn cpu_model(vm: &VmConfig, ctx: &LaunchContext) -> String {
     match vm.system.cpu_model.trim() {
         "" | "host" | "max" if ctx.accel.native => "host".to_owned(),
+        "" | "host" if vm.arch == Arch::X86_64 => TCG_X86_CPU.to_owned(),
         "" | "host" | "max" => "max".to_owned(),
         other => other.to_owned(),
     }
@@ -628,7 +636,7 @@ pub(crate) mod tests {
         let v = vm(Arch::X86_64, OsKind::Linux);
         let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
         assert_eq!(value(&args, "-machine"), "q35");
-        assert_eq!(value(&args, "-cpu"), "max");
+        assert_eq!(value(&args, "-cpu"), TCG_X86_CPU);
         assert_eq!(value(&args, "-accel"), "tcg,thread=multi");
         assert_eq!(
             all(&args, "-drive")[..2],
@@ -646,6 +654,18 @@ pub(crate) mod tests {
         let args = build_args(&v, &ctx(Accel::Kvm)).unwrap();
         assert_eq!(value(&args, "-cpu"), "host");
         assert!(!args.iter().any(|a| a.contains("pflash")));
+    }
+
+    #[test]
+    fn best_available_x86_cpu_under_tcg_is_tuned_and_max_stays_max() {
+        let mut v = vm(Arch::X86_64, OsKind::Linux);
+        for (model, want) in [("", TCG_X86_CPU), ("host", TCG_X86_CPU), ("max", "max")] {
+            v.system.cpu_model = model.into();
+            let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+            assert_eq!(value(&args, "-cpu"), want, "{model:?}");
+            let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+            assert_eq!(value(&args, "-cpu"), "host", "{model:?}");
+        }
     }
 
     #[test]

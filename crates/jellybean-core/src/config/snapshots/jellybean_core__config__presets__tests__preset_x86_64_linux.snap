@@ -12,7 +12,7 @@ expression: "stable(arch, os)"
   "icon": null,
   "system": {
     "machine": "q35",
-    "cpu_model": "max",
+    "cpu_model": "host",
     "cores": 2,
     "memory_mib": 2048,
     "firmware": "uefi",
