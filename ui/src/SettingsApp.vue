@@ -35,7 +35,7 @@
         <template #drives><DrivesTab /></template>
         <template #display><DisplayTab /></template>
         <template #network><NetworkTab /></template>
-        <template #sharing><PlannedTab text="Shared folders come next." /></template>
+        <template #sharing><SharingTab /></template>
         <template #advanced><PlannedTab text="Advanced settings come next." /></template>
       </MTabs>
     </main>
@@ -73,6 +73,7 @@ import DrivesTab from './components/settings/tabs/DrivesTab.vue'
 import GeneralTab from './components/settings/tabs/GeneralTab.vue'
 import NetworkTab from './components/settings/tabs/NetworkTab.vue'
 import PlannedTab from './components/settings/tabs/PlannedTab.vue'
+import SharingTab from './components/settings/tabs/SharingTab.vue'
 import SystemTab from './components/settings/tabs/SystemTab.vue'
 import MBadge from './components/ui/MBadge.vue'
 import MButton from './components/ui/MButton.vue'
@@ -98,6 +99,7 @@ export default defineComponent({
     NetworkTab,
     OsIcon,
     PlannedTab,
+    SharingTab,
     SystemTab,
   },
   props: {

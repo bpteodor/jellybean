@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.4.3 |
+| Last completed subtask | M4.4.4 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -495,7 +495,7 @@ Goal: users create and edit VMs entirely from the UI.
   Name, icon, notes; cores, memory, machine, CPU model, accelerator preference.
 - [x] **M4.4.3** Boot & Drives tabs
   Firmware, boot order (drag to reorder), add/remove disk or CD, interface select, resize disk (M1.3.3).
-- [ ] **M4.4.4** Display, Network, Sharing tabs
+- [x] **M4.4.4** Display, Network, Sharing tabs
   Display device; network mode, NIC model, MAC regenerate, port forward table (host port, guest port, TCP/UDP).
 - [ ] **M4.4.5** Advanced tab
   Extra QEMU args field; read-only "QEMU command line" preview (dry run of the M2.1 builder) with Copy.
@@ -902,3 +902,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.4.1 · settings window: one Tauri window per VM (label settings-<id>, opened or focused by open_vm_settings from the toolbar, context menu and VM page; closed when the VM is deleted); the bundle mounts SettingsApp for such windows: header, vertical tabs General/System/Boot/Drives/Display/Network/Sharing/Advanced, Revert/Save footer; settings store holds the draft; library-changed events keep the main and settings windows in step; replaces the settings dialog; tests
 2026-12-23 · M4.4.2 · General tab: name, OS, icon picker (shared with the wizard), architecture, notes — notes stay editable and are saved on their own while the VM runs; System tab: cores and memory sliders bounded by the host (warning when a VM asks for more than this Mac has), acceleration, machine type and CPU model selects per architecture (host/max shown as 'Best available'); tests
 2026-12-23 · M4.4.3 · Boot tab: firmware (BIOS on x86 only) and the boot order — the drive order, reordered by drag and drop or arrow buttons, empty drives marked as skipped; Drives tab: interface per drive (CD: SATA/USB/VirtIO SCSI), sizes, Choose ISO / Eject / add or remove CD drives in the draft; New disk, Resize (grow only) and Remove (image to the Trash, ISOs never touched) act at once through new add_disk / resize_disk / remove_drive commands, refused while the VM runs or the draft is unsaved; tests
+2026-12-23 · M4.4.4 · Display tab: device with a hint per device; Network tab: mode, card, MAC with 'New address' (random 52:54:00:…), port forward table (protocol, host port, guest port; add/remove; range and duplicate checks inline, which block Save); Sharing tab: share folders (path, unique mount tag checked inline, read-only, remove) — saved with the VM, clearly marked as not yet connected to the guest (M6); tests

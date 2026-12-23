@@ -17,6 +17,38 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: 'advanced', label: 'Advanced' },
 ]
 
+/** Mount tags the guest uses for a shared folder (9p allows up to 31 bytes). */
+const TAG_RE = /^[A-Za-z0-9_-]{1,31}$/
+
+/** A tag for `path`: its folder name, cleaned up and made unique among `taken`. */
+export function tagFor(path: string, taken: string[]): string {
+  const base =
+    (path.split(/[\\/]/).filter(Boolean).pop() ?? 'share')
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 28) || 'share'
+  let tag = base
+  for (let n = 2; taken.includes(tag); n++) tag = `${base}-${n}`
+  return tag
+}
+
+/** A random locally administered MAC in QEMU's 52:54:00 range. */
+export function randomMac(random: (n: number) => Uint8Array = defaultRandom): string {
+  const bytes = random(3)
+  return ['52', '54', '00', ...[...bytes].map((b) => b.toString(16).padStart(2, '0'))].join(':')
+}
+
+function defaultRandom(n: number): Uint8Array {
+  const bytes = new Uint8Array(n)
+  globalThis.crypto.getRandomValues(bytes)
+  return bytes
+}
+
+function validPort(port: number): boolean {
+  return Number.isInteger(port) && port >= 1 && port <= 65535
+}
+
 function copy(config: VmConfig_Serialize): VmConfig_Serialize {
   return JSON.parse(JSON.stringify(config)) as VmConfig_Serialize
 }
@@ -74,9 +106,35 @@ export const useSettingsStore = defineStore('settings', {
       if (this.dirty) return 'Save or revert your changes first.'
       return ''
     },
+    /**
+     * Problems that block saving, keyed by field: `forward-<i>` (a port forward) and
+     * `share-<i>` (a shared folder's tag).
+     */
+    issues(): Record<string, string> {
+      const d = this.draft
+      const out: Record<string, string> = {}
+      if (!d) return out
+      const seen = new Set<string>()
+      d.network.port_forwards.forEach((f, i) => {
+        const key = `${f.protocol}:${f.host_port}`
+        if (!validPort(f.host_port) || !validPort(f.guest_port))
+          out[`forward-${i}`] = 'Ports go from 1 to 65535.'
+        else if (seen.has(key))
+          out[`forward-${i}`] =
+            `Host port ${f.host_port} (${f.protocol.toUpperCase()}) is used twice.`
+        seen.add(key)
+      })
+      const tags = new Set<string>()
+      d.shared_dirs.forEach((dir, i) => {
+        if (!TAG_RE.test(dir.tag)) out[`share-${i}`] = 'Use 1–31 letters, digits, - or _.'
+        else if (tags.has(dir.tag)) out[`share-${i}`] = `The tag "${dir.tag}" is used twice.`
+        tags.add(dir.tag)
+      })
+      return out
+    },
     /** Notes can be saved any time; everything else only while the VM is stopped. */
     canSave(): boolean {
-      if (!this.dirty || this.saving) return false
+      if (!this.dirty || this.saving || Object.keys(this.issues).length) return false
       return !this.locked || (!this.hardwareChanged && !this.nameChanged)
     },
   },
@@ -154,6 +212,32 @@ export const useSettingsStore = defineStore('settings', {
     removeCdrom(driveId: string) {
       const d = this.draft
       if (d) d.drives = d.drives.filter((x) => !(x.id === driveId && x.kind === 'cdrom'))
+    },
+    regenerateMac() {
+      if (this.draft) this.draft.network.mac = randomMac()
+    },
+    addForward() {
+      const forwards = this.draft?.network.port_forwards
+      if (!forwards) return
+      // SSH to the guest on the first free host port from 2222.
+      let host = 2222
+      while (forwards.some((f) => f.host_port === host)) host++
+      forwards.push({ protocol: 'tcp', host_port: host, guest_port: 22 })
+    },
+    removeForward(index: number) {
+      this.draft?.network.port_forwards.splice(index, 1)
+    },
+    addSharedDir(path: string) {
+      const dirs = this.draft?.shared_dirs
+      if (!dirs) return
+      const tag = tagFor(
+        path,
+        dirs.map((d) => d.tag),
+      )
+      dirs.push({ host_path: path, tag, read_only: false })
+    },
+    removeSharedDir(index: number) {
+      this.draft?.shared_dirs.splice(index, 1)
     },
     /** Saves the settings, then the name. Returns whether everything was saved. */
     async save(): Promise<boolean> {

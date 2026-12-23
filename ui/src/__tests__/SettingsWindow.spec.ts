@@ -23,7 +23,7 @@ vi.mock('../bindings', () => ({
 }))
 
 import SettingsApp from '../SettingsApp.vue'
-import { useSettingsStore } from '../stores/settings'
+import { randomMac, tagFor, useSettingsStore } from '../stores/settings'
 import { useToastsStore } from '../stores/toasts'
 import { useVmsStore } from '../stores/vms'
 import { settingsVmIdOf } from '../platform'
@@ -360,6 +360,67 @@ describe('settings window', () => {
     await flushPromises()
     expect(commands.removeDrive).toHaveBeenCalledWith('a', 'disk1')
     expect(q('[data-test="set-drive-disk1"]')).toBeNull()
+  })
+
+  it('makes MAC addresses and mount tags', () => {
+    expect(randomMac(() => new Uint8Array([1, 0xab, 255]))).toBe('52:54:00:01:ab:ff')
+    expect(randomMac()).toMatch(/^52:54:00(:[0-9a-f]{2}){3}$/)
+    expect(tagFor('/Users/me/My Projects/', [])).toBe('my-projects')
+    expect(tagFor('/src', ['src', 'src-2'])).toBe('src-3')
+    expect(tagFor('/', [])).toBe('share')
+  })
+
+  it('edits the network: new MAC, port forwards with inline checks', async () => {
+    commands.updateVm.mockImplementation(async (c) => entry(c))
+    await mountWindow()
+    await openTab('Network')
+    const before = q('[data-test="set-mac"]').textContent
+    q('[data-test="regenerate-mac"]').click()
+    await flushPromises()
+    expect(q('[data-test="set-mac"]').textContent).not.toBe(before)
+
+    q('[data-test="add-forward"]').click()
+    q('[data-test="add-forward"]').click()
+    await flushPromises()
+    const fw = useSettingsStore().draft!.network.port_forwards
+    expect(fw).toEqual([
+      { protocol: 'tcp', host_port: 2222, guest_port: 22 },
+      { protocol: 'tcp', host_port: 2223, guest_port: 22 },
+    ])
+    setValue('[data-test="forward-1"] td:nth-child(2)', '2222')
+    await flushPromises()
+    expect(q('[data-test="forwards"]').textContent).toContain('Host port 2222 (TCP) is used twice.')
+    expect(q('[data-test="settings-save"]').hasAttribute('disabled')).toBe(true)
+    setValue('[data-test="forward-1"] td:nth-child(2)', '8080')
+    setValue('[data-test="forward-1"] td:nth-child(3)', '80')
+    await flushPromises()
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    const net = commands.updateVm.mock.calls[0]![0].network
+    expect(net.port_forwards[1]).toEqual({ protocol: 'tcp', host_port: 8080, guest_port: 80 })
+    expect(net.mac).toMatch(/^52:54:00/)
+  })
+
+  it('shares folders with checked tags', async () => {
+    commands.updateVm.mockImplementation(async (c) => entry(c))
+    await mountWindow()
+    await openTab('Sharing')
+    expect(q('[data-test="sharing-note"]').textContent).toContain("can't see them yet")
+    dialogOpen.mockResolvedValueOnce('/Users/me/Projects')
+    q('[data-test="add-share"]').click()
+    await flushPromises()
+    expect(q('[data-test="share-0"]').textContent).toContain('/Users/me/Projects')
+    setValue('[data-test="share-0"]', 'bad tag!')
+    await flushPromises()
+    expect(q('[data-test="share-0"]').textContent).toContain('Use 1–31 letters')
+    setValue('[data-test="share-0"]', 'proj')
+    ;(q('[data-test="share-0"] [role="switch"]') as HTMLButtonElement).click()
+    await flushPromises()
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    expect(commands.updateVm.mock.calls[0]![0].shared_dirs).toEqual([
+      { host_path: '/Users/me/Projects', tag: 'proj', read_only: true },
+    ])
   })
 
   it('is read-only while the VM runs', async () => {
