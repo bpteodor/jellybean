@@ -14,8 +14,8 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M3** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.fix.5 |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M3.fix.6 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -424,6 +424,29 @@ User review comments (2026-12-23): "the VM configurations should be editable whe
   illustration built from jellybeans (replacing the nested dolls); gallery updated.
 - [x] **M3.fix.5** Docs & review
   README (Changing VM settings for stopped VMs, screenshot), `docs/reviews/M3.md` updated.
+
+User review round 2 (2026-12-23): M2 approved (in chat); VM config changes only while stopped, notes
+always (confirmed); delete must be refused while running; quitting warns about running VMs and, when the
+user agrees, leaves them running in the background; restyle with the user's **Bran.Tech Design System v1**
+(PDF outside the repo, replacing the candy theme of M3.fix.3/4).
+- [x] **M3.fix.6** Delete only when stopped
+  `delete_vm` is refused with `Busy` while the VM runs; test.
+- [ ] **M3.fix.7** Quit warning keeps VMs running
+  The quit/close warning's default answer is "Keep Running" (quit, VMs stay up in the background); Shut Down
+  and Cancel remain; test.
+- [ ] **M3.fix.8** Bran.Tech tokens, fonts & base components
+  tokens.css from the design system (surface/panel/ink/primary red/earth tones, light + dark), bundled
+  Space Grotesk / Open Sans / JetBrains Mono, borders instead of shadows, 2px offset focus ring, radius
+  10/12/pill, mono tags in earth tones, round status dots; base components restyled.
+- [ ] **M3.fix.9** Panel sidebar, network-graph imagery & terminal line
+  Sidebar on the near-black panel ground; VM page header and empty states use the design system's
+  network-graph image (dot grid, nodes, live path while running) with the OS mark as the central node;
+  one `TerminalLine` (mono, blinking block cursor) per view; candy art removed.
+- [ ] **M3.fix.10** App icon & marks
+  App icon and mark in the design system's style (signal-red tile, line-art jellybean with the `>_`
+  chevron); OS marks on earth-toned tiles.
+- [ ] **M3.fix.11** Docs & review
+  README screenshots and wording, `docs/reviews/M3.md` round 2.
 
 ### M3 REVIEW (user)
 Test: light and dark mode; `/gallery`; list search, context menu, keyboard nav; start an Alpine VM from
@@ -857,3 +880,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M3.fix.4 · Jellybean art: new original app icon (three glossy jellybeans — tangerine ARM, blueberry x86, raspberry with a >_ prompt — on a sugar tile) in assets/app-icon.svg and src-tauri/icons; AppMark redrawn from the same beans; CandyJar empty-state illustration (lid off with a bean dropping in / lid on) replaces the nested dolls; gallery shows the candy set; accent nudged to bubblegum pink so it never reads as danger red; tests
 2026-12-23 · M3.fix.5 · README: Changing VM settings documents the stopped-VM Settings dialog (screenshot docs/img/vm-settings.png; full M4.4 window still marked planned), main window text for Edit Settings…/toolbar Settings and the candy colours, new main-window screenshot; docs/reviews/M3.md gets a review-round-1 section with how to test the fixes
 2026-12-23 · M3 COMPLETE · review fixes M3.fix.1–5 done, awaiting review — see docs/reviews/M3.md
+2026-12-23 · M3.fix.6 · delete_vm is refused with Busy while the VM runs (QEMU holds its disks); the UI already greys Move to Trash out; test

@@ -26,7 +26,7 @@ export const commands = {
 	setVmNotes: (id: string, notes: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("set_vm_notes", { id, notes }, options),
 	/** Renames the VM and its bundle folder. Refused while the VM runs. */
 	renameVm: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("rename_vm", { id, name }, options),
-	/** Moves the VM's bundle to the Trash. */
+	/** Moves the VM's bundle to the Trash. Refused while the VM runs. */
 	deleteVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_vm", { id }, options),
 	/**
 	 * `qemu-img` and the edk2 firmware of the QEMU install.

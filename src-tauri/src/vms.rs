@@ -130,10 +130,31 @@ pub(crate) fn rename_allowed(sup: &Supervisor, lib: &Library, id: Uuid, name: &s
     }
 }
 
-/// Moves the VM's bundle to the Trash.
+/// Moves the VM's bundle to the Trash. Refused while the VM runs.
 #[tauri::command]
 pub async fn delete_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
-    state.run(move |lib| lib.delete_vm(id)).await
+    let sup = state.supervisor.clone();
+    state
+        .run(move |lib| {
+            delete_allowed(&sup, lib, id)?;
+            lib.delete_vm(id)
+        })
+        .await
+}
+
+/// QEMU holds the bundle's disks open: a running VM can't go to the Trash.
+pub(crate) fn delete_allowed(sup: &Supervisor, lib: &Library, id: Uuid) -> Result<()> {
+    if !sup.state(id).is_active() {
+        return Ok(());
+    }
+    let name = lib
+        .get(id)?
+        .config
+        .map(|c| c.name)
+        .unwrap_or_else(|| "This VM".into());
+    Err(Error::Busy(format!(
+        "\"{name}\" is running. Shut it down before moving it to the Trash."
+    )))
 }
 
 /// `qemu-img` and the edk2 firmware of the QEMU install.
@@ -314,6 +335,7 @@ mod tests {
         // Stopped: anything goes.
         edit_allowed(&sup, &lib, &changed).unwrap();
         rename_allowed(&sup, &lib, bundle.config.id, "Other").unwrap();
+        delete_allowed(&sup, &lib, bundle.config.id).unwrap();
         tauri::async_runtime::block_on(async {
             sup.start(&bundle, &spec).unwrap();
             assert!(matches!(
@@ -326,6 +348,10 @@ mod tests {
                 Err(Error::Busy(_))
             ));
             rename_allowed(&sup, &lib, bundle.config.id, &bundle.config.name).unwrap();
+            assert!(matches!(
+                delete_allowed(&sup, &lib, bundle.config.id),
+                Err(Error::Busy(_))
+            ));
             sup.kill(bundle.config.id).await.ok();
         });
         assert!(!sup.state(bundle.config.id).is_active());
