@@ -15,6 +15,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 import ModeStep from '../components/wizard/steps/ModeStep.vue'
 import OsStep from '../components/wizard/steps/OsStep.vue'
 import BootStep from '../components/wizard/steps/BootStep.vue'
+import StorageStep from '../components/wizard/steps/StorageStep.vue'
 import HardwareStep, { memoryText } from '../components/wizard/steps/HardwareStep.vue'
 import { useVmsStore } from '../stores/vms'
 import { useWizardStore } from '../stores/wizard'
@@ -143,5 +144,30 @@ describe('HardwareStep', () => {
     expect(memoryText(1280)).toBe('1.25 GB')
     expect(memoryText(8192)).toBe('8 GB')
     expect(memoryText(13056)).toBe('12.8 GB')
+  })
+})
+
+describe('StorageStep', () => {
+  it('sizes the new disk against the free space, or skips it for an imported disk', async () => {
+    const wizard = useWizardStore()
+    await wizard.chooseMode('virtualize')
+    await wizard.chooseOs('linux')
+    const w = mount(StorageStep)
+    expect(w.get('[data-test="storage-size"] input').element).toHaveProperty('value', '64')
+    expect(w.get('[data-test="storage-free"]').text()).toContain('200 GB free')
+    await w.get('[data-test="storage-preset-128"]').trigger('click')
+    expect(wizard.diskGib).toBe(128)
+    wizard.diskGib = 300
+    await flushPromises()
+    expect(w.text()).toContain('Only 200 GB are free.')
+    expect(wizard.valid.storage).toBe(false)
+    expect(w.get('[data-test="storage-preset-256"]').attributes('disabled')).toBeDefined()
+
+    wizard.bootKind = 'import'
+    wizard.importPath = '/vms/old.qcow2'
+    await flushPromises()
+    expect(w.get('[data-test="storage-imported"]').text()).toContain('old.qcow2')
+    expect(w.find('[data-test="storage-size"]').exists()).toBe(false)
+    expect(wizard.valid.storage).toBe(true)
   })
 })

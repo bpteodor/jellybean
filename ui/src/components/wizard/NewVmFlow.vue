@@ -11,6 +11,7 @@
     <template #os><OsStep /></template>
     <template #boot><BootStep /></template>
     <template #hardware><HardwareStep /></template>
+    <template #storage><StorageStep /></template>
   </NewVmWizard>
 </template>
 
@@ -23,11 +24,12 @@ import BootStep from './steps/BootStep.vue'
 import HardwareStep from './steps/HardwareStep.vue'
 import ModeStep from './steps/ModeStep.vue'
 import OsStep from './steps/OsStep.vue'
+import StorageStep from './steps/StorageStep.vue'
 
 /** The New VM wizard wired to the `wizard` store. */
 export default defineComponent({
   name: 'NewVmFlow',
-  components: { BootStep, HardwareStep, ModeStep, NewVmWizard, OsStep },
+  components: { BootStep, HardwareStep, ModeStep, NewVmWizard, OsStep, StorageStep },
   computed: {
     ...mapState(useWizardStore, ['open', 'step', 'dirty', 'valid']),
     steps(): WizardStep[] {

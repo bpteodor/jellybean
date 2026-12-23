@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.2.4 |
+| Last completed subtask | M4.2.5 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -475,7 +475,7 @@ Goal: users create and edit VMs entirely from the UI.
   Pick an ISO (file dialog) or "Import existing disk image"; firmware choice UEFI/BIOS on x86 only.
 - [x] **M4.2.4** Hardware
   Cores slider (1…host cores) and memory slider (512 MiB…80 % host RAM) with recommended marks.
-- [ ] **M4.2.5** Storage
+- [x] **M4.2.5** Storage
   New disk size (default 64 GiB) with free-space check, or skip if a disk was imported.
 - [ ] **M4.2.6** Shared folder (optional)
   Pick a host folder, read-only toggle; can be skipped.
@@ -894,3 +894,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.2.2 · wizard step 2: Linux / Windows / Other cards with their OS marks; picking one applies the matching preset to the draft; Windows shows a short virtio-win drivers note (TPM/Secure Boot in M7); tests
 2026-12-23 · M4.2.3 · wizard step 3: boot from an installer/live ISO or an existing disk image (file dialogs, chosen file shown), or nothing for now; firmware UEFI / BIOS choice on x86 VMs only; tests
 2026-12-23 · M4.2.4 · wizard step 4: cores slider (1…host cores) and memory slider (512 MiB…80 % of host RAM, 256 MiB steps) with 'recommended' marks from the OS preset; MSlider gains marks and a format function; tests
+2026-12-23 · M4.2.5 · wizard step 5: new disk size (default 64 GB, quick sizes 32–256 GB) checked against the free space where VMs are stored; with an imported disk the step only explains that no new disk is made; tests
