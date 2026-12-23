@@ -50,6 +50,16 @@ fn qemu_accepts_every_preset() {
             for d in vm.drives.iter_mut().filter(|d| d.kind == DriveKind::Cdrom) {
                 d.path = Some(iso.clone());
             }
+            // A writable and a read-only shared folder (virtio-9p).
+            for (tag, read_only) in [("share", false), ("ro", true)] {
+                let dir = tmp.path().join(tag);
+                std::fs::create_dir_all(&dir).unwrap();
+                vm.shared_dirs.push(jellybean_core::config::SharedDir {
+                    host_path: dir,
+                    tag: tag.into(),
+                    read_only,
+                });
+            }
             let accel = pick_accel(
                 arch,
                 host.host_arch,

@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M6** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.2.3 |
+| Last completed subtask | M6.3.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -625,7 +625,7 @@ Goal: change media, network and sharing; take snapshots; see live stats.
   editing `config/**`. Unblock by allowing that folder (the rule is meant for a top-level `config/`).
 
 ### M6.3 Shared folders
-- [ ] **M6.3.1** virtio-9p
+- [x] **M6.3.1** virtio-9p
   `-fsdev local,security_model=mapped-xattr` + `virtio-9p-pci` per `SharedDir`; read-only respected.
 - [ ] **M6.3.2** Guest instructions
   "How to mount" panel with the exact `mount -t 9p` line for this tag, with Copy.
@@ -961,3 +961,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.2.2 · NIC per preset: tests/nic_models.rs pins the mapping (VirtIO everywhere; e1000e for x86_64 Windows and x86_64 Other) and checks the names are plain device names; real QEMU already accepts every preset's NIC (qemu_accepts_args); NOTE raised about x86 Other
 2026-12-23 · M6.2.3 · vmnet research in docs/research/vmnet.md: native vmnet-shared/bridged fail without root (tested), com.apple.vm.networking is restricted; socket_vmnet (root daemon, set up once by the user) + `-netdev stream,addr.type=unix` keeps QEMU unprivileged (QEMU connects, tested; not verified end to end without the daemon)
 2026-12-23 · M6.2.4 · BLOCKED: needs a NetworkMode change in core config/, which this session may not read or edit
+2026-12-23 · M6.3.1 · virtio-9p: each shared folder becomes `-fsdev local,id=fsdev<n>,path=…,security_model=mapped-xattr[,readonly=on]` + `-device virtio-9p-pci,fsdev=fsdev<n>,mount_tag=<tag>`; real QEMU accepts a writable and a read-only share on every preset (ARM and x86); tests

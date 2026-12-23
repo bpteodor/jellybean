@@ -53,6 +53,7 @@ pub fn build_args(vm: &VmConfig, ctx: &LaunchContext) -> Result<Vec<String>> {
     drives(&mut a, vm, &mut buses)?;
     display(&mut a, vm, ctx, &mut buses);
     network(&mut a, vm);
+    shared_dirs(&mut a, vm);
     a.0.extend(split_extra_args(ctx.extra_args)?);
     Ok(a.0)
 }
@@ -399,6 +400,30 @@ pub fn split_extra_args(text: &str) -> Result<Vec<String>> {
 }
 
 /// Escapes a value for QEMU's `key=value,key=value` option syntax (commas are doubled).
+/// Each shared folder as a virtio-9p device: a `local` fsdev on the host folder and a
+/// `virtio-9p-pci` the guest mounts by its tag (`mount -t 9p -o trans=virtio <tag> …`).
+/// `mapped-xattr` keeps guest owners and modes in extended attributes, so the guest can
+/// chown and chmod without root on the Mac. Read-only folders refuse every write.
+fn shared_dirs(a: &mut Args, vm: &VmConfig) {
+    for (i, d) in vm.shared_dirs.iter().enumerate() {
+        let ro = if d.read_only { ",readonly=on" } else { "" };
+        a.opt(
+            "-fsdev",
+            format!(
+                "local,id=fsdev{i},path={},security_model=mapped-xattr{ro}",
+                escape_opt(&d.host_path.to_string_lossy())
+            ),
+        );
+        a.opt(
+            "-device",
+            format!(
+                "virtio-9p-pci,fsdev=fsdev{i},mount_tag={}",
+                escape_opt(&d.tag)
+            ),
+        );
+    }
+}
+
 pub(crate) fn escape_opt(value: &str) -> String {
     value.replace(',', ",,")
 }
@@ -747,6 +772,47 @@ pub(crate) mod tests {
         assert_eq!(
             all(&args, "-device"),
             ["e1000e,netdev=net0,mac=52:54:00:12:34:56"]
+        );
+    }
+
+    #[test]
+    fn shared_folders_become_9p_devices() {
+        use crate::config::SharedDir;
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.display.vnc = false;
+        v.drives.clear();
+        v.network.mode = NetworkMode::None;
+        assert!(all(&build_args(&v, &ctx(Accel::Tcg)).unwrap(), "-fsdev").is_empty());
+        v.shared_dirs = vec![
+            SharedDir {
+                host_path: "/Users/me/Pro,jects".into(),
+                tag: "projects".into(),
+                read_only: false,
+            },
+            SharedDir {
+                host_path: "/Users/me/Music".into(),
+                tag: "music".into(),
+                read_only: true,
+            },
+        ];
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert_eq!(
+            all(&args, "-fsdev"),
+            [
+                "local,id=fsdev0,path=/Users/me/Pro,,jects,security_model=mapped-xattr",
+                "local,id=fsdev1,path=/Users/me/Music,security_model=mapped-xattr,readonly=on",
+            ]
+        );
+        let nine: Vec<_> = all(&args, "-device")
+            .into_iter()
+            .filter(|d| d.starts_with("virtio-9p"))
+            .collect();
+        assert_eq!(
+            nine,
+            [
+                "virtio-9p-pci,fsdev=fsdev0,mount_tag=projects",
+                "virtio-9p-pci,fsdev=fsdev1,mount_tag=music",
+            ]
         );
     }
 
