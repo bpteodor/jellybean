@@ -16,7 +16,8 @@ expression: "stable(arch, os)"
     "cores": 4,
     "memory_mib": 4096,
     "firmware": "uefi",
-    "accel_pref": "auto"
+    "accel_pref": "auto",
+    "tpm": false
   },
   "drives": [
     {

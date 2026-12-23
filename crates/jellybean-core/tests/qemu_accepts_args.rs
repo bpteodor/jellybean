@@ -60,6 +60,13 @@ fn qemu_accepts_every_preset() {
                     read_only,
                 });
             }
+            // A TPM needs its swtpm running before QEMU connects to it.
+            if vm.system.tpm {
+                match &host.swtpm {
+                    Some(bin) => jellybean_core::runner::tpm::start(&entry.path, bin).unwrap(),
+                    None => vm.system.tpm = false,
+                }
+            }
             let accel = pick_accel(
                 arch,
                 host.host_arch,

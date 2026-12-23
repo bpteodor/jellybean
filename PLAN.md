@@ -13,9 +13,9 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 
 | Field | Value |
 |---|---|
-| Current milestone | **M6** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.fix.5 |
+| Current milestone | **M7** |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M7.1.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -684,7 +684,7 @@ Goal: the main guests install and run well on both architectures; results are do
 🧪 **Testable result:** choose "Windows 11 (ARM)" in the wizard and install it to the desktop; install an x86 Linux under emulation; read the compatibility table and performance numbers.
 
 ### M7.1 Windows support
-- [ ] **M7.1.1** swtpm
+- [x] **M7.1.1** swtpm
   Detect `swtpm`; spawn it per VM with a socket in `run/`; add `-tpmdev emulator` + `tpm-tis`/`tpm-tis-device` (ARM).
 - [ ] **M7.1.2** Secure Boot firmware
   Use `edk2-*-secure-code.fd` with enrolled-keys vars when present; toggle in Boot tab.
@@ -998,3 +998,5 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.fix.4 · the hero always shows its band art (no screen above the name); new `VmScreen.vue` as the "Screen" tab after Serial: latest thumbnail (faded when stopped, Paused badge), click or "Open Console" opens the console; empty states for waiting / never started / headless; tests
 2026-12-23 · M6.fix.5 · README: Settings tab (ways in, unsaved-changes question), Screen tab, console sliders button, "vmnet shared and bridged (experimental)" with socket_vmnet setup; review file: review fixes, How to test steps 6–8, results, known issues (vmnet not verified end to end: socket_vmnet not installed); stale config/-permission notes removed
 2026-12-23 · M6 COMPLETE (review round 1)
+2026-12-23 · M7 START · M6 approved by the user in chat ("continue with M7"; PLAN box left for the user to tick)
+2026-12-23 · M7.1.1 · swtpm per VM: `[system] tpm` flag; host detects swtpm (Host page "Optional tools" with install hint); supervisor starts `swtpm socket --tpm2 --terminate` with state in `tpm/` and socket `run/swtpm.sock` before QEMU; `tpm-tis` (x86) / `tpm-tis-device,ppi=off` (ARM: hvf refuses the unaligned PPI region); real-QEMU test for both arches

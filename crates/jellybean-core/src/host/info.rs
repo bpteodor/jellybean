@@ -53,6 +53,8 @@ pub struct HostInfo {
     pub install_hint: Option<String>,
     /// socket_vmnet's sockets, for the experimental vmnet network modes.
     pub vmnet: VmnetInfo,
+    /// The `swtpm` binary (software TPM for Windows 11 guests), if found.
+    pub swtpm: Option<PathBuf>,
 }
 
 impl HostInfo {
@@ -143,6 +145,7 @@ impl HostInfo {
             warnings,
             install_hint,
             vmnet: vmnet::detect(),
+            swtpm: search.find("swtpm"),
         }
     }
 }

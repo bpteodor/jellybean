@@ -32,6 +32,8 @@ pub struct LaunchSpec {
     pub extra_args: String,
     /// socket_vmnet's sockets, looked up when the spec is made.
     pub vmnet: VmnetInfo,
+    /// The `swtpm` binary, for VMs with a TPM.
+    pub swtpm: Option<PathBuf>,
 }
 
 impl LaunchSpec {
@@ -52,6 +54,7 @@ impl LaunchSpec {
             extra_args: String::new(),
             // Looked up again: the daemon may have been set up since the host was detected.
             vmnet: vmnet::detect(),
+            swtpm: host.swtpm.clone(),
         })
     }
 }
@@ -232,6 +235,17 @@ impl Supervisor {
             vm.system.accel_pref,
         )?;
         ports::check_forwards(&vm.network)?;
+        let swtpm = match (vm.system.tpm, &spec.swtpm) {
+            (false, _) => None,
+            (true, Some(bin)) => Some(bin.as_path()),
+            (true, None) => {
+                return Err(Error::NotFound(
+                    "This VM has a TPM, but swtpm was not found. Install it with \
+                     `brew install swtpm`, or turn the TPM off in the VM's settings."
+                        .into(),
+                ))
+            }
+        };
         let vmnet_socket = vmnet::socket_for(&vm.network, &spec.vmnet)?;
         let console = if vm.display.vnc {
             let mut taken: Vec<u16> = vms
@@ -277,6 +291,9 @@ impl Supervisor {
             SystemTime::now(),
             &log_header(&spec.binary, &args, &bundle.dir, &accel),
         )?;
+        if let Some(bin) = swtpm {
+            super::tpm::start(&bundle.dir, bin)?;
+        }
         let mut cmd = tokio::process::Command::new(&spec.binary);
         cmd.args(&args)
             .current_dir(&bundle.dir)
@@ -285,9 +302,10 @@ impl Supervisor {
             .stderr(Stdio::from(file));
         #[cfg(unix)]
         cmd.process_group(0);
-        let child = cmd
-            .spawn()
-            .map_err(|e| Error::Qemu(format!("Could not start {}: {e}", spec.binary.display())))?;
+        let child = cmd.spawn().map_err(|e| {
+            super::tpm::stop_stale(&bundle.dir);
+            Error::Qemu(format!("Could not start {}: {e}", spec.binary.display()))
+        })?;
         let pid = child.id().unwrap_or_default();
         let entry = vms.entry(vm.id).or_insert_with(Entry::stopped);
         entry.state.transition(VmState::Starting)?;
@@ -946,6 +964,7 @@ pub(crate) mod tests {
             firmware: FirmwareInfo::default(),
             extra_args: String::new(),
             vmnet: VmnetInfo::default(),
+            swtpm: None,
         }
     }
 

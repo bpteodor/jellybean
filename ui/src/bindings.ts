@@ -526,6 +526,8 @@ export type HostInfo_Deserialize = {
 	install_hint?: string | null,
 	/**  socket_vmnet's sockets, for the experimental vmnet network modes. */
 	vmnet: VmnetInfo_Deserialize,
+	/**  The `swtpm` binary (software TPM for Windows 11 guests), if found. */
+	swtpm?: string | null,
 };
 
 /**  The host as Jellybean sees it. */
@@ -552,6 +554,8 @@ export type HostInfo_Serialize = {
 	install_hint: string | null,
 	/**  socket_vmnet's sockets, for the experimental vmnet network modes. */
 	vmnet: VmnetInfo_Serialize,
+	/**  The `swtpm` binary (software TPM for Windows 11 guests), if found. */
+	swtpm: string | null,
 };
 
 /**  What the host can give to VMs. */
@@ -797,6 +801,8 @@ export type SystemConfig_Deserialize = {
 	memory_mib: number,
 	firmware: Firmware,
 	accel_pref?: AccelPref,
+	/**  A software TPM 2.0 (swtpm), needed by Windows 11. */
+	tpm?: boolean,
 };
 
 /**  The `[system]` section of `vm.toml`. */
@@ -809,6 +815,8 @@ export type SystemConfig_Serialize = {
 	memory_mib: number,
 	firmware: Firmware,
 	accel_pref: AccelPref,
+	/**  A software TPM 2.0 (swtpm), needed by Windows 11. */
+	tpm: boolean,
 };
 
 /**  One virtual machine. */

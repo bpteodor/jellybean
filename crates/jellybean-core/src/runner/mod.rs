@@ -8,6 +8,7 @@ pub mod serial;
 pub mod state;
 pub mod stats;
 pub mod supervisor;
+pub mod tpm;
 
 pub use media::MediaState;
 pub use ports::{ConsoleAccess, ConsolePorts};

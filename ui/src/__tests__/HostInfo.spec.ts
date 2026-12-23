@@ -61,6 +61,7 @@ const found: HostInfo = {
   warnings: [],
   install_hint: null,
   vmnet: { shared: null, bridged: [] },
+  swtpm: '/opt/homebrew/bin/swtpm',
 }
 
 const missing: HostInfo = {
@@ -97,6 +98,14 @@ describe('HostInfo', () => {
     expect(wrapper.find('[data-test="guest-aarch64"]').text()).toContain('hvf')
     expect(wrapper.text()).toContain('edk2-aarch64-code.fd')
     expect(wrapper.find('[data-test="install-hint"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="tools"]').text()).toContain('/opt/homebrew/bin/swtpm')
+  })
+
+  it('tells how to install swtpm when it is missing', async () => {
+    hostInfo.mockResolvedValue({ ...found, swtpm: null })
+    const wrapper = mount(HostView)
+    await flushPromises()
+    expect(wrapper.find('[data-test="tools"]').text()).toContain('brew install swtpm')
   })
 
   it('shows the install command with a Copy button when QEMU is missing', async () => {

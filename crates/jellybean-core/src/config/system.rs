@@ -40,6 +40,9 @@ pub struct SystemConfig {
     pub firmware: Firmware,
     #[serde(default)]
     pub accel_pref: AccelPref,
+    /// A software TPM 2.0 (swtpm), needed by Windows 11.
+    #[serde(default)]
+    pub tpm: bool,
 }
 
 impl SystemConfig {
@@ -57,6 +60,7 @@ impl SystemConfig {
             memory_mib: 2048,
             firmware: Firmware::Uefi,
             accel_pref: AccelPref::Auto,
+            tpm: false,
         }
     }
 }
@@ -81,5 +85,6 @@ mod tests {
             r#"{"machine":"virt","cpu_model":"max","cores":1,"memory_mib":512,"firmware":"uefi"}"#;
         let s: SystemConfig = serde_json::from_str(json).unwrap();
         assert_eq!(s.accel_pref, AccelPref::Auto);
+        assert!(!s.tpm);
     }
 }

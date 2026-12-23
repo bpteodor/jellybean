@@ -91,6 +91,22 @@
         </ul>
       </div>
 
+      <!-- Optional tools -->
+      <div v-if="info.qemu_found" class="card" data-test="tools">
+        <h2>Optional tools</h2>
+        <ul class="list">
+          <li>
+            <span :class="info.swtpm ? 'ok-text' : 'warn-text'">{{ info.swtpm ? '✓' : '!' }}</span>
+            <code>swtpm</code>
+            <span v-if="info.swtpm" class="muted">{{ info.swtpm }}</span>
+            <span v-else class="muted">
+              not found: software TPM for Windows 11 guests. Install with
+              <code>brew install swtpm</code>
+            </span>
+          </li>
+        </ul>
+      </div>
+
       <!-- Resources -->
       <div class="card">
         <h2>Resources</h2>

@@ -52,6 +52,7 @@ pub fn build_args(vm: &VmConfig, ctx: &LaunchContext) -> Result<Vec<String>> {
         Arch::X86_64 => x86_64_machine(&mut a, vm, ctx)?,
         Arch::Aarch64 => aarch64_machine(&mut a, vm, ctx)?,
     }
+    tpm(&mut a, vm);
     let mut buses = Buses::new(vm);
     drives(&mut a, vm, &mut buses)?;
     display(&mut a, vm, ctx, &mut buses);
@@ -148,6 +149,27 @@ fn aarch64_machine(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<(
     a.opt("-device", "usb-kbd,bus=usb.0");
     a.opt("-device", "usb-tablet,bus=usb.0");
     Ok(())
+}
+
+/// The software TPM: QEMU talks to the VM's swtpm over `run/swtpm.sock` (started by
+/// the supervisor). x86 gets the ISA `tpm-tis`; the ARM `virt` board the sysbus
+/// `tpm-tis-device` without its PPI memory region: that region is not aligned to the
+/// 16 KiB pages of Apple silicon, and hvf refuses to map it (HV_BAD_ARGUMENT). PPI is
+/// an ACPI interface edk2 on ARM does not use.
+fn tpm(a: &mut Args, vm: &VmConfig) {
+    if !vm.system.tpm {
+        return;
+    }
+    a.opt(
+        "-chardev",
+        format!("socket,id=chrtpm,path={}", crate::runner::tpm::TPM_SOCKET),
+    );
+    a.opt("-tpmdev", "emulator,id=tpm0,chardev=chrtpm");
+    let device = match vm.arch {
+        Arch::X86_64 => "tpm-tis",
+        Arch::Aarch64 => "tpm-tis-device,ppi=off",
+    };
+    a.opt("-device", format!("{device},tpmdev=tpm0"));
 }
 
 /// Controllers added on demand while attaching drives.
@@ -986,6 +1008,22 @@ pub(crate) mod tests {
         c.console = None;
         let args = build_args(&v, &c).unwrap();
         assert!(!args.contains(&"-vnc".to_owned()));
+    }
+
+    #[test]
+    fn tpm_per_arch() {
+        let mut v = vm(Arch::X86_64, OsKind::Linux);
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert!(!args.contains(&"-tpmdev".to_owned()));
+        v.system.tpm = true;
+        let args = build_args(&v, &ctx(Accel::Tcg)).unwrap();
+        assert_eq!(value(&args, "-tpmdev"), "emulator,id=tpm0,chardev=chrtpm");
+        assert!(all(&args, "-chardev").contains(&"socket,id=chrtpm,path=run/swtpm.sock".into()));
+        assert!(all(&args, "-device").contains(&"tpm-tis,tpmdev=tpm0".into()));
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.system.tpm = true;
+        let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        assert!(all(&args, "-device").contains(&"tpm-tis-device,ppi=off,tpmdev=tpm0".into()));
     }
 
     /// Golden command lines for every preset, native and emulated.

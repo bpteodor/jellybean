@@ -347,6 +347,7 @@ pub(crate) mod tests {
             firmware: jellybean_core::host::FirmwareInfo::default(),
             extra_args: String::new(),
             vmnet: jellybean_core::host::VmnetInfo::default(),
+            swtpm: None,
         };
         (bundle, spec)
     }
