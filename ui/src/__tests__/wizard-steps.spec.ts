@@ -212,9 +212,9 @@ describe('SummaryStep', () => {
     expect(wizard.draft?.name).toBe('Debian box')
     expect(wizard.nameEdited).toBe(true)
 
-    await w.get('[data-test="summary-icon-bsd"]').trigger('click')
+    await w.get('[data-test="icon-bsd"]').trigger('click')
     expect(wizard.draft?.icon).toBe('bsd')
-    await w.get('[data-test="summary-icon-linux"]').trigger('click')
+    await w.get('[data-test="icon-linux"]').trigger('click')
     expect(wizard.draft?.icon).toBeNull() // the OS default follows the OS
 
     await w.get('[data-test="summary-change-hardware"]').trigger('click')

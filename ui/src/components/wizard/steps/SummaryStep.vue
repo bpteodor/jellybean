@@ -12,23 +12,7 @@
       />
       <fieldset class="summary__icons">
         <legend class="summary__legend">Icon</legend>
-        <div role="radiogroup" aria-label="Icon" class="summary__icon-list">
-          <button
-            v-for="icon in icons"
-            :key="icon"
-            type="button"
-            role="radio"
-            class="summary__icon"
-            :class="{ 'summary__icon--selected': currentIcon === icon }"
-            :aria-checked="currentIcon === icon ? 'true' : 'false'"
-            :aria-label="iconLabel(icon)"
-            :title="iconLabel(icon)"
-            :data-test="`summary-icon-${icon}`"
-            @click="pickIcon(icon)"
-          >
-            <OsIcon :os="draft.os" :icon="icon" :size="32" />
-          </button>
-        </div>
+        <IconPicker v-model="draft.icon" :os="draft.os" />
       </fieldset>
     </div>
 
@@ -56,8 +40,7 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { archLabel } from '../../../format'
 import { useWizardStore, type WizardStepId } from '../../../stores/wizard'
-import OsIcon from '../../art/OsIcon.vue'
-import { OS_ICON_LABEL, OS_ICONS, osIconName, type OsIconName } from '../../art/osIcons'
+import IconPicker from '../../art/IconPicker.vue'
 import MTextInput from '../../ui/MTextInput.vue'
 import { memoryText } from './HardwareStep.vue'
 
@@ -74,10 +57,7 @@ function fileName(path: string | null): string {
 /** Step 7: name and icon, then everything chosen, each with a way back to change it. */
 export default defineComponent({
   name: 'SummaryStep',
-  components: { MTextInput, OsIcon },
-  data() {
-    return { icons: [...OS_ICONS] }
-  },
+  components: { IconPicker, MTextInput },
   computed: {
     ...mapState(useWizardStore, [
       'draft',
@@ -88,9 +68,6 @@ export default defineComponent({
       'diskGib',
       'sharedDir',
     ]),
-    currentIcon(): OsIconName {
-      return osIconName(this.draft?.os, this.draft?.icon)
-    },
     rows(): Row[] {
       const d = this.draft
       if (!d) return []
@@ -144,14 +121,6 @@ export default defineComponent({
   },
   methods: {
     ...mapActions(useWizardStore, ['setName', 'goTo']),
-    iconLabel(icon: OsIconName): string {
-      return OS_ICON_LABEL[icon]
-    },
-    pickIcon(icon: OsIconName) {
-      if (!this.draft) return
-      // The OS default is stored as null so it follows the OS.
-      this.draft.icon = icon === osIconName(this.draft.os, null) ? null : icon
-    },
   },
 })
 </script>
@@ -178,26 +147,6 @@ export default defineComponent({
   padding: 0;
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
-}
-.summary__icon-list {
-  display: flex;
-  gap: var(--space-2);
-}
-.summary__icon {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  cursor: pointer;
-}
-.summary__icon:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-.summary__icon--selected {
-  border-color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
 }
 .summary__list {
   display: grid;

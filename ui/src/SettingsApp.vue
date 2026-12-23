@@ -12,7 +12,8 @@
     </header>
 
     <p v-if="locked" class="settings-window__locked" role="status" data-test="settings-locked">
-      {{ saved?.name }} is running. Shut it down to change its settings.
+      {{ saved?.name }} is running. Shut it down to change its settings — notes can be edited any
+      time.
     </p>
 
     <main class="settings-window__main">
@@ -50,7 +51,7 @@
       <MButton
         variant="primary"
         :loading="saving"
-        :disabled="locked || !dirty"
+        :disabled="!canSave"
         data-test="settings-save"
         @click="onSave"
       >
@@ -104,7 +105,15 @@ export default defineComponent({
     return { tabs: SETTINGS_TABS }
   },
   computed: {
-    ...mapState(useSettingsStore, ['saved', 'locked', 'missing', 'dirty', 'saving', 'error']),
+    ...mapState(useSettingsStore, [
+      'saved',
+      'locked',
+      'missing',
+      'dirty',
+      'canSave',
+      'saving',
+      'error',
+    ]),
     ...mapWritableState(useSettingsStore, ['tab']),
     ...mapState(useVmsStore, ['loaded', 'entryOf', 'runOf']),
     /** The config as the library has it now (changes when another window saves). */

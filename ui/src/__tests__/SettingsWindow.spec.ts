@@ -7,6 +7,7 @@ const commands = vi.hoisted(() => ({
   vmDrives: vi.fn().mockResolvedValue([]),
   updateVm: vi.fn(),
   renameVm: vi.fn(),
+  setVmNotes: vi.fn(),
   hostInfo: vi.fn().mockResolvedValue(null),
   getVmStates: vi.fn().mockResolvedValue([]),
 }))
@@ -62,7 +63,7 @@ const entry = (c = config()) => ({
 })
 
 const q = (sel: string) => document.querySelector(sel) as HTMLElement
-const field = (sel: string) => q(`${sel} input, ${sel} select`) as HTMLInputElement
+const field = (sel: string) => q(`${sel} input, ${sel} select, textarea${sel}`) as HTMLInputElement
 function setValue(sel: string, value: string) {
   const el = field(sel)
   el.value = value
@@ -77,15 +78,22 @@ async function openTab(label: string) {
   await flushPromises()
 }
 
+let pinia = createPinia()
+
 async function mountWindow() {
-  const w = mount(SettingsApp, { props: { vmId: 'a' }, attachTo: document.body })
+  const w = mount(SettingsApp, {
+    props: { vmId: 'a' },
+    global: { plugins: [pinia] },
+    attachTo: document.body,
+  })
   await flushPromises()
   return { w, store: useVmsStore() }
 }
 
 describe('settings window', () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    pinia = createPinia()
+    setActivePinia(pinia)
     commands.listVms.mockResolvedValue([entry()])
     commands.updateVm.mockReset()
     commands.renameVm.mockReset()
@@ -153,12 +161,11 @@ describe('settings window', () => {
     expect(q('[data-test="settings-save"]').hasAttribute('disabled')).toBe(true)
   })
 
-  it('only renames when only the name changed, and offers BIOS for x86', async () => {
+  it('only renames when only the name changed', async () => {
     commands.renameVm.mockResolvedValue(entry(config('Renamed')))
     await mountWindow()
     setValue('[data-test="set-name"]', 'Renamed')
-    await openTab('System')
-    expect(field('[data-test="set-firmware"]').textContent).toContain('BIOS')
+    await flushPromises()
     q('[data-test="settings-save"]').click()
     await flushPromises()
     expect(commands.updateVm).not.toHaveBeenCalled()
@@ -203,6 +210,49 @@ describe('settings window', () => {
     commands.listVms.mockResolvedValue([])
     await mountWindow()
     expect(q('[data-test="settings-missing"]').textContent).toContain('no longer')
+  })
+
+  it('picks an icon and edits the notes', async () => {
+    commands.updateVm.mockImplementation(async (c) => entry(c))
+    await mountWindow()
+    q('[data-test="icon-bsd"]').click()
+    setValue('[data-test="set-notes"]', 'root / alpine')
+    await flushPromises()
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    const saved = commands.updateVm.mock.calls[0]![0]
+    expect(saved.icon).toBe('bsd')
+    expect(saved.notes).toBe('root / alpine')
+  })
+
+  it('offers machine types and CPU models for the architecture', async () => {
+    await mountWindow()
+    await openTab('System')
+    const machines = [...document.querySelectorAll('[data-test="set-machine"] option')].map((o) =>
+      o.textContent?.trim(),
+    )
+    expect(machines).toEqual(['q35 — modern PC (PCIe)', 'pc — older PC (i440FX)'])
+    const cpu = field('[data-test="set-cpu"]') as unknown as HTMLSelectElement
+    expect(cpu.selectedOptions[0]?.textContent).toBe('Best available') // max
+    expect(field('[data-test="set-cores"]').getAttribute('max')).toBe('4') // no host info: 4
+  })
+
+  it('saves only the notes while the VM runs', async () => {
+    commands.setVmNotes.mockImplementation(async (_id, notes) =>
+      entry({ ...config(), notes } as never),
+    )
+    const { store } = await mountWindow()
+    store.applyState({ id: 'a', state: { state: 'running' }, accel: 'tcg' } as never)
+    await flushPromises()
+    expect((field('[data-test="set-notes"]') as unknown as HTMLTextAreaElement).disabled).toBe(
+      false,
+    )
+    setValue('[data-test="set-notes"]', 'busy compiling')
+    await flushPromises()
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    expect(commands.setVmNotes).toHaveBeenCalledWith('a', 'busy compiling')
+    expect(commands.updateVm).not.toHaveBeenCalled()
   })
 
   it('is read-only while the VM runs', async () => {

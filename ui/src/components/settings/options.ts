@@ -69,3 +69,38 @@ export function nicOptions(current: string): Option[] {
 export function fileName(path: string | null | undefined): string {
   return path ? (path.split(/[\\/]/).pop() ?? path) : 'Empty'
 }
+
+/** QEMU machine types offered per architecture. */
+export function machineOptions(arch: Arch, current: string): Option[] {
+  const base =
+    arch === 'aarch64'
+      ? [{ value: 'virt', label: 'virt — generic ARM machine' }]
+      : [
+          { value: 'q35', label: 'q35 — modern PC (PCIe)' },
+          { value: 'pc', label: 'pc — older PC (i440FX)' },
+        ]
+  return withCurrent(base, current)
+}
+
+/**
+ * QEMU CPU models offered per architecture. `host` (like `max`) means the best available:
+ * the Mac's own CPU under the hypervisor, every emulated feature under TCG.
+ */
+export function cpuOptions(arch: Arch, current: string): Option[] {
+  const base =
+    arch === 'aarch64'
+      ? [
+          { value: 'host', label: 'Best available' },
+          { value: 'neoverse-n1', label: 'Neoverse N1' },
+          { value: 'cortex-a72', label: 'Cortex-A72' },
+          { value: 'cortex-a57', label: 'Cortex-A57' },
+        ]
+      : [
+          { value: 'host', label: 'Best available' },
+          { value: 'qemu64', label: 'qemu64 — basic x86-64' },
+          { value: 'Skylake-Client', label: 'Skylake (Intel)' },
+          { value: 'EPYC', label: 'EPYC (AMD)' },
+        ]
+  if (current === 'max') return [{ value: 'max', label: 'Best available' }, ...base.slice(1)]
+  return withCurrent(base, current)
+}

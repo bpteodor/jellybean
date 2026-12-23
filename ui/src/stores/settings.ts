@@ -45,16 +45,30 @@ export const useSettingsStore = defineStore('settings', {
     missing(): boolean {
       return useVmsStore().loaded && this.saved === null
     },
-    configChanged(): boolean {
+    /** Something besides the notes changed (refused while the VM runs). */
+    hardwareChanged(): boolean {
+      if (!this.draft || !this.saved) return false
       return (
-        !!this.draft && !!this.saved && JSON.stringify(this.draft) !== JSON.stringify(this.saved)
+        JSON.stringify({ ...this.draft, notes: '' }) !==
+        JSON.stringify({ ...this.saved, notes: '' })
       )
+    },
+    notesChanged(): boolean {
+      return !!this.draft && !!this.saved && this.draft.notes !== this.saved.notes
+    },
+    configChanged(): boolean {
+      return this.hardwareChanged || this.notesChanged
     },
     nameChanged(): boolean {
       return !!this.saved && this.name.trim() !== this.saved.name
     },
     dirty(): boolean {
       return this.configChanged || this.nameChanged
+    },
+    /** Notes can be saved any time; everything else only while the VM is stopped. */
+    canSave(): boolean {
+      if (!this.dirty || this.saving) return false
+      return !this.locked || (!this.hardwareChanged && !this.nameChanged)
     },
   },
   actions: {
@@ -82,7 +96,7 @@ export const useSettingsStore = defineStore('settings', {
     },
     /** Saves the settings, then the name. Returns whether everything was saved. */
     async save(): Promise<boolean> {
-      if (!this.draft || !this.vmId || !this.dirty || this.saving) return false
+      if (!this.draft || !this.vmId || !this.canSave) return false
       const name = this.name.trim()
       if (!name) {
         this.tab = 'general'
@@ -95,7 +109,9 @@ export const useSettingsStore = defineStore('settings', {
       this.error = null
       try {
         // Settings first (they are validated), then the name, which renames the folder.
-        if (this.configChanged) await vms.update(this.draft)
+        // While the VM runs only the notes can change: they are saved on their own.
+        if (this.hardwareChanged) await vms.update(this.draft)
+        else if (this.notesChanged) await vms.saveNotes(id, this.draft.notes)
         if (this.nameChanged) await vms.rename(id, name)
         this.saving = false
         this.revert()
