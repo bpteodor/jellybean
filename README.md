@@ -71,6 +71,29 @@ npm run tauri dev    # build and open Jellybean in development mode
 scripts/check.sh     # run all formatters, linters and tests (Rust, UI, end to end)
 ```
 
+### Building the app and DMG
+
+```sh
+scripts/build-dmg.sh
+```
+
+This builds the release app and a disk image. It writes them to
+`target/release/bundle/macos/Jellybean.app` and
+`target/release/bundle/dmg/Jellybean_<version>_<arch>.dmg`, then checks the app's signature.
+It takes a few minutes the first time.
+The version comes from `Cargo.toml` (`[workspace.package] version`). `package.json` must carry the
+same one, and a test checks that.
+
+The app is signed **ad hoc**, not with a Developer ID, so macOS does not recognise the developer.
+The first time you open a downloaded copy:
+
+1. Open it, and click **Done** when macOS says it can't verify it.
+2. Open **System Settings → Privacy & Security**, find "Jellybean was blocked…" and click
+   **Open Anyway**.
+
+A build you made yourself opens directly. QEMU is not inside the app: install it with Homebrew
+(see [Requirements](#requirements)).
+
 Other useful commands:
 
 | Command | What it does |
