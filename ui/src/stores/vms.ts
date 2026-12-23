@@ -65,6 +65,23 @@ export function drivesWithIso(config: VmConfig, iso: string): VmConfig['drives']
   return drives
 }
 
+/** The drives plus one more CD drive (`cdN`, the next free id) holding `iso`. */
+export function drivesWithExtraCd(config: VmConfig, iso: string): VmConfig['drives'] {
+  const drives = config.drives.map((d) => ({ ...d }))
+  const existing = drives.find((d) => d.kind === 'cdrom')
+  let n = 0
+  while (drives.some((d) => d.id === `cd${n}`)) n++
+  drives.push({
+    id: `cd${n}`,
+    kind: 'cdrom',
+    interface: existing?.interface ?? (config.arch === 'x86_64' ? 'sata' : 'usb'),
+    path: iso,
+    read_only: true,
+    removable: true,
+  })
+  return drives
+}
+
 /** Tells the other windows (main, settings) that the library changed. Best effort. */
 function announceChange() {
   try {

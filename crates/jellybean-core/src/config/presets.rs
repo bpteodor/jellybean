@@ -2,8 +2,12 @@
 //!
 //! The choices favour what each OS supports without extra drivers:
 //! Windows gets NVMe disks; ARM VMs get USB CD-ROMs (the `virt` board has no SATA).
+//! Windows also gets what Windows 11 setup checks for: a TPM 2.0 and Secure Boot. Where
+//! the host's firmware has no Secure Boot build (ARM with Homebrew's QEMU) the wizard
+//! turns Secure Boot off again.
 
 use super::{Drive, DriveInterface, OsKind, VmConfig};
+use crate::host::FirmwareInfo;
 use crate::Arch;
 
 /// A new VM for `arch` and `os` with a fresh id and MAC, one disk (`disk0`, see
@@ -17,6 +21,10 @@ pub fn preset(arch: Arch, os: OsKind) -> VmConfig {
     };
     s.cores = cores;
     s.memory_mib = memory_mib;
+    if os == OsKind::Windows {
+        s.tpm = true;
+        s.secure_boot = true;
+    }
 
     let disk_if = match (arch, os) {
         (_, OsKind::Linux) => DriveInterface::Virtio,
@@ -48,6 +56,14 @@ pub fn preset(arch: Arch, os: OsKind) -> VmConfig {
     }
     .to_string();
     vm
+}
+
+/// Turns off what the host's firmware cannot do: Secure Boot without a Secure Boot
+/// build for the VM's architecture.
+pub fn fit_to_firmware(vm: &mut VmConfig, firmware: &FirmwareInfo) {
+    if vm.system.secure_boot && !firmware.secure_boot(vm.arch) {
+        vm.system.secure_boot = false;
+    }
 }
 
 /// Suggested size of the first disk, in GiB.
@@ -103,6 +119,27 @@ mod tests {
                 assert!(issues.is_empty(), "{arch:?} {os:?}: {issues:?}");
             }
         }
+    }
+
+    #[test]
+    fn windows_gets_tpm_and_secure_boot() {
+        for arch in Arch::ALL {
+            let w = preset(arch, OsKind::Windows).system;
+            assert!(w.tpm && w.secure_boot, "{arch:?}");
+            let l = preset(arch, OsKind::Linux).system;
+            assert!(!l.tpm && !l.secure_boot, "{arch:?}");
+        }
+    }
+
+    #[test]
+    fn secure_boot_only_where_the_firmware_has_it() {
+        let fw = crate::qemu::args::tests::firmware(); // x86 Secure Boot only, like Homebrew
+        let mut arm = preset(Arch::Aarch64, OsKind::Windows);
+        fit_to_firmware(&mut arm, fw);
+        assert!(!arm.system.secure_boot && arm.system.tpm);
+        let mut x86 = preset(Arch::X86_64, OsKind::Windows);
+        fit_to_firmware(&mut x86, fw);
+        assert!(x86.system.secure_boot);
     }
 
     #[test]

@@ -42,6 +42,7 @@ fn qemu_accepts_every_preset() {
         };
         for os in [OsKind::Linux, OsKind::Windows, OsKind::Other] {
             let mut config = preset(arch, os);
+            jellybean_core::config::fit_to_firmware(&mut config, &host.firmware);
             config.name = format!("{arch:?} {os:?}");
             let entry = lib
                 .create_vm(&config, Some(NewDiskSpec { size_gib: 1 }), &tools, limits)

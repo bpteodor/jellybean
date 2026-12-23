@@ -81,6 +81,35 @@ describe('wizard store', () => {
     expect(w.draft?.name).toBe('Build box')
   })
 
+  it('adds a drivers ISO as a second CD drive for Windows only', async () => {
+    commands.vmPreset.mockImplementation(async (a: string, o: string) => ({
+      ...preset(a, o),
+      config: {
+        ...preset(a, o).config,
+        drives: [
+          { id: 'disk0', kind: 'disk', interface: 'nvme', path: 'disks/disk0.qcow2' },
+          { id: 'cd0', kind: 'cdrom', interface: 'usb', path: null },
+        ],
+      },
+    }))
+    const w = useWizardStore()
+    w.start()
+    await w.chooseMode('virtualize')
+    await w.chooseOs('windows')
+    w.isoPath = '/Win11_ARM64.iso'
+    w.driversPath = '/virtio-win.iso'
+    const drives = w.finalConfig!.drives
+    expect(drives.map((d) => [d.id, d.interface, d.path])).toEqual([
+      ['disk0', 'nvme', 'disks/disk0.qcow2'],
+      ['cd0', 'usb', '/Win11_ARM64.iso'],
+      ['cd1', 'usb', '/virtio-win.iso'],
+    ])
+    expect(drives[2]).toMatchObject({ kind: 'cdrom', read_only: true, removable: true })
+    // Picking another OS keeps the file but does not attach it.
+    await w.chooseOs('linux')
+    expect(w.finalConfig!.drives.some((d) => d.path === '/virtio-win.iso')).toBe(false)
+  })
+
   it('validates boot media, hardware limits, storage space and the name', async () => {
     const w = useWizardStore()
     w.start()

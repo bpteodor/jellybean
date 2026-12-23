@@ -64,6 +64,7 @@ export default defineComponent({
       'mode',
       'bootKind',
       'isoPath',
+      'driversPath',
       'importPath',
       'diskGib',
       'sharedDir',
@@ -87,6 +88,13 @@ export default defineComponent({
         { label: 'System', value: os, step: 'os' },
         { label: 'Boot', value: boot, step: 'boot' },
       ]
+      if (d.os === 'windows') {
+        rows.push({
+          label: 'Drivers ISO',
+          value: this.driversPath ? fileName(this.driversPath) : 'None',
+          step: 'boot',
+        })
+      }
       if (d.arch === 'x86_64') {
         rows.push({
           label: 'Firmware',
@@ -94,6 +102,10 @@ export default defineComponent({
           step: 'boot',
         })
       }
+      const security = [d.system.secure_boot && 'Secure Boot', d.system.tpm && 'TPM 2.0'].filter(
+        Boolean,
+      )
+      if (security.length) rows.push({ label: 'Security', value: security.join(' · '), step: 'os' })
       rows.push(
         {
           label: 'CPU & memory',

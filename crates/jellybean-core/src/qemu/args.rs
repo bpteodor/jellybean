@@ -522,8 +522,10 @@ pub(crate) mod tests {
     use crate::host::Accel;
     use crate::{Arch, OsKind};
 
+    /// The preset as the wizard offers it on a host with [`firmware`].
     pub(crate) fn vm(arch: Arch, os: OsKind) -> VmConfig {
         let mut vm = preset(arch, os);
+        crate::config::fit_to_firmware(&mut vm, firmware());
         vm.id = uuid::Uuid::parse_str("6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f").unwrap();
         vm.name = "Test, VM".into();
         vm.network.mac = "52:54:00:00:00:01".into();
@@ -872,7 +874,10 @@ pub(crate) mod tests {
         );
         assert_eq!(
             all(&args, "-device"),
-            ["e1000e,netdev=net0,mac=52:54:00:12:34:56"]
+            [
+                "tpm-tis,tpmdev=tpm0",
+                "e1000e,netdev=net0,mac=52:54:00:12:34:56"
+            ]
         );
     }
 

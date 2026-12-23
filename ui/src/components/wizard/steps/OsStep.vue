@@ -19,9 +19,9 @@
       </WizardChoice>
     </div>
     <p v-if="os === 'windows'" class="step__note" data-test="windows-note">
-      Windows needs drivers for VirtIO disks and networking: keep the
-      <strong>virtio-win</strong> drivers ISO at hand and load them when setup can't find a disk.
-      TPM and Secure Boot for Windows 11 arrive with the Windows support (M7).
+      Windows VMs get a TPM 2.0 and Secure Boot (where QEMU's firmware has it) for Windows 11, and
+      an NVMe disk setup finds without extra drivers. For networking, keep the
+      <strong>virtio-win</strong> drivers ISO at hand: you can add it on the next step.
     </p>
     <p v-if="error" class="step__error" role="alert">{{ error }}</p>
   </div>

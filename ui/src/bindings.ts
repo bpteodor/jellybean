@@ -16,7 +16,10 @@ export const commands = {
 	/** Every VM in the library, sorted by name. Broken bundles are included with an error. */
 	listVms: (options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize[]>("list_vms", undefined, options),
 	getVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("get_vm", { id }, options),
-	/** The preset for `arch` and `os`, to fill the create form. */
+	/**
+	 * The preset for `arch` and `os`, to fill the create form. Secure Boot is turned
+	 * off where this QEMU has no Secure Boot firmware for `arch`.
+	 */
 	vmPreset: (arch: Arch, os: OsKind, options?: InvokeOptions) => __TAURI_INVOKE<VmPreset_Serialize>("vm_preset", { arch, os }, options),
 	/** Creates a VM; `new_disk` creates the images for its new disk drives. */
 	createVm: (config: VmConfig_Deserialize, newDisk: NewDiskSpec | null, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("create_vm", { config, newDisk }, options),

@@ -41,6 +41,29 @@
       </WizardChoice>
     </div>
 
+    <section v-if="draft && draft.os === 'windows'" class="boot__drivers" data-test="drivers">
+      <h4 class="boot__subtitle">Drivers ISO <span class="boot__optional">optional</span></h4>
+      <p class="boot__hint">
+        Windows has no built-in drivers for VirtIO networking{{
+          draft.arch === 'aarch64' ? ' or the VirtIO GPU' : ''
+        }}. Add the <strong>virtio-win</strong> ISO (Fedora's VirtIO drivers for Windows) as a
+        second CD drive and install them from it once Windows is up.
+      </p>
+      <span class="boot__file">
+        <code v-if="driversPath" data-test="drivers-path">{{ fileName(driversPath) }}</code>
+        <span v-else class="boot__none">No file chosen</span>
+        <MButton size="sm" data-test="choose-drivers" @click="chooseDrivers">Choose ISO…</MButton>
+        <MButton
+          v-if="driversPath"
+          size="sm"
+          variant="ghost"
+          data-test="clear-drivers"
+          @click="driversPath = null"
+          >Remove</MButton
+        >
+      </span>
+    </section>
+
     <div v-if="draft && draft.arch === 'x86_64'" class="boot__firmware">
       <MSelect
         :model-value="draft.system.firmware"
@@ -66,7 +89,7 @@ import MButton from '../../ui/MButton.vue'
 import MSelect from '../../ui/MSelect.vue'
 import WizardChoice from '../WizardChoice.vue'
 
-/** Step 3: an ISO, an existing disk image, or nothing; firmware for x86 VMs. */
+/** Step 3: an ISO, an existing disk image, or nothing; a drivers ISO for Windows; firmware for x86 VMs. */
 export default defineComponent({
   name: 'BootStep',
   components: { CircleSlash, Disc, HardDrive, MButton, MSelect, WizardChoice },
@@ -79,7 +102,7 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapWritableState(useWizardStore, ['bootKind', 'isoPath', 'importPath']),
+    ...mapWritableState(useWizardStore, ['bootKind', 'isoPath', 'importPath', 'driversPath']),
     ...mapState(useWizardStore, ['draft']),
   },
   methods: {
@@ -89,6 +112,10 @@ export default defineComponent({
     async chooseIso() {
       const path = await open({ multiple: false, directory: false, filters: ISO_FILTERS })
       if (typeof path === 'string') this.isoPath = path
+    },
+    async chooseDrivers() {
+      const path = await open({ multiple: false, directory: false, filters: ISO_FILTERS })
+      if (typeof path === 'string') this.driversPath = path
     },
     async chooseDisk() {
       const path = await open({ multiple: false, directory: false, filters: DISK_FILTERS })
@@ -121,5 +148,26 @@ export default defineComponent({
 }
 .boot__firmware {
   max-width: 320px;
+}
+.boot__drivers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.boot__subtitle {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+.boot__optional {
+  margin-left: var(--space-2);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+.boot__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 </style>

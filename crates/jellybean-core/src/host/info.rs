@@ -7,7 +7,7 @@ use specta::Type;
 
 use super::accel::{detect_accelerators, is_native, Accel};
 use super::binaries::{QemuBinaries, SearchPaths};
-use super::firmware::{locate_firmware, share_dirs_for, FirmwareInfo};
+use super::firmware::{firmware_for, FirmwareInfo};
 use super::resources::{host_resources, HostResources};
 use super::version::{detect_version, QemuVersion, MIN_QEMU_VERSION};
 use super::vmnet::{self, VmnetInfo};
@@ -77,17 +77,7 @@ impl HostInfo {
             .find_map(|g| g.version);
         let version_supported = version.is_some_and(QemuVersion::is_supported);
 
-        let share_dirs: Vec<PathBuf> = Arch::ALL
-            .iter()
-            .filter_map(|&a| binaries.system(a))
-            .flat_map(share_dirs_for)
-            .fold(Vec::new(), |mut acc, d| {
-                if !acc.contains(&d) {
-                    acc.push(d);
-                }
-                acc
-            });
-        let firmware = locate_firmware(&share_dirs);
+        let firmware = firmware_for(&binaries);
         let qemu_found = binaries.any_system();
 
         let mut warnings = Vec::new();

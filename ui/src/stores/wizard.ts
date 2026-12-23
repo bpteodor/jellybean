@@ -8,7 +8,7 @@ import {
   type VmConfig_Serialize,
 } from '../bindings'
 import { newOpId, useOpsStore } from './ops'
-import { drivesWithIso, useVmsStore, type VmEntry } from './vms'
+import { drivesWithExtraCd, drivesWithIso, useVmsStore, type VmEntry } from './vms'
 
 export type WizardMode = 'virtualize' | 'emulate'
 export type BootKind = 'iso' | 'import' | 'none'
@@ -46,6 +46,8 @@ export const useWizardStore = defineStore('wizard', {
     draft: null as VmConfig_Serialize | null,
     bootKind: 'iso' as BootKind,
     isoPath: null as string | null,
+    /** Windows: a drivers ISO (virtio-win) in a second CD drive. */
+    driversPath: null as string | null,
     importPath: null as string | null,
     diskGib: DEFAULT_DISK_GIB,
     sharedDir: null as { path: string; readOnly: boolean } | null,
@@ -102,6 +104,8 @@ export const useWizardStore = defineStore('wizard', {
       }
       if (this.bootKind === 'iso' && this.isoPath)
         config.drives = drivesWithIso(config, this.isoPath)
+      if (config.os === 'windows' && this.driversPath)
+        config.drives = drivesWithExtraCd(config, this.driversPath)
       return config
     },
     diskSource(): DiskSource {

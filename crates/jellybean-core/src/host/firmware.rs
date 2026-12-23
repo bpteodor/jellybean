@@ -121,6 +121,21 @@ pub fn share_dirs_for(binary: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// The firmware of the QEMU installation in `binaries` (file lookups only: cheap).
+pub fn firmware_for(binaries: &super::QemuBinaries) -> FirmwareInfo {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for d in Arch::ALL
+        .iter()
+        .filter_map(|&a| binaries.system(a))
+        .flat_map(share_dirs_for)
+    {
+        if !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    locate_firmware(&dirs)
+}
+
 /// Looks for every file in [`FIRMWARE_FILES`] and [`OPTIONAL_FIRMWARE_FILES`] in the
 /// given directories (first hit wins).
 pub fn locate_firmware(share_dirs: &[PathBuf]) -> FirmwareInfo {

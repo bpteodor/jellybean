@@ -116,6 +116,26 @@ describe('BootStep', () => {
   })
 })
 
+describe('BootStep drivers ISO', () => {
+  it('offers the virtio-win ISO for Windows only', async () => {
+    const wizard = useWizardStore()
+    await wizard.chooseMode('virtualize')
+    await wizard.chooseOs('linux')
+    const w = mount(BootStep)
+    expect(w.find('[data-test="drivers"]').exists()).toBe(false)
+    await wizard.chooseOs('windows')
+    await flushPromises()
+    expect(w.get('[data-test="drivers"]').text()).toContain('virtio-win')
+    dialogOpen.mockResolvedValueOnce('/Users/me/virtio-win-0.1.285.iso')
+    await w.get('[data-test="choose-drivers"]').trigger('click')
+    await flushPromises()
+    expect(wizard.driversPath).toBe('/Users/me/virtio-win-0.1.285.iso')
+    expect(w.get('[data-test="drivers-path"]').text()).toBe('virtio-win-0.1.285.iso')
+    await w.get('[data-test="clear-drivers"]').trigger('click')
+    expect(wizard.driversPath).toBeNull()
+  })
+})
+
 describe('HardwareStep', () => {
   it('limits the sliders to the host and marks the recommended values', async () => {
     const wizard = useWizardStore()

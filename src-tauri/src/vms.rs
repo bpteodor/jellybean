@@ -2,7 +2,9 @@
 
 use std::path::PathBuf;
 
-use jellybean_core::config::{default_disk_gib, preset, DriveInterface, OsKind, VmConfig};
+use jellybean_core::config::{
+    default_disk_gib, fit_to_firmware, preset, DriveInterface, OsKind, VmConfig,
+};
 use jellybean_core::host::firmware::{locate_firmware, share_dirs_for};
 use jellybean_core::host::resources::host_resources;
 use jellybean_core::host::QemuBinaries;
@@ -56,11 +58,14 @@ pub async fn get_vm(state: State<'_, AppState>, id: Uuid) -> Result<VmEntry> {
     state.run(move |lib| lib.get(id)).await
 }
 
-/// The preset for `arch` and `os`, to fill the create form.
+/// The preset for `arch` and `os`, to fill the create form. Secure Boot is turned
+/// off where this QEMU has no Secure Boot firmware for `arch`.
 #[tauri::command]
 pub fn vm_preset(arch: Arch, os: OsKind) -> VmPreset {
+    let mut config = preset(arch, os);
+    fit_to_firmware(&mut config, &tools().firmware);
     VmPreset {
-        config: preset(arch, os),
+        config,
         disk_gib: default_disk_gib(os),
     }
 }
