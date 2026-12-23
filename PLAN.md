@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.2.5 |
+| Last completed subtask | M4.2.6 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -477,7 +477,7 @@ Goal: users create and edit VMs entirely from the UI.
   Cores slider (1…host cores) and memory slider (512 MiB…80 % host RAM) with recommended marks.
 - [x] **M4.2.5** Storage
   New disk size (default 64 GiB) with free-space check, or skip if a disk was imported.
-- [ ] **M4.2.6** Shared folder (optional)
+- [x] **M4.2.6** Shared folder (optional)
   Pick a host folder, read-only toggle; can be skipped.
 - [ ] **M4.2.7** Summary
   Name (auto-suggested), icon, full summary; Create button.
@@ -895,3 +895,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.2.3 · wizard step 3: boot from an installer/live ISO or an existing disk image (file dialogs, chosen file shown), or nothing for now; firmware UEFI / BIOS choice on x86 VMs only; tests
 2026-12-23 · M4.2.4 · wizard step 4: cores slider (1…host cores) and memory slider (512 MiB…80 % of host RAM, 256 MiB steps) with 'recommended' marks from the OS preset; MSlider gains marks and a format function; tests
 2026-12-23 · M4.2.5 · wizard step 5: new disk size (default 64 GB, quick sizes 32–256 GB) checked against the free space where VMs are stored; with an imported disk the step only explains that no new disk is made; tests
+2026-12-23 · M4.2.6 · wizard step 6 (optional): choose a host folder to share (mount tag 'share'), read-only switch, Don't share; Next skips it; tests

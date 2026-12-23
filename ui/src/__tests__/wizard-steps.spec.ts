@@ -16,6 +16,7 @@ import ModeStep from '../components/wizard/steps/ModeStep.vue'
 import OsStep from '../components/wizard/steps/OsStep.vue'
 import BootStep from '../components/wizard/steps/BootStep.vue'
 import StorageStep from '../components/wizard/steps/StorageStep.vue'
+import SharingStep from '../components/wizard/steps/SharingStep.vue'
 import HardwareStep, { memoryText } from '../components/wizard/steps/HardwareStep.vue'
 import { useVmsStore } from '../stores/vms'
 import { useWizardStore } from '../stores/wizard'
@@ -169,5 +170,22 @@ describe('StorageStep', () => {
     expect(w.get('[data-test="storage-imported"]').text()).toContain('old.qcow2')
     expect(w.find('[data-test="storage-size"]').exists()).toBe(false)
     expect(wizard.valid.storage).toBe(true)
+  })
+})
+
+describe('SharingStep', () => {
+  it('shares a chosen folder, read-only on request, and can be skipped', async () => {
+    const wizard = useWizardStore()
+    const w = mount(SharingStep)
+    expect(wizard.valid.sharing).toBe(true) // skipping is fine
+    dialogOpen.mockResolvedValueOnce('/Users/me/Projects')
+    await w.get('[data-test="share-choose"]').trigger('click')
+    await flushPromises()
+    expect(dialogOpen).toHaveBeenLastCalledWith(expect.objectContaining({ directory: true }))
+    expect(w.get('[data-test="share-path"]').text()).toBe('/Users/me/Projects')
+    await w.get('[data-test="share-read-only"] [role="switch"]').trigger('click')
+    expect(wizard.sharedDir).toEqual({ path: '/Users/me/Projects', readOnly: true })
+    await w.get('[data-test="share-remove"]').trigger('click')
+    expect(wizard.sharedDir).toBeNull()
   })
 })
