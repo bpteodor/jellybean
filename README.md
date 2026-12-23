@@ -92,28 +92,28 @@ Project layout: `crates/jellybean-core` (VM model and host detection), `crates/j
 <sub>Screenshot with sample VMs. Light and dark mode follow your macOS setting.</sub>
 
 - **Sidebar** — every VM in your library with its OS mark, a colour-coded architecture badge
-  (**ARM** orange, **x86** blue), its state and a status dot (green running, amber paused or busy,
-  red crashed). A bundle whose `vm.toml` can't be read shows **Can't open**; hover over it for the
+  (**ARM** tangerine, **x86** blueberry), its state and a little jellybean status dot (green running,
+  yellow paused or busy, red crashed). A bundle whose `vm.toml` can't be read shows **Can't open**; hover over it for the
   reason.
   - **Search** — type part of a name, an OS (`linux`, `windows`, `bsd`) or an architecture
     (`arm`, `aarch64`, `x86`, `amd64`); every word must match. **Esc** clears the field.
   - **Sort** — the arrows button next to the search field: by **Name**, **Last used** (the last
     start, newest first) or **Status** (running first). Jellybean remembers your choice.
-  - **Right-click** a VM for **Start**, **Shut Down**, **Pause**/**Resume**, **Attach ISO…**,
-    **Import Disk…**, **Show in Finder** and **Move to Trash…**. Actions that don't fit the VM's
-    state are greyed out. *Edit Settings…* and *Clone…* stay greyed out until M4.
+  - **Right-click** a VM for **Start**, **Shut Down**, **Pause**/**Resume**, **Edit Settings…**,
+    **Attach ISO…**, **Import Disk…**, **Show in Finder** and **Move to Trash…**. Actions that don't
+    fit the VM's state are greyed out. *Clone…* stays greyed out until M4.
   - **Keyboard** — click the list (or press **↓** in the search field), then **↑**/**↓** move the
     selection, **Return** starts the selected VM and **⌫** asks to move it to the Trash.
   - Drag the sidebar's right edge to make it wider or narrower (double-click the edge to reset).
     In a window narrower than 700 px the sidebar hides; the sidebar button at the top left of the
     toolbar shows it again.
-- **Toolbar** — the selected VM's name, and **New VM** (+), **Start** (▷), **Shut down** (□). The
-  **Settings** button stays disabled until the settings editor arrives (M4).
+- **Toolbar** — the selected VM's name, and **New VM** (+), **Start** (▷), **Shut down** (□) and
+  **Settings** (the sliders; only for a stopped VM, see [Changing VM settings](#changing-vm-settings)).
 - **VM page** — select a VM to see it:
   - the **screen area** (the OS mark for now; the live screen comes with the console in M5), the
     VM's name, its state and — while it runs — **Native · HVF** or **Emulated · TCG**;
   - the big round **Start** / **Shut down** button, and **Pause**/**Resume**, **Reset** and
-    **Force stop** under the name;
+    **Force stop** under the name — or **Settings** while the VM is stopped;
   - the **Overview** tab: a **Specifications** card (architecture and machine, CPU cores, memory,
     network, firmware, and each drive with its size and how much of it is used) and a **Notes**
     field;
@@ -195,8 +195,8 @@ watch the guest's serial console in the **Serial** tab.
 - **Force stop** — ends QEMU at once, like pulling the plug (asks first). Unsaved data in the guest is
   lost.
 
-While a VM runs, its hardware settings can't be changed, and **Attach ISO…**, **Import Disk…** and
-**Move to Trash…** are greyed out. Notes can still be edited.
+While a VM runs, its settings (name included) can't be changed, and **Edit Settings…**,
+**Attach ISO…**, **Import Disk…** and **Move to Trash…** are greyed out. Notes can still be edited.
 
 If QEMU ends on its own with an error, or is killed (for example from Activity Monitor), the VM shows
 **Crashed**, and its page shows a red panel with the exit code (or "killed by a signal") and the last
@@ -243,11 +243,30 @@ Starting a VM opens its console window.
 
 ### Changing VM settings
 
-> 🚧 Planned for M4
+A VM's settings can be changed while it is **not started** (stopped or crashed). Open them with
+**Settings** on the VM page, the toolbar's **Settings** button, or right-click → **Edit Settings…**:
 
-Select a VM and click **Settings**. Tabs: General, System, Boot, Drives, Display, Network, Sharing,
-Advanced. Hardware settings can only be changed while the VM is stopped. **Advanced** shows the exact
-QEMU command line Jellybean will run, and lets you add extra QEMU arguments.
+- **General** — the name (renaming also renames the VM's folder) and the operating system. The
+  architecture is fixed once the VM exists.
+- **System** — CPU cores (up to the number your Mac has), memory (up to 80 % of your Mac's),
+  firmware (UEFI, or BIOS for x86 VMs), acceleration (**Automatic** uses the hypervisor when it
+  can; **Hypervisor only** refuses to start without it; **Always emulate** uses TCG), and the QEMU
+  machine type and CPU model.
+- **Drives** — the interface of each disk and CD drive (VirtIO, NVMe, SATA, USB), and **Eject** for
+  a CD. Add disks and ISOs from the context menu (**Import Disk…**, **Attach ISO…**).
+- **Display** — the display device, and whether the screen is offered over VNC (for the console).
+- **Network** — **Shared (NAT)** or **No network**, and the network card model. The MAC address is
+  shown and stays the same.
+
+![The settings dialog of a stopped VM, System tab](docs/img/vm-settings.png)
+
+Click **Save**. Settings Jellybean can't use (for example more memory than allowed) are explained in
+the dialog and nothing is saved. While the VM runs, the dialog is read-only and says why; shut the
+VM down first.
+
+> 🚧 Planned for M4 — a full settings window per VM with Boot (order), Sharing and Advanced tabs
+> (extra QEMU arguments and the exact QEMU command line), adding/removing/resizing disks, port
+> forwarding and a choice of icon.
 
 ### CDs and ISOs
 

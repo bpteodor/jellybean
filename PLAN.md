@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.fix.4 |
+| Last completed subtask | M3.fix.5 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -422,7 +422,7 @@ User review comments (2026-12-23): "the VM configurations should be editable whe
 - [x] **M3.fix.4** Jellybean art
   New original app icon (`assets/app-icon.svg` → `src-tauri/icons/`), app mark and empty-state
   illustration built from jellybeans (replacing the nested dolls); gallery updated.
-- [ ] **M3.fix.5** Docs & review
+- [x] **M3.fix.5** Docs & review
   README (Changing VM settings for stopped VMs, screenshot), `docs/reviews/M3.md` updated.
 
 ### M3 REVIEW (user)
@@ -855,3 +855,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M3.fix.2 · Edit Settings dialog for stopped VMs, opened from the context menu, the toolbar Settings button and the VM page: General (name, OS), System (cores, memory, firmware, acceleration, machine, CPU model), Drives (interface, eject CD), Display (device, VNC), Network (mode, card); saves via update_vm then rename_vm, validation errors inline, read-only while the VM runs; tests
 2026-12-23 · M3.fix.3 · Jellybean look: candy palette in tokens.css (sugar neutrals / liquorice dark, raspberry accent, tangerine ARM, blueberry x86, lime/lemon/cherry states, candy colours for art), status dots as tiny glossy beans, shiny candy OS tiles, pill buttons with a sugar-glass shine (disabled ones desaturate), round-candy power button, scattered-bean hero backdrop per VM, rounded display font for headings; JellyBean/BeanScatter art
 2026-12-23 · M3.fix.4 · Jellybean art: new original app icon (three glossy jellybeans — tangerine ARM, blueberry x86, raspberry with a >_ prompt — on a sugar tile) in assets/app-icon.svg and src-tauri/icons; AppMark redrawn from the same beans; CandyJar empty-state illustration (lid off with a bean dropping in / lid on) replaces the nested dolls; gallery shows the candy set; accent nudged to bubblegum pink so it never reads as danger red; tests
+2026-12-23 · M3.fix.5 · README: Changing VM settings documents the stopped-VM Settings dialog (screenshot docs/img/vm-settings.png; full M4.4 window still marked planned), main window text for Edit Settings…/toolbar Settings and the candy colours, new main-window screenshot; docs/reviews/M3.md gets a review-round-1 section with how to test the fixes

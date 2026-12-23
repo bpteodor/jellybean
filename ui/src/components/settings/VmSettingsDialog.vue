@@ -70,6 +70,7 @@
               label="Acceleration"
               :options="accelOptions"
               :disabled="locked"
+              hint="Automatic uses the hypervisor when it can, else emulation (TCG)."
               data-test="set-accel"
             />
             <MTextInput
@@ -263,9 +264,9 @@ export default defineComponent({
         { value: 'other', label: 'Other' },
       ],
       accelOptions: [
-        { value: 'auto', label: 'Automatic (hypervisor if possible)' },
+        { value: 'auto', label: 'Automatic' },
         { value: 'native', label: 'Hypervisor only' },
-        { value: 'tcg', label: 'Always emulate (TCG)' },
+        { value: 'tcg', label: 'Always emulate' },
       ],
       interfaceOptions: [
         { value: 'virtio', label: 'VirtIO' },
