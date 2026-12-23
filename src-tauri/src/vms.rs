@@ -673,6 +673,67 @@ pub async fn open_vm_log(state: State<'_, AppState>, id: Uuid) -> Result<()> {
     open_file(&log)
 }
 
+/// How much of a log the Logs tab shows (its end).
+const LOG_VIEW_BYTES: u64 = 2 * 1024 * 1024;
+
+/// The VM's QEMU logs, newest first.
+#[tauri::command]
+pub async fn vm_logs(
+    state: State<'_, AppState>,
+    id: Uuid,
+) -> Result<Vec<jellybean_core::runner::logs::LogFile>> {
+    let dir = state.run(move |lib| Ok(lib.get(id)?.path)).await?;
+    Ok(jellybean_core::runner::logs::list_logs(&dir.join("logs")))
+}
+
+/// The VM's log `name` (its last 2 MiB).
+#[tauri::command]
+pub async fn read_vm_log(
+    state: State<'_, AppState>,
+    id: Uuid,
+    name: String,
+) -> Result<jellybean_core::runner::logs::LogText> {
+    let dir = state.run(move |lib| Ok(lib.get(id)?.path)).await?;
+    jellybean_core::runner::logs::read_log(&dir.join("logs"), &name, LOG_VIEW_BYTES)
+}
+
+/// Host info, the VM's vm.toml and the end of its newest log as text, to paste into a
+/// bug report.
+#[tauri::command]
+pub async fn vm_diagnostics(state: State<'_, AppState>, id: Uuid) -> Result<String> {
+    let dir = state.run(move |lib| Ok(lib.get(id)?.path)).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let host = crate::commands::detect_host();
+        jellybean_core::diagnostics::report(env!("CARGO_PKG_VERSION"), &os_version(), &host, &dir)
+    })
+    .await
+    .map_err(|e| Error::Busy(format!("Could not collect diagnostics: {e}")))
+}
+
+/// E.g. "macOS 26.2 (25C56)"; the OS name elsewhere.
+fn os_version() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        let get = |arg: &str| {
+            std::process::Command::new("sw_vers")
+                .arg(arg)
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        };
+        match (get("-productVersion"), get("-buildVersion")) {
+            (Some(v), Some(b)) => format!("macOS {v} ({b})"),
+            (Some(v), None) => format!("macOS {v}"),
+            _ => "macOS".into(),
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        std::env::consts::OS.to_string()
+    }
+}
+
 /// Opens `path` with its default app (argument vector, no shell).
 fn open_file(path: &std::path::Path) -> Result<()> {
     use std::process::Command;

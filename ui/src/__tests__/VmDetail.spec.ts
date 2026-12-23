@@ -287,6 +287,7 @@ describe('VmDetailView', () => {
       'Snapshots',
       'Serial',
       'Screen',
+      'Logs',
     ])
     await w.get('[data-test="hero-settings"]').trigger('click')
     await flushPromises()

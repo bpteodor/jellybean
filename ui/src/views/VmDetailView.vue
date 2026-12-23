@@ -67,6 +67,9 @@
             @console="openConsole(config.id)"
           />
         </template>
+        <template #logs>
+          <VmLogs :vm-id="id" :state="state" />
+        </template>
       </MTabs>
     </template>
     <MConfirmDialog
@@ -128,6 +131,7 @@ import VmLiveStats from '../components/detail/VmLiveStats.vue'
 import VmNotes from '../components/detail/VmNotes.vue'
 import VmScreen from '../components/detail/VmScreen.vue'
 import VmSnapshots from '../components/detail/VmSnapshots.vue'
+import VmLogs from '../components/detail/VmLogs.vue'
 import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
 import { vmSpeed, type Speed } from '../components/detail/speed'
 import MConfirmDialog from '../components/ui/MConfirmDialog.vue'
@@ -155,6 +159,7 @@ export default defineComponent({
     VmLiveStats,
     VmNotes,
     VmScreen,
+    VmLogs,
     VmSnapshots,
     VmSettingsPanel,
     VmSpecGrid,

@@ -144,6 +144,92 @@ fn iso_stamp(key: &str) -> Option<String> {
     ))
 }
 
+/// One QEMU log of a VM.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct LogFile {
+    /// File name, e.g. `qemu-20261223-174437.log`.
+    pub name: String,
+    /// When that start happened (`YYYY-MM-DDTHH:MM:SSZ`), from the name.
+    pub started: Option<String>,
+    #[specta(type = f64)]
+    pub size: u64,
+}
+
+/// The text of a log; `truncated` when only its end is included.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct LogText {
+    pub text: String,
+    pub truncated: bool,
+}
+
+/// The `qemu-*.log` files in `logs_dir`, newest first.
+pub fn list_logs(logs_dir: &Path) -> Vec<LogFile> {
+    let Ok(dir) = std::fs::read_dir(logs_dir) else {
+        return Vec::new();
+    };
+    let mut logs: Vec<(String, LogFile)> = dir
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            if !is_log_name(&name) || !e.file_type().ok()?.is_file() {
+                return None;
+            }
+            let size = e.metadata().map_or(0, |m| m.len());
+            let key = sort_key(&name);
+            let started = iso_stamp(&key);
+            Some((
+                key,
+                LogFile {
+                    name,
+                    started,
+                    size,
+                },
+            ))
+        })
+        .collect();
+    logs.sort_by(|a, b| b.0.cmp(&a.0));
+    logs.into_iter().map(|(_, l)| l).collect()
+}
+
+/// A plain `qemu-*.log` file name (no folders).
+fn is_log_name(name: &str) -> bool {
+    name.starts_with("qemu-")
+        && name.ends_with(".log")
+        && !name.contains(['/', '\\'])
+        && name != "."
+        && name != ".."
+}
+
+/// The log `name` in `logs_dir`: all of it, or its last `max_bytes` (from a line start).
+pub fn read_log(logs_dir: &Path, name: &str, max_bytes: u64) -> Result<LogText> {
+    use std::io::{Read, Seek, SeekFrom};
+    if !is_log_name(name) {
+        return Err(crate::Error::NotFound(format!("{name} is not a QEMU log.")));
+    }
+    let path = logs_dir.join(name);
+    let mut file = File::open(&path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => crate::Error::NotFound(format!(
+            "The log {name} is gone (only the newest are kept)."
+        )),
+        _ => e.into(),
+    })?;
+    let len = file.metadata()?.len();
+    let truncated = len > max_bytes;
+    if truncated {
+        file.seek(SeekFrom::Start(len - max_bytes))?;
+    }
+    let mut bytes = Vec::new();
+    file.take(max_bytes).read_to_end(&mut bytes)?;
+    let mut text = String::from_utf8_lossy(&bytes).into_owned();
+    if truncated {
+        // Start at a whole line.
+        if let Some(i) = text.find('\n') {
+            text.drain(..=i);
+        }
+    }
+    Ok(LogText { text, truncated })
+}
+
 /// The last `n` lines of the file at `path` (empty if it can't be read).
 pub fn tail_lines(path: &Path, n: usize) -> Vec<String> {
     let text = std::fs::read(path).unwrap_or_default();
@@ -159,6 +245,49 @@ pub fn tail_lines(path: &Path, n: usize) -> Vec<String> {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn lists_and_reads_logs_but_nothing_else() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        std::fs::write(dir.join("qemu-20261223-100000.log"), "# old\n").unwrap();
+        std::fs::write(dir.join("qemu-20261223-110000.log"), "a\nb\nccc\n").unwrap();
+        std::fs::write(dir.join("notes.txt"), "x").unwrap();
+        std::fs::create_dir(dir.join("qemu-dir.log")).unwrap();
+        let logs = list_logs(dir);
+        let names: Vec<_> = logs.iter().map(|l| l.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["qemu-20261223-110000.log", "qemu-20261223-100000.log"]
+        );
+        assert_eq!(logs[0].started.as_deref(), Some("2026-12-23T11:00:00Z"));
+        assert_eq!(logs[0].size, 8);
+        assert!(list_logs(&dir.join("missing")).is_empty());
+
+        let all = read_log(dir, "qemu-20261223-110000.log", 1000).unwrap();
+        assert_eq!(
+            all,
+            LogText {
+                text: "a\nb\nccc\n".into(),
+                truncated: false
+            }
+        );
+        // The end, from a whole line.
+        let end = read_log(dir, "qemu-20261223-110000.log", 5).unwrap();
+        assert_eq!(
+            end,
+            LogText {
+                text: "ccc\n".into(),
+                truncated: true
+            }
+        );
+
+        for bad in ["notes.txt", "../qemu-x.log", "qemu-../../etc.log"] {
+            assert!(read_log(dir, bad, 100).is_err(), "{bad}");
+        }
+        let gone = read_log(dir, "qemu-20200101-000000.log", 100).unwrap_err();
+        assert!(gone.to_string().contains("is gone"), "{gone}");
+    }
 
     #[test]
     fn formats_utc_timestamps() {

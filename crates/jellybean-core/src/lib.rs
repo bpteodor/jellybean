@@ -3,6 +3,7 @@
 
 pub mod arch;
 pub mod config;
+pub mod diagnostics;
 pub mod disk;
 pub mod error;
 pub mod host;

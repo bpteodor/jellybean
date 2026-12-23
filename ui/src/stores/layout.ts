@@ -35,13 +35,14 @@ function loadSort(): VmSort {
 }
 
 /** The tabs of a VM's page, in order. */
-export type DetailTab = 'overview' | 'settings' | 'snapshots' | 'serial' | 'screen'
+export type DetailTab = 'overview' | 'settings' | 'snapshots' | 'serial' | 'screen' | 'logs'
 export const DETAIL_TABS: { id: DetailTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'settings', label: 'Settings' },
   { id: 'snapshots', label: 'Snapshots' },
   { id: 'serial', label: 'Serial' },
   { id: 'screen', label: 'Screen' },
+  { id: 'logs', label: 'Logs' },
 ]
 
 export function clampSidebar(width: number): number {

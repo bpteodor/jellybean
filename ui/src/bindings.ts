@@ -111,6 +111,15 @@ export const commands = {
 	 * running VM is refused.
 	 */
 	forgetVm: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("forget_vm", { path }, options),
+	/** The VM's QEMU logs, newest first. */
+	vmLogs: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<LogFile_Serialize[]>("vm_logs", { id }, options),
+	/** The VM's log `name` (its last 2 MiB). */
+	readVmLog: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<LogText>("read_vm_log", { id, name }, options),
+	/**
+	 * Host info, the VM's vm.toml and the end of its newest log as text, to paste into a
+	 * bug report.
+	 */
+	vmDiagnostics: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("vm_diagnostics", { id }, options),
 	/**
 	 * Enables the VM menu items the focused window's VM allows. Called by a window when it
 	 * gains focus and when its VM changes state.
@@ -688,6 +697,33 @@ export type LibraryMovePlan = {
 	bytes: number | null,
 	/**  Same disk: the move is instant. Otherwise every VM is copied. */
 	same_volume: boolean,
+};
+
+/**  One QEMU log of a VM. */
+export type LogFile = LogFile_Serialize | LogFile_Deserialize;
+
+/**  One QEMU log of a VM. */
+export type LogFile_Deserialize = {
+	/**  File name, e.g. `qemu-20261223-174437.log`. */
+	name: string,
+	/**  When that start happened (`YYYY-MM-DDTHH:MM:SSZ`), from the name. */
+	started?: string | null,
+	size: number | null,
+};
+
+/**  One QEMU log of a VM. */
+export type LogFile_Serialize = {
+	/**  File name, e.g. `qemu-20261223-174437.log`. */
+	name: string,
+	/**  When that start happened (`YYYY-MM-DDTHH:MM:SSZ`), from the name. */
+	started: string | null,
+	size: number | null,
+};
+
+/**  The text of a log; `truncated` when only its end is included. */
+export type LogText = {
+	text: string,
+	truncated: boolean,
 };
 
 /**  One removable drive of a running VM. */
