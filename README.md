@@ -26,6 +26,7 @@ near-native speed with Apple's Hypervisor framework, and x86 guests run under em
    - [Networking and port forwarding](#networking-and-port-forwarding)
    - [Shared folders](#shared-folders)
    - [Snapshots](#snapshots)
+   - [Watching a VM's CPU and memory](#watching-a-vms-cpu-and-memory)
    - [Cloning and deleting](#cloning-and-deleting)
    - [Installing Windows](#installing-windows)
    - [Choosing native vs emulated](#choosing-native-vs-emulated)
@@ -120,8 +121,10 @@ setting.</sub>
   - the big round **Start** / **Shut down** button, and **Pause**/**Resume**, **Reset** and
     **Force stop** under the name — or **Settings** while the VM is stopped;
   - the **Overview** tab: a **Specifications** card (architecture and machine, CPU cores, memory,
-    network, firmware, and each drive with its size and how much of it is used) and a **Notes**
-    field;
+    network and port forwards, firmware, and each drive with its size and how much of it is used),
+    an **Activity** card while the VM runs (see
+    [Watching a VM's CPU and memory](#watching-a-vms-cpu-and-memory)) and a **Notes** field;
+  - the **Snapshots** tab (see [Snapshots](#snapshots));
   - the **Serial** tab: the guest's serial console, live (see below).
 - **Speed badge** — the **Native** / **Emulated** badge on the Specifications card says whether the
   VM uses the Mac's hypervisor (fast) or QEMU's emulator (several times slower). Hover over it for
@@ -349,8 +352,8 @@ front. The window stays open beside the main window; when the VM changes elsewhe
 - **Network** — **Shared (NAT)** or **No network**, the network card, the MAC address (**New
   address** makes another one), and **port forwards**: protocol, host port and guest port. Forwards
   listen on your Mac only (`127.0.0.1`), never on your network.
-- **Sharing** — folders to share: path, the **tag** the guest mounts it by, and read-only. Saved
-  with the VM; the guest can't see them yet (a later update connects them).
+- **Sharing** — folders to share: path, the **tag** the guest mounts it by, and read-only, with
+  the commands to mount them in the guest (see [Shared folders](#shared-folders)).
 - **Advanced** — the exact **QEMU command line** the VM would start with, for the settings as
   edited (unsaved changes included), with **Copy**. It is only shown: Jellybean starts QEMU with
   these arguments directly, never through a shell.
@@ -368,39 +371,99 @@ the window says why. Shut the VM down to change the rest.
 ### CDs and ISOs
 
 To put an ISO in a stopped VM, right-click it → **Attach ISO…** (see
-[Starting, pausing and stopping a VM](#starting-pausing-and-stopping-a-vm)).
+[Starting, pausing and stopping a VM](#starting-pausing-and-stopping-a-vm)), or use **Choose ISO…**
+in Settings → Drives.
 
-> 🚧 Planned for M6 — use the CD button in the console toolbar or on the VM page to eject the current
-> ISO or insert another one, even while the VM is running.
+While the VM runs, use the **CD button** (the disc) in the [console](#using-the-console) toolbar:
+**Choose Disc Image…** picks an ISO and puts it in the drive at once, **Eject** takes it out. With
+more than one CD drive, the menu names each one. Next to the button the toolbar shows what is in the
+drive, or *No disc*. The guest sees the disc change like on a real drive (on Linux, `mount
+/dev/sr0 /mnt` or let the desktop mount it). Discs are always inserted read-only.
+
+The change is saved with the VM, so the disc is still there after the next start. The VM page's
+**Specifications** card shows each CD drive's disc as QEMU reports it, including *Tray open* when
+the guest ejected it itself.
 
 ### Networking and port forwarding
 
-> 🚧 Planned for M6
-
-By default a VM uses **NAT**: it can reach the internet and your Mac, but nothing can connect into it.
-To reach a guest service, add a **port forward** in Settings → Network, e.g. host `2222` → guest `22`, then:
+By default a VM uses **Shared (NAT)**: it can reach the internet and your Mac, but nothing can
+connect into it. To reach a service in the guest, add a **port forward** in Settings → Network,
+e.g. TCP, host `2222` → guest `22`, then (with an SSH server running in the guest):
 
 ```sh
 ssh -p 2222 user@localhost
 ```
 
+- Forwards listen on your Mac only (`127.0.0.1`), never on your network.
+- The VM page's **Specifications** card lists them as `localhost:2222 → 22` (hover for the `ssh`
+  command).
+- If a host port is already taken — by another VM or another program — the VM doesn't start, and
+  the message names the port. Change it in Settings → Network, or stop whatever uses it
+  (`lsof -nP -iTCP:2222` shows who).
+- The network card defaults to VirtIO (fastest; Linux has the driver built in). Windows VMs and
+  x86 *Other* VMs default to Intel e1000e, which every guest knows.
+- **No network** gives the VM no network card at all.
+
+Bridged networking (the VM on your local network with its own address) is not available yet: macOS
+only allows it to apps with a special Apple entitlement or running as root.
+
 ### Shared folders
 
-> 🚧 Planned for M6
+Share a Mac folder with a Linux guest: Settings → **Sharing** → add the folder, give it a **tag**
+(the name the guest mounts it by) and tick **Read-only** if the guest should not change it. The
+folder is passed to the guest with virtio-9p on the next start.
 
-Add a folder in Settings → Sharing. Inside a Linux guest, mount it with the command shown in the app, for example:
+The **How to mount in the guest** section of the Sharing tab shows the exact commands for each
+folder, with **Copy** buttons. For a folder tagged `share`:
 
 ```sh
-sudo mount -t 9p -o trans=virtio,version=9p2000.L share /mnt/share
+sudo mkdir -p /mnt/share && sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=524288 share /mnt/share
 ```
+
+To mount it at every boot, add the line the app shows to `/etc/fstab`:
+
+```text
+share /mnt/share 9p trans=virtio,version=9p2000.L,msize=524288,nofail 0 0
+```
+
+- Files the guest creates belong to you on the Mac. Owners and permissions set in the guest
+  (`chown`, `chmod`) are kept for the guest in extended attributes of the Mac files, so they don't
+  change anything on the Mac.
+- A read-only folder stays read-only even if the guest mounts it without `ro`.
+- Each tag can be mounted once at a time in the guest.
+- Windows guests have no driver for this kind of share; BSD and other guests may not either.
+- While a shared folder is mounted, the running VM can't take a snapshot: unmount it first (see
+  below).
 
 ### Snapshots
 
-> 🚧 Planned for M6
+A snapshot keeps a VM's disks as they are now, so you can go back to that moment. Open the VM page's
+**Snapshots** tab:
 
-A snapshot saves the full state of a VM so you can go back to it later. On the detail page, use
-**Take snapshot**, then **Restore** or **Delete** in the snapshot list. Snapshots need all disks in
-qcow2 format (the default for disks Jellybean creates).
+- **Take Snapshot…** — give it a name (Jellybean suggests one with the date and time). While the VM
+  runs, the snapshot also keeps its memory and devices: the guest pauses for a moment while they are
+  saved. While it is stopped, the snapshot keeps the disks only.
+- The list shows every snapshot, newest first, with when it was taken and what it holds (*Disks
+  only*, or *Disks + 1.2 GB memory*).
+- **Restore** asks first, then:
+  - on a running VM, it jumps back to that moment at once (only snapshots with memory);
+  - on a stopped VM, the disks go back to that moment; if the snapshot holds memory, the next
+    **Start** resumes the guest right where it was, instead of booting.
+
+  Everything that changed since is lost, unless you take another snapshot first.
+- **Delete** asks first and removes the snapshot; the VM itself doesn't change.
+
+Snapshots are stored inside the VM's disk images (and its UEFI variables), so they travel with the
+VM's folder and take disk space until you delete them. They need every writable disk in **qcow2**
+format — the default for disks Jellybean creates. If a disk is raw (for example an imported `.img`),
+the tab says which one and how to convert it; read-only disks and CDs don't count. A snapshot name
+can't be only digits.
+
+### Watching a VM's CPU and memory
+
+While a VM runs, its **Overview** tab shows an **Activity** card: CPU use (as a share of the VM's
+cores) and memory (what QEMU uses, against the memory given to the VM), each with a small chart of
+the last two minutes. Hover over a running VM in the sidebar to see its CPU use as a bar.
 
 ### Cloning and deleting
 
