@@ -235,8 +235,12 @@ mod tests {
         let info = detect_in(&[dir.path().to_path_buf()]);
         let shared = net(NetworkMode::VmnetShared, None);
         assert_eq!(socket_for(&shared, &info).unwrap(), Some(path.clone()));
-        // The daemon went away but left its socket file behind.
+        // The daemon went away but left its socket file behind. Not done by just dropping the
+        // listener: on macOS a child spawned by a parallel test can inherit its fd (std sets
+        // CLOEXEC after socket()) and keep it accepting. A datagram socket file never accepts.
         drop(listener);
+        std::fs::remove_file(&path).unwrap();
+        let _stale = std::os::unix::net::UnixDatagram::bind(&path).unwrap();
         let err = socket_for(&shared, &info).unwrap_err().to_string();
         assert!(err.contains("does not answer"), "{err}");
     }

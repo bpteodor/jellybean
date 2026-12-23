@@ -45,6 +45,26 @@ mod tests {
         assert_eq!(super::app_version(), env!("CARGO_PKG_VERSION"));
     }
 
+    /// The bundle takes its version from Cargo (no `version` in tauri.conf.json) and
+    /// package.json carries the same one.
+    #[test]
+    fn one_version_everywhere() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let read = |p: &str| -> serde_json::Value {
+            serde_json::from_str(&std::fs::read_to_string(root.join(p)).unwrap()).unwrap()
+        };
+        let conf = read("tauri.conf.json");
+        assert!(
+            conf.get("version").is_none(),
+            "tauri.conf.json must not set a version"
+        );
+        assert_eq!(conf["identifier"], "dev.jellybean.app");
+        assert_eq!(
+            read("../package.json")["version"],
+            env!("CARGO_PKG_VERSION")
+        );
+    }
+
     #[test]
     fn host_info_runs_on_this_machine() {
         let info = tauri::async_runtime::block_on(super::host_info()).unwrap();

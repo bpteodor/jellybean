@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Jellybean",
-  "version": "0.1.0",
   "identifier": "dev.jellybean.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -38,6 +37,14 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "Teodor Bran",
+    "copyright": "© 2026 Teodor Bran. MIT licence.",
+    "category": "DeveloperTool",
+    "shortDescription": "Run Linux and Windows virtual machines with QEMU",
+    "longDescription": "Jellybean is a desktop manager for QEMU virtual machines: create ARM and x86 guests from presets, run them natively with Hypervisor.framework or emulated, and use them in a built-in console.",
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    }
   }
 }
