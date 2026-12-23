@@ -5,6 +5,7 @@ pub mod quit;
 pub mod runner;
 pub mod serial;
 pub mod state;
+pub mod terminal;
 pub mod vms;
 pub mod windows;
 
@@ -52,6 +53,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::qemu_command_preview,
             serial::serial_tail,
             serial::serial_untail,
+            terminal::terminal_attach,
+            terminal::terminal_send,
+            terminal::terminal_detach,
             windows::open_vm_settings,
             windows::open_vm_console,
             windows::console_access,
@@ -61,7 +65,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::LibraryChanged,
             runner::VmStateChanged,
             runner::VmThumbnail,
-            serial::VmSerial
+            serial::VmSerial,
+            terminal::VmTerminal
         ])
         .typ::<jellybean_core::error::ErrorPayload>()
 }

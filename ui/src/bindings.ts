@@ -112,6 +112,15 @@ export const commands = {
 	serialTail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("serial_tail", { id }, options),
 	/** Stops streaming the VM's serial output. */
 	serialUntail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("serial_untail", { id }, options),
+	/**
+	 * Connects the VM's serial port to the terminal: output arrives as `vm-terminal` events,
+	 * input goes through `terminal_send`. QEMU serves one terminal at a time.
+	 */
+	terminalAttach: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_attach", { id }, options),
+	/** Types `data` into the VM's serial port. */
+	terminalSend: (id: string, data: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("terminal_send", { id, data }, options),
+	/** Disconnects the VM's terminal. */
+	terminalDetach: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("terminal_detach", { id }, options),
 	/** Opens the settings window of VM `id`, or brings it to the front when it is open. */
 	openVmSettings: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_vm_settings", { id }, options),
 	/**
@@ -132,6 +141,7 @@ export const events = {
 	opProgress: makeEvent<OpProgress, OpProgress>("op-progress"),
 	vmSerial: makeEvent<VmSerial, VmSerial>("vm-serial"),
 	vmState: makeEvent<VmStateChanged_Serialize, VmStateChanged_Deserialize>("vm-state"),
+	vmTerminal: makeEvent<VmTerminal, VmTerminal>("vm-terminal"),
 	vmThumbnail: makeEvent<VmThumbnail, VmThumbnail>("vm-thumbnail"),
 };
 
@@ -823,6 +833,14 @@ export type VmState_Serialize = { state: "stopped" } |
 code: number | null; 
 /**  The end of the QEMU log, to show why. */
 last_log_lines: string[] };
+
+/**  Output of a VM's serial port for its terminal. Sent as the `vm-terminal` event. */
+export type VmTerminal = {
+	id: string,
+	data: string,
+	/**  The serial port went away (QEMU exited): reattach after the next start. */
+	closed: boolean,
+};
 
 /**  A running VM's screen thumbnail was renewed: fetch it with `vm_thumbnail`. */
 export type VmThumbnail = {

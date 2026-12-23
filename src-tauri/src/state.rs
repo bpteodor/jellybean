@@ -17,6 +17,8 @@ pub struct AppState {
     pub supervisor: Supervisor,
     /// Serial output followers, for `serial_tail`.
     pub serial: crate::serial::SerialFollowers,
+    /// Interactive serial terminals, for `terminal_attach`.
+    pub terminals: crate::terminal::SerialTerminals,
     /// Whether quitting was approved while VMs run.
     pub quit: crate::quit::QuitGate,
 }

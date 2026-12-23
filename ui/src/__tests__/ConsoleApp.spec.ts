@@ -18,6 +18,14 @@ const win = vi.hoisted(() => ({
   onCloseRequested: vi.fn(),
 }))
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => win }))
+vi.mock('../components/console/SerialTerminal.vue', () => ({
+  default: {
+    name: 'SerialTerminal',
+    props: ['vmId'],
+    template: '<div data-test="serial-terminal" />',
+    methods: { focus() {} },
+  },
+}))
 const rfbUrls = vi.hoisted(() => [] as string[])
 vi.mock('@novnc/novnc', () => ({
   default: class extends EventTarget {
@@ -126,12 +134,17 @@ describe('console window', () => {
     expect(commands.startVm).toHaveBeenCalledWith('a')
   })
 
-  it('explains a VM without a screen', async () => {
+  it('opens the terminal for a VM without a screen', async () => {
     commands.listVms.mockResolvedValue([entry('x86_64', false)])
     const w = await mountConsole()
     useVmsStore().applyState({ id: 'a', state: { state: 'running' }, accel: null })
     await flushPromises()
-    expect(w.find('[data-test="console-headless"]').exists()).toBe(true)
+    expect(w.find('[data-test="serial-terminal"]').isVisible()).toBe(true)
+    expect(w.find('[data-test="tab-terminal"]').attributes('aria-selected')).toBe('true')
+    await w.find('[data-test="tab-screen"]').trigger('click')
+    expect(w.find('[data-test="console-headless"]').isVisible()).toBe(true)
+    // The terminal stays attached in the background.
+    expect(w.find('[data-test="serial-terminal"]').exists()).toBe(true)
     expect(w.find('[data-test="console-state"]').text()).toBe('Running')
   })
 

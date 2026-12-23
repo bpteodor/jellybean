@@ -22,6 +22,21 @@
       <span class="console__state" data-tauri-drag-region data-test="console-state">
         {{ stateText }}
       </span>
+      <div class="console__tabs" role="tablist" aria-label="Console view">
+        <button
+          v-for="tab in tabs"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          class="console__tab"
+          :class="{ 'console__tab--active': view === tab.id }"
+          :aria-selected="view === tab.id"
+          :data-test="`tab-${tab.id}`"
+          @click="showView(tab.id)"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
       <span class="console__spacer" data-tauri-drag-region />
       <ConsoleToolbar
         v-if="config"
@@ -46,23 +61,33 @@
         <p>{{ config.name }} is {{ stateText.toLowerCase() }}.</p>
         <MButton variant="primary" data-test="console-start" @click="start">Start</MButton>
       </div>
-      <p v-else-if="!config.display.vnc" class="console__message" data-test="console-headless">
-        {{ config.name }} runs without a screen. Turn on “Screen over VNC” in its Display settings
-        to see it here.
-      </p>
-      <VncConsole
-        v-else-if="access"
-        ref="vnc"
-        :key="screenKey"
-        :url="screenUrl"
-        :password="access.password"
-        :scale="scale"
-        @auth-failed="onAuthFailed"
-        @status="vncStatus = $event"
-        @captured="captured = $event"
-        @resolution="resolution = `${$event.width}×${$event.height}`"
-      />
-      <p v-else class="console__message" data-test="console-waiting">Waiting for the screen…</p>
+      <template v-else>
+        <div v-show="view === 'screen'" class="console__pane" data-test="pane-screen">
+          <p v-if="!config.display.vnc" class="console__message" data-test="console-headless">
+            {{ config.name }} runs without a screen. Use the Terminal tab for its serial console, or
+            turn on “Screen over VNC” in its Display settings.
+          </p>
+          <VncConsole
+            v-else-if="access"
+            ref="vnc"
+            :key="screenKey"
+            :url="screenUrl"
+            :password="access.password"
+            :scale="scale"
+            @auth-failed="onAuthFailed"
+            @status="vncStatus = $event"
+            @captured="captured = $event"
+            @resolution="resolution = `${$event.width}×${$event.height}`"
+          />
+          <p v-else class="console__message" data-test="console-waiting">Waiting for the screen…</p>
+        </div>
+        <SerialTerminal
+          v-if="terminalOpened"
+          v-show="view === 'terminal'"
+          ref="terminal"
+          :vm-id="vmId"
+        />
+      </template>
     </main>
     <MToastStack />
 
@@ -96,6 +121,7 @@ import { mapState } from 'pinia'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import OsIcon from './components/art/OsIcon.vue'
 import ConsoleToolbar from './components/console/ConsoleToolbar.vue'
+import SerialTerminal from './components/console/SerialTerminal.vue'
 import VncConsole, { type VncStatus } from './components/console/VncConsole.vue'
 import type { Key } from './components/console/sendKeys'
 import MButton from './components/ui/MButton.vue'
@@ -109,10 +135,20 @@ import { isActive, useVmsStore, type VmConfig } from './stores/vms'
 import { runVmAction } from './vmActions'
 import { STATE_LABEL } from './vmState'
 
+type ConsoleView = 'screen' | 'terminal'
+
 /** A VM's console window: its screen under a title bar tinted with the architecture colour. */
 export default defineComponent({
   name: 'ConsoleApp',
-  components: { ConsoleToolbar, OsIcon, MButton, MDialog, MToastStack, VncConsole },
+  components: {
+    ConsoleToolbar,
+    OsIcon,
+    MButton,
+    MDialog,
+    MToastStack,
+    SerialTerminal,
+    VncConsole,
+  },
   props: {
     vmId: { type: String, required: true },
   },
@@ -131,6 +167,14 @@ export default defineComponent({
       askingClose: false,
       captured: false,
       resolution: '',
+      /** The pane shown: the guest screen or the serial terminal. */
+      view: 'screen' as ConsoleView,
+      /** The terminal stays mounted (and attached) once opened, until the VM stops. */
+      terminalOpened: false,
+      tabs: [
+        { id: 'screen', label: 'Screen' },
+        { id: 'terminal', label: 'Terminal' },
+      ] as { id: ConsoleView; label: string }[],
       closing: false,
       unlistenClose: null as null | (() => void),
     }
@@ -168,6 +212,14 @@ export default defineComponent({
     },
   },
   watch: {
+    /** A fresh run starts on the screen (the terminal for VMs without one). */
+    active: {
+      handler(active: boolean) {
+        this.terminalOpened = false
+        if (active) this.showView(this.config?.display.vnc === false ? 'terminal' : 'screen')
+      },
+      immediate: true,
+    },
     fullscreen(on: boolean) {
       void this.applyFullscreen(on)
     },
@@ -247,6 +299,17 @@ export default defineComponent({
     shutDownAndClose() {
       if (this.config) void runVmAction('stop', this.vmId, this.config.name)
       this.closeWindow()
+    },
+    showView(view: ConsoleView) {
+      this.view = view
+      if (view === 'terminal') {
+        this.terminalOpened = true
+        void this.$nextTick(() =>
+          (this.$refs.terminal as InstanceType<typeof SerialTerminal> | undefined)?.focus(),
+        )
+      } else {
+        ;(this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.focus()
+      }
     },
     captureMouse() {
       void (this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.captureMouse()
@@ -350,6 +413,40 @@ export default defineComponent({
 }
 .console--fullscreen.console--bar-shown .console__titlebar {
   transform: none;
+}
+.console__tabs {
+  display: flex;
+  gap: 2px;
+  margin-left: var(--space-3);
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: rgb(0 0 0 / 18%);
+}
+.console__tab {
+  padding: 2px 10px;
+  border: none;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-xs);
+  opacity: 0.8;
+  cursor: pointer;
+}
+.console__tab--active {
+  background: rgb(255 255 255 / 22%);
+  font-weight: 600;
+  opacity: 1;
+}
+.console__tab:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 1px;
+}
+.console__pane {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
 .console__name {
   overflow: hidden;
