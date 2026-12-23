@@ -96,6 +96,11 @@ export const commands = {
 	 * for `op_id`. The VM can't start or be deleted meanwhile.
 	 */
 	exportVm: (opId: string, id: string, dest: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("export_vm", { opId, id, dest }, options),
+	/**
+	 * Imports a VM exported with [`export_vm`] into the library, emitting `op-progress`
+	 * for `op_id` while it unpacks.
+	 */
+	importVm: (opId: string, archive: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportedVm_Serialize>("import_vm", { opId, archive }, options),
 	/** Format and size of each of the VM's drive images. */
 	vmDrives: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<DriveStatus_Serialize[]>("vm_drives", { id }, options),
 	/** Shows the VM's bundle in Finder (Explorer / the file manager elsewhere). */
@@ -634,6 +639,23 @@ export type HostResources_Serialize = {
 	library_dir: string,
 	/**  Free space on the library's volume in MiB, if it could be determined. */
 	disk_free_mib: number | null,
+};
+
+/**  The result of [`import_vm`]. */
+export type ImportedVm = ImportedVm_Serialize | ImportedVm_Deserialize;
+
+/**  The result of [`import_vm`]. */
+export type ImportedVm_Deserialize = {
+	entry: VmEntry_Deserialize,
+	/**  The library had a VM with the same id: this copy got a new id and MAC address. */
+	renewed: boolean,
+};
+
+/**  The result of [`import_vm`]. */
+export type ImportedVm_Serialize = {
+	entry: VmEntry_Serialize,
+	/**  The library had a VM with the same id: this copy got a new id and MAC address. */
+	renewed: boolean,
 };
 
 /**

@@ -16,7 +16,7 @@ mod migrate;
 mod ops;
 mod relocate;
 
-pub use archive::{archive_name, export_vm, ARCHIVE_EXT};
+pub use archive::{archive_name, discard_import, export_vm, unpack_archive, Imported, ARCHIVE_EXT};
 pub use bundle::{
     bundle_dir, from_toml, move_to_trash, sanitize_name, to_toml, Bundle, BUNDLE_EXT, CONFIG_FILE,
     EFI_VARS_FILE, SUBDIRS,

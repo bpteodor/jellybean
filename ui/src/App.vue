@@ -27,7 +27,7 @@
       <OpsIndicator />
       <footer class="sidebar__footer">
         <button type="button" class="sidebar__about" data-test="open-prefs" @click="openPrefs()">
-          <SlidersHorizontal aria-hidden="true" />
+          <Settings aria-hidden="true" />
           Preferences
         </button>
         <button type="button" class="sidebar__about" data-test="about-host" @click="openHost()">
@@ -55,6 +55,7 @@
           selectedState === null ? 'select a VM first' : 'shut the VM down first'
         "
         @new-vm="newVm"
+        @import-archive="importArchive"
         @settings="openSettings(selectedId)"
         @start="startSelected"
         @stop="stopSelected"
@@ -95,7 +96,7 @@ import VmSidebarList from './components/sidebar/VmSidebarList.vue'
 import { useVmsStore } from './stores/vms'
 import { useStatsStore } from './stores/stats'
 import MIconButton from './components/ui/MIconButton.vue'
-import { Info, PanelLeft, SlidersHorizontal } from 'lucide-vue-next'
+import { Info, PanelLeft, Settings } from 'lucide-vue-next'
 import PreferencesDialog from './components/prefs/PreferencesDialog.vue'
 import { usePrefsStore } from './stores/prefs'
 import HostDialog from './components/shell/HostDialog.vue'
@@ -106,7 +107,7 @@ import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './sto
 import MToastStack from './components/ui/MToastStack.vue'
 import { isMac } from './platform'
 import { events } from './bindings'
-import { runVmAction } from './vmActions'
+import { chooseAndImportVm, runVmAction } from './vmActions'
 import { isStoppedState } from './vmState'
 import type { DotState } from './components/ui/MStatusDot.vue'
 
@@ -131,7 +132,7 @@ export default defineComponent({
     PanelLeft,
     PreferencesDialog,
     SidebarResizer,
-    SlidersHorizontal,
+    Settings,
     VmSidebarList,
   },
   data() {
@@ -244,6 +245,10 @@ export default defineComponent({
     },
     newVm() {
       this.openNewVm()
+    },
+    async importArchive() {
+      const id = await chooseAndImportVm()
+      if (id) await this.$router.push({ name: 'vm', params: { id } })
     },
   },
 })

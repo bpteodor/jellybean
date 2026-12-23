@@ -49,6 +49,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::import_disk,
             vms::export_name,
             vms::export_vm,
+            vms::import_vm,
             vms::vm_drives,
             vms::show_vm_in_finder,
             vms::open_vm_log,

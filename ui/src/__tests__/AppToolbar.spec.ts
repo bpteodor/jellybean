@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import AppToolbar from '../components/shell/AppToolbar.vue'
 
 describe('AppToolbar', () => {
@@ -19,5 +19,18 @@ describe('AppToolbar', () => {
     expect(Object.keys(w.emitted())).toEqual(
       expect.arrayContaining(['new-vm', 'start', 'stop', 'settings']),
     )
+  })
+
+  it('offers imports from a menu', async () => {
+    const w = mount(AppToolbar, { attachTo: document.body })
+    await w.get('[data-test="tb-import"]').trigger('click')
+    await flushPromises()
+    const item = [...document.querySelectorAll('[role="menuitem"]')].find((e) =>
+      e.textContent?.includes('Import Exported VM…'),
+    ) as HTMLElement
+    item.click()
+    await flushPromises()
+    expect(w.emitted('import-archive')).toHaveLength(1)
+    w.unmount()
   })
 })

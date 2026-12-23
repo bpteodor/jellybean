@@ -9,6 +9,7 @@ import {
   type HostInfo_Serialize,
   type MediaState_Serialize,
   type DiskSource,
+  type ImportedVm,
   type ShutdownOutcome,
   type VmConfig_Serialize,
   type VmEntry_Serialize,
@@ -286,6 +287,22 @@ export const useVmsStore = defineStore('vms', {
         this.upsert(entry)
         announceChange()
         this.drives[id] = await call(commands.vmDrives, id)
+      } catch (error) {
+        const apiError = toApiError(error)
+        ops.fail(opId, apiError.message)
+        throw apiError
+      }
+    },
+    /** Imports an exported VM; progress shows in the ops store. */
+    async importVm(archive: string, opId: string): Promise<ImportedVm> {
+      const ops = useOpsStore()
+      ops.start(`Importing ${archive.split(/[\\/]/).pop()}`, opId)
+      try {
+        const imported = await call(commands.importVm, opId, archive)
+        ops.finish(opId)
+        this.upsert(imported.entry)
+        announceChange()
+        return imported
       } catch (error) {
         const apiError = toApiError(error)
         ops.fail(opId, apiError.message)

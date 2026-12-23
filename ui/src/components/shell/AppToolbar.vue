@@ -10,6 +10,11 @@
           ><Plus
         /></MIconButton>
       </MTooltip>
+      <MTooltip text="Import" placement="bottom">
+        <MIconButton label="Import" data-test="tb-import" @click="openImport"
+          ><PackageOpen
+        /></MIconButton>
+      </MTooltip>
       <span class="toolbar__sep" aria-hidden="true" />
       <MTooltip :text="startHint" placement="bottom">
         <MIconButton
@@ -38,13 +43,23 @@
         </MIconButton>
       </MTooltip>
     </div>
+    <MMenu
+      :open="importOpen"
+      :items="importItems"
+      :x="menuPos.x"
+      :y="menuPos.y"
+      aria-label="Import"
+      @select="onImport"
+      @close="importOpen = false"
+    />
   </header>
 </template>
 
 <script lang="ts">
 import { defineComponent } from 'vue'
-import { Play, Plus, SlidersHorizontal, Square } from 'lucide-vue-next'
+import { PackageOpen, Play, Plus, SlidersHorizontal, Square } from 'lucide-vue-next'
 import MIconButton from '../ui/MIconButton.vue'
+import MMenu, { type MenuItem } from '../ui/MMenu.vue'
 import MTooltip from '../ui/MTooltip.vue'
 
 /**
@@ -53,7 +68,7 @@ import MTooltip from '../ui/MTooltip.vue'
  */
 export default defineComponent({
   name: 'AppToolbar',
-  components: { MIconButton, MTooltip, Play, Plus, SlidersHorizontal, Square },
+  components: { MIconButton, MMenu, MTooltip, PackageOpen, Play, Plus, SlidersHorizontal, Square },
   props: {
     title: { type: String, default: '' },
     canStart: { type: Boolean, default: false },
@@ -62,7 +77,14 @@ export default defineComponent({
     /** Why Settings is unavailable (shown as its tooltip when disabled). */
     settingsDisabledReason: { type: String, default: 'Select a VM first' },
   },
-  emits: ['new-vm', 'start', 'stop', 'settings'],
+  emits: ['new-vm', 'import-archive', 'start', 'stop', 'settings'],
+  data() {
+    return {
+      importOpen: false,
+      menuPos: { x: 0, y: 0 },
+      importItems: [{ id: 'archive', label: 'Import Exported VM…' }] as MenuItem[],
+    }
+  },
   computed: {
     startHint(): string {
       return this.canStart ? 'Start' : 'Start (select a stopped VM)'
@@ -72,6 +94,17 @@ export default defineComponent({
     },
     settingsHint(): string {
       return this.canEditSettings ? 'VM settings' : `Settings (${this.settingsDisabledReason})`
+    },
+  },
+  methods: {
+    openImport(event: MouseEvent) {
+      const el = (event.currentTarget as HTMLElement | null)?.getBoundingClientRect()
+      this.menuPos = { x: el?.left ?? 0, y: el ? el.bottom + 4 : 0 }
+      this.importOpen = true
+    },
+    onImport(id: string) {
+      this.importOpen = false
+      if (id === 'archive') this.$emit('import-archive')
     },
   },
 })

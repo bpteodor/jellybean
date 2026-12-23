@@ -4,15 +4,18 @@ import { createPinia, setActivePinia } from 'pinia'
 const m = vi.hoisted(() => ({
   exportName: vi.fn(),
   exportVm: vi.fn(),
+  importVm: vi.fn(),
   save: vi.fn(),
+  open: vi.fn(),
 }))
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: m.save }))
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: m.open, save: m.save }))
 vi.mock('../bindings', () => ({
-  commands: { exportName: m.exportName, exportVm: m.exportVm },
-  events: {},
+  commands: { exportName: m.exportName, exportVm: m.exportVm, importVm: m.importVm },
+  events: { libraryChanged: { emit: vi.fn().mockResolvedValue(undefined) } },
 }))
 
-import { chooseAndExport } from '../vmActions'
+import { chooseAndExport, chooseAndImportVm } from '../vmActions'
+import { useVmsStore } from '../stores/vms'
 import { useOpsStore } from '../stores/ops'
 import { useToastsStore } from '../stores/toasts'
 
@@ -62,5 +65,47 @@ describe('chooseAndExport', () => {
     const toast = useToastsStore().items.at(-1)
     expect(toast?.title).toBe('Could not export Debian')
     expect(toast?.message).toContain('is running')
+  })
+})
+
+describe('chooseAndImportVm', () => {
+  const entry = (renewed: boolean) => ({
+    renewed,
+    entry: {
+      path: '/lib/Debian.jellybean',
+      folder_name: 'Debian',
+      config: { id: 'new-id', name: 'Debian' },
+      error: null,
+      last_used: null,
+    },
+  })
+
+  it('imports the chosen archive and adds it to the list', async () => {
+    m.open.mockResolvedValue('/d/Debian.jellybean.tar.zst')
+    m.importVm.mockResolvedValue(entry(false))
+    expect(await chooseAndImportVm()).toBe('new-id')
+    expect(m.importVm).toHaveBeenCalledWith(expect.any(String), '/d/Debian.jellybean.tar.zst')
+    expect(useVmsStore().vms.map((v) => v.config?.id)).toEqual(['new-id'])
+    expect(useToastsStore().items.at(-1)?.title).toBe('Imported Debian')
+    expect(useOpsStore().running).toEqual([])
+  })
+
+  it('says when the copy got a new identity, and reports failures', async () => {
+    m.open.mockResolvedValue('/d/Debian.jellybean.tar.zst')
+    m.importVm.mockResolvedValue(entry(true))
+    await chooseAndImportVm()
+    expect(useToastsStore().items.at(-1)?.message).toContain('its own identity')
+
+    m.importVm.mockRejectedValue({
+      kind: 'InvalidConfig',
+      message: 'x.tar.zst is not a VM exported by Jellybean.',
+    })
+    expect(await chooseAndImportVm()).toBeNull()
+    expect(useToastsStore().items.at(-1)?.title).toBe('Could not import Debian.jellybean.tar.zst')
+
+    m.open.mockResolvedValue(null)
+    m.importVm.mockClear()
+    expect(await chooseAndImportVm()).toBeNull()
+    expect(m.importVm).not.toHaveBeenCalled()
   })
 })

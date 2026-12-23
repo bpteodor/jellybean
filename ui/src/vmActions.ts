@@ -2,7 +2,7 @@
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { call } from './api'
 import { commands } from './bindings'
-import type { DriveInterface, ShutdownOutcome } from './bindings'
+import type { DriveInterface, ImportedVm, ShutdownOutcome } from './bindings'
 import { attempt } from './notify'
 import { newOpId, useOpsStore } from './stores/ops'
 import { useToastsStore } from './stores/toasts'
@@ -157,4 +157,29 @@ export async function chooseAndExport(id: string, name: string): Promise<boolean
     })
   }
   return done ?? false
+}
+
+/**
+ * Asks for an exported VM (`.jellybean.tar.zst`) and imports it into the library. Progress shows
+ * in the ops store. Resolves to the new VM's id, or null.
+ */
+export async function chooseAndImportVm(): Promise<string | null> {
+  const archive = await open({ multiple: false, directory: false, filters: ARCHIVE_FILTERS })
+  if (typeof archive !== 'string') return null
+  const opId = newOpId()
+  const imported: ImportedVm | undefined = await attempt(
+    `Could not import ${fileName(archive)}`,
+    () => useVmsStore().importVm(archive, opId),
+  )
+  useOpsStore().remove(opId)
+  const config = imported?.entry.config
+  if (!imported || !config) return null
+  useToastsStore().push({
+    kind: 'success',
+    title: `Imported ${config.name}`,
+    message: imported.renewed
+      ? 'This library already had that VM, so the copy got its own identity and MAC address.'
+      : '',
+  })
+  return config.id
 }

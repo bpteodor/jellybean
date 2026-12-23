@@ -9,9 +9,9 @@ use jellybean_core::host::firmware::{locate_firmware, share_dirs_for};
 use jellybean_core::host::resources::host_resources;
 use jellybean_core::host::QemuBinaries;
 use jellybean_core::library::{
-    archive_name, copy_name, discard_staged, export_vm as export_archive, fill_clone, fill_staged,
-    move_to_trash, removable_drive, Bundle, DiskSource, DriveStatus, HostLimits, NewDiskSpec,
-    Tools, VmEntry,
+    archive_name, copy_name, discard_import, discard_staged, export_vm as export_archive,
+    fill_clone, fill_staged, move_to_trash, removable_drive, unpack_archive, Bundle, DiskSource,
+    DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry,
 };
 use jellybean_core::runner::Supervisor;
 use jellybean_core::{Arch, Error, Library, QemuImg, Result};
@@ -329,6 +329,62 @@ pub async fn export_vm(
     })
     .await
     .map_err(|e| Error::Busy(format!("The export task failed: {e}")))?
+}
+
+/// The result of [`import_vm`].
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ImportedVm {
+    pub entry: VmEntry,
+    /// The library had a VM with the same id: this copy got a new id and MAC address.
+    pub renewed: bool,
+}
+
+/// Imports a VM exported with [`export_vm`] into the library, emitting `op-progress`
+/// for `op_id` while it unpacks.
+#[tauri::command]
+pub async fn import_vm(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    archive: PathBuf,
+) -> Result<ImportedVm> {
+    let staging = state.run(|lib| lib.stage_import()).await?;
+    let unpacked = {
+        let staging = staging.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut last = -1.0_f64;
+            unpack_archive(&archive, &staging, &mut |percent| {
+                if percent >= last + 1.0 || percent >= 100.0 {
+                    last = percent;
+                    let _ = OpProgress {
+                        op_id: op_id.clone(),
+                        percent: percent as f32,
+                    }
+                    .emit(&app);
+                }
+            })
+        })
+        .await
+        .map_err(|e| Error::Busy(format!("The import task failed: {e}")))
+        .and_then(|r| r)
+    };
+    let done = match unpacked {
+        Ok(()) => {
+            let staging = staging.clone();
+            state.run(move |lib| lib.publish_import(&staging)).await
+        }
+        Err(e) => Err(e),
+    };
+    match done {
+        Ok(imported) => Ok(ImportedVm {
+            entry: imported.entry,
+            renewed: imported.renewed,
+        }),
+        Err(e) => {
+            discard_import(&staging);
+            Err(e)
+        }
+    }
 }
 
 /// QEMU holds the bundle's disks open: a running VM can't go to the Trash.
