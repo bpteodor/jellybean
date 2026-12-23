@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.5.2 |
+| Last completed subtask | M4.6.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -515,7 +515,7 @@ Goal: users create and edit VMs entirely from the UI.
   Confirm with VM name, note that files go to the Trash.
 
 ### M4.6 Docs
-- [ ] **M4.6.1** README update
+- [x] **M4.6.1** README update
   README "Creating a VM", "Changing VM settings", "Cloning and deleting".
 
 ### M4 REVIEW (user)
@@ -914,3 +914,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.4.6 · settings window: tabs with unsaved changes get a dot, footer says 'Unsaved changes', name / port / tag problems inline and block Save, Save (also ⌘S) and Revert; closing the window with unsaved changes asks Save / Don't Save / Cancel; hardware locked while the VM runs, notes free; tests
 2026-12-23 · M4.5.1 · clone: Clone… in the VM menu (stopped VMs) opens a dialog with a free suggested name and Full copy (qemu-img convert of every disk inside the bundle) or Linked clone (qcow2 overlays on the original's disks, with a warning); new id and MAC, UEFI boot entries copied, ISOs shared; built in a staging folder with progress like create, nothing left on failure; the copy opens afterwards; tests incl. real qemu-img
 2026-12-23 · M4.5.2 · delete dialog: names the VM and says what happens — its folder with N disks (space on this Mac) goes to the Trash and can be put back, ISOs elsewhere stay, and linked clones that read from its disks are named as breaking; tests
+2026-12-23 · M4.6.1 · README: Creating a VM (the setup assistant step by step), Changing VM settings (settings window, all tabs, unsaved-change dots, ⌘S, close prompt, lock), Cloning and deleting (full / linked clone, what delete does); M4 'Planned' markers removed; new settings screenshot

@@ -101,15 +101,16 @@ setting.</sub>
   - **Sort** — the arrows button next to the search field: by **Name**, **Last used** (the last
     start, newest first) or **Status** (running first). Jellybean remembers your choice.
   - **Right-click** a VM for **Start**, **Shut Down**, **Pause**/**Resume**, **Edit Settings…**,
-    **Attach ISO…**, **Import Disk…**, **Show in Finder** and **Move to Trash…**. Actions that don't
-    fit the VM's state are greyed out. *Clone…* stays greyed out until M4.
+    **Clone…**, **Attach ISO…**, **Import Disk…**, **Show in Finder** and **Move to Trash…**.
+    Actions that don't fit the VM's state are greyed out.
   - **Keyboard** — click the list (or press **↓** in the search field), then **↑**/**↓** move the
     selection, **Return** starts the selected VM and **⌫** asks to move it to the Trash.
   - Drag the sidebar's right edge to make it wider or narrower (double-click the edge to reset).
     In a window narrower than 700 px the sidebar hides; the sidebar button at the top left of the
     toolbar shows it again.
-- **Toolbar** — the selected VM's name, and **New VM** (+), **Start** (▷), **Shut down** (□) and
-  **Settings** (the sliders; only for a stopped VM, see [Changing VM settings](#changing-vm-settings)).
+- **Toolbar** — the selected VM's name, and **New VM** (+, see [Creating a VM](#creating-a-vm)),
+  **Start** (▷), **Shut down** (□) and **Settings** (the sliders; only for a stopped VM, see
+  [Changing VM settings](#changing-vm-settings)).
 - **VM page** — select a VM to see it:
   - the **screen area** — for now a dark band with the OS mark and a status line such as
     `> running · native · hvf` (the dashed line moves while the VM runs; the live screen comes with
@@ -150,32 +151,42 @@ the `qemu-system-*` binaries, e.g. `JELLYBEAN_QEMU_DIR=/path/to/qemu/bin npm run
 
 ### Creating a VM
 
-Until the setup assistant arrives (M4), **New VM** (the + button in the toolbar, or **Create your
-first VM**) opens a short form:
+**New VM** (the + button in the toolbar, or **Create your first VM**) opens the setup assistant. The
+list on the left shows the steps; **Next** stays greyed out until the current step is complete, and
+**Back** — or a click on an earlier step — goes back.
 
-1. Enter a **Name**, pick the **Architecture** (ARM or x86_64) and the **Operating system** (Linux,
-   Windows or Other). CPU cores, memory and the new disk's size are filled in from a preset for that
-   choice; change them if you like. A disk size of `0` creates the VM without a disk.
-2. Click **Create**. The new VM opens in the main window.
+1. **Virtualize or emulate** — **Virtualize** runs a VM of your Mac's own architecture (ARM on Apple
+   Silicon) on the hypervisor, at near-native speed. **Emulate** runs the other architecture (x86_64)
+   with QEMU's emulator: it works, but several times slower.
+2. **Operating system** — **Linux**, **Windows** or **Other**. Jellybean fills in cores, memory,
+   devices and the disk size that suit it. For Windows it reminds you to keep the *virtio-win*
+   drivers ISO at hand.
+3. **Boot media** — **Installer or live ISO** (**Choose ISO…**), **Existing disk image** (a `.qcow2`,
+   `.img`, `.vmdk`, `.vdi` or `.vhdx` from another VM: it is copied into the new VM, the original is
+   left untouched), or **Nothing for now**. x86 VMs also offer **Firmware**: UEFI, or BIOS for older
+   systems.
+4. **CPU & memory** — two sliders, limited to your Mac's cores and 80 % of its memory; a
+   *recommended* mark shows the preset's values.
+5. **Storage** — the size of the new disk (64 GB unless the OS asks for more; quick picks from 32 to
+   256 GB). The disk only takes the space the guest writes, and Jellybean checks there is room for
+   it. With an existing disk image this step just says no new disk is made.
+6. **Shared folder** (optional) — a folder on your Mac, read-only if you like. It is saved with the
+   VM, but the guest can't see it yet (that comes with a later update). **Next** skips the step.
+7. **Summary** — the **Name** (suggested, e.g. *Linux ARM*), an **Icon**, and everything you chose,
+   each with **Change** to go back to it. Click **Create**.
 
-Jellybean refuses settings the host can't provide: more cores than your Mac has, or more than 80 %
-of its memory. Creating a VM needs `qemu-img` (part of QEMU): it makes the disk and the UEFI
-variables file.
+While the VM is made, a progress bar shows how far it is (copying a large disk image takes a
+while). If something fails, the reason appears in the assistant, nothing is left behind, and you can
+change your answers and try again. When it is done, the new VM opens and Jellybean offers to
+**Start now**.
 
-To use an existing disk image, right-click the VM → **Import Disk…** and choose the file (`.qcow2`,
-`.img`/`.raw`, `.vmdk`, `.vdi`, …). It is copied into the VM as a new qcow2 disk; the original file
-is left untouched. The bottom of the sidebar shows the copy's progress.
+**Cancel** or **Esc** closes the assistant; once you have chosen something it asks
+*Discard this VM?* first. Creating a VM needs `qemu-img` (part of QEMU): it makes the disk and the
+UEFI variables file.
 
-> 🚧 Planned for M4 — the setup assistant:
->
-> 1. Click **New VM** (⌘N).
-> 2. Choose **Virtualize** (same architecture as your Mac — fast) or **Emulate** (the other architecture — slower).
-> 3. Pick the operating system: Linux, Windows or Other.
-> 4. Choose an installer ISO, or import an existing disk image.
-> 5. Set CPU cores and memory (the sliders show recommended values).
-> 6. Choose a disk size (default 64 GiB; the disk only uses the space it needs).
-> 7. Optionally pick a folder to share with the guest.
-> 8. Review the summary, give the VM a name, and click **Create**.
+To add an existing disk image to a VM later, right-click the VM → **Import Disk…** and choose the
+file. It is copied into the VM as a new qcow2 disk; the original file is left untouched. The bottom
+of the sidebar shows the copy's progress.
 
 ### Starting, pausing and stopping a VM
 
@@ -199,7 +210,8 @@ watch the guest's serial console in the **Serial** tab.
   lost.
 
 While a VM runs, its settings (name included) can't be changed, and **Edit Settings…**,
-**Attach ISO…**, **Import Disk…** and **Move to Trash…** are greyed out. Notes can still be edited.
+**Clone…**, **Attach ISO…**, **Import Disk…** and **Move to Trash…** are greyed out. Notes can still
+be edited.
 
 If QEMU ends on its own with an error, or is killed (for example from Activity Monitor), the VM shows
 **Crashed**, and its page shows a red panel with the exit code (or "killed by a signal") and the last
@@ -246,30 +258,47 @@ Starting a VM opens its console window.
 
 ### Changing VM settings
 
-A VM's settings can be changed while it is **not started** (stopped or crashed). Open them with
-**Settings** on the VM page, the toolbar's **Settings** button, or right-click → **Edit Settings…**:
+Each VM's settings open in **their own window**: **Settings** on the VM page, the toolbar's
+**Settings** button, or right-click → **Edit Settings…**. Opening them again brings the window to the
+front. The window stays open beside the main window; when the VM changes elsewhere (for example
+**Attach ISO…**), it shows the change as long as you have no unsaved edits.
 
-- **General** — the name (renaming also renames the VM's folder) and the operating system. The
-  architecture is fixed once the VM exists.
-- **System** — CPU cores (up to the number your Mac has), memory (up to 80 % of your Mac's),
-  firmware (UEFI, or BIOS for x86 VMs), acceleration (**Automatic** uses the hypervisor when it
-  can; **Hypervisor only** refuses to start without it; **Always emulate** uses TCG), and the QEMU
-  machine type and CPU model.
-- **Drives** — the interface of each disk and CD drive (VirtIO, NVMe, SATA, USB), and **Eject** for
-  a CD. Add disks and ISOs from the context menu (**Import Disk…**, **Attach ISO…**).
-- **Display** — the display device, and whether the screen is offered over VNC (for the console).
-- **Network** — **Shared (NAT)** or **No network**, and the network card model. The MAC address is
-  shown and stays the same.
+![The settings window of a stopped VM, System tab](docs/img/vm-settings.png)
 
-![The settings dialog of a stopped VM, System tab](docs/img/vm-settings.png)
+- **General** — the name (renaming also renames the VM's folder), the operating system, the
+  **Icon**, and **Notes**. The architecture is fixed once the VM exists.
+- **System** — CPU cores and memory (sliders up to your Mac's cores and 80 % of its memory; a
+  warning appears if a VM made on a bigger Mac asks for more), **Acceleration** (**Automatic** uses
+  the hypervisor when it can; **Hypervisor only** refuses to start without it; **Always emulate**
+  uses TCG), the QEMU **Machine type** and the **CPU model** (*Best available* is the Mac's own CPU
+  with the hypervisor and every emulated feature otherwise).
+- **Boot** — **Firmware** (UEFI, or BIOS for x86 VMs) and the **Boot order**: drag the drives, or use
+  the arrows. The VM tries them from the top; empty drives are skipped.
+- **Drives** — each drive's interface (disks: VirtIO, NVMe, SATA, USB; CD drives: SATA, USB, VirtIO
+  SCSI) and size. For CD drives: **Choose ISO…**, **Eject**, add a **CD drive** or remove one.
+  For disks: **New disk…** (a size and an interface), **Resize…** (disks only grow; enlarge the
+  partition inside the guest afterwards) and remove (the disk's image goes to the Trash). Disk
+  changes happen at once, so they need the VM stopped and no unsaved edits.
+- **Display** — the display device (each with a short note on when to use it) and whether the
+  screen is offered over VNC (for the console).
+- **Network** — **Shared (NAT)** or **No network**, the network card, the MAC address (**New
+  address** makes another one), and **port forwards**: protocol, host port and guest port. Forwards
+  listen on your Mac only (`127.0.0.1`), never on your network.
+- **Sharing** — folders to share: path, the **tag** the guest mounts it by, and read-only. Saved
+  with the VM; the guest can't see them yet (a later update connects them).
+- **Advanced** — the exact **QEMU command line** the VM would start with, for the settings as
+  edited (unsaved changes included), with **Copy**. It is only shown: Jellybean starts QEMU with
+  these arguments directly, never through a shell.
 
-Click **Save**. Settings Jellybean can't use (for example more memory than allowed) are explained in
-the dialog and nothing is saved. While the VM runs, the dialog is read-only and says why; shut the
-VM down first.
+Tabs with unsaved changes get a red dot, and the bottom says *Unsaved changes*. **Save** (or **⌘S**)
+saves them, **Revert** drops them. Problems are explained next to the field — an empty name, a port
+outside 1–65535, the same host port twice, an invalid tag — and **Save** waits until they are fixed.
+Settings Jellybean can't use (for example more memory than allowed) are explained at the bottom
+and nothing is saved. Closing the window with unsaved changes asks **Save**, **Don't Save** or
+**Cancel**.
 
-> 🚧 Planned for M4 — a full settings window per VM with Boot (order), Sharing and Advanced tabs
-> (extra QEMU arguments and the exact QEMU command line), adding/removing/resizing disks, port
-> forwarding and a choice of icon.
+While the VM runs, everything is read-only except **Notes**, which you can still change and save;
+the window says why. Shut the VM down to change the rest.
 
 ### CDs and ISOs
 
@@ -310,12 +339,21 @@ qcow2 format (the default for disks Jellybean creates).
 
 ### Cloning and deleting
 
-- **Delete** — right-click a stopped VM → **Move to Trash…** (or select it and press **⌫**), then
-  confirm. The VM's folder goes to the macOS Trash, so you can still get it back from there. A
-  running VM can't be deleted; shut it down first.
+- **Clone** — right-click a stopped VM → **Clone…**. Give the copy a name (Jellybean suggests a free
+  one, like *Alpine copy*) and pick:
+  - **Full copy** — copies every disk. The copy is independent of the original and takes as much
+    space as its disks hold.
+  - **Linked clone** — instant and small: the copy's disks only store what changes and read the rest
+    from the original's disks. Don't start, change or delete the original afterwards, or the copy
+    breaks.
 
-> 🚧 Planned for M4 — **Clone** (right-click → Clone): *full copy* (independent) or *linked clone*
-> (shares the original disk, uses less space; the original must stay).
+  The copy gets its own network (MAC) address and keeps the original's boot entries; ISOs are
+  shared, not copied. A progress bar shows the copy; when it is done, the copy opens.
+- **Delete** — right-click a stopped VM → **Move to Trash…** (or select it and press **⌫**), then
+  confirm. The dialog says what happens: the VM's folder with its disks goes to the macOS Trash (so
+  you can still get it back from there), ISOs elsewhere stay, and any linked clones that read from
+  its disks are named because they will stop working. A running VM can't be deleted; shut it down
+  first.
 
 ### Installing Windows
 
