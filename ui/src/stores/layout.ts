@@ -13,6 +13,15 @@ export const NARROW_BELOW = 700
 const STORAGE_KEY = 'jellybean.sidebarWidth'
 const SORT_KEY = 'jellybean.vmSort'
 const SORTS: readonly VmSort[] = ['name', 'lastUsed', 'status']
+const EXPERIMENTAL_NET_KEY = 'jellybean.experimentalNetworking'
+
+function loadFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === 'true'
+  } catch {
+    return false
+  }
+}
 
 function loadSort(): VmSort {
   try {
@@ -47,6 +56,8 @@ export const useLayoutStore = defineStore('layout', {
     /** Sidebar VM list: sort order (persisted) and search text. */
     vmSort: loadSort(),
     vmQuery: '',
+    /** Settings → Network offers the experimental vmnet modes (persisted). */
+    experimentalNetworking: loadFlag(EXPERIMENTAL_NET_KEY),
     /** App-level dialogs. */
     hostOpen: false,
     /** The VM the Clone dialog copies (null = closed). */
@@ -85,6 +96,14 @@ export const useLayoutStore = defineStore('layout', {
     },
     setVmQuery(query: string) {
       this.vmQuery = query
+    },
+    setExperimentalNetworking(on: boolean) {
+      this.experimentalNetworking = on
+      try {
+        localStorage.setItem(EXPERIMENTAL_NET_KEY, String(on))
+      } catch {
+        // not remembered
+      }
     },
     /** Opens a fresh New VM wizard (or closes it, dropping the draft). */
     openNewVm(open = true) {

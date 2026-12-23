@@ -1,12 +1,24 @@
 <template>
   <div v-if="draft" class="tab">
+    <div class="tab__toggle">
+      <MToggle
+        :model-value="experimentalNetworking"
+        label="Experimental: vmnet networking"
+        data-test="set-net-experimental"
+        @update:model-value="setExperimentalNetworking"
+      />
+      <span class="tab__hint">
+        Offers vmnet shared and bridged modes. They need the socket_vmnet helper (installed once,
+        with an administrator password).
+      </span>
+    </div>
     <div class="tab__grid">
       <MSelect
         v-model="draft.network.mode"
         label="Network"
         :options="networkOptions"
         :disabled="locked"
-        hint="Shared: the guest reaches the internet through your Mac."
+        :hint="modeHint"
         data-test="set-net-mode"
       />
       <MSelect
@@ -18,6 +30,50 @@
         data-test="set-nic"
       />
     </div>
+    <MTextInput
+      v-if="draft.network.mode === 'vmnet_bridged'"
+      :model-value="draft.network.bridge_interface ?? ''"
+      label="Bridge to interface"
+      placeholder="en0"
+      :hint="interfaceHint"
+      :disabled="locked"
+      :maxlength="15"
+      data-test="set-bridge-interface"
+      @update:model-value="setInterface"
+    />
+    <section
+      v-if="vmnet"
+      class="tab__readonly network__vmnet"
+      :class="{ 'network__vmnet--missing': !vmnet.ready }"
+      data-test="vmnet-status"
+    >
+      <h2 class="tab__label">socket_vmnet</h2>
+      <span v-if="vmnet.ready" class="tab__hint">
+        Ready: the VM connects to <code>{{ vmnet.socket }}</code>.
+      </span>
+      <template v-else>
+        <span class="tab__hint">
+          Not set up on this Mac: the VM won't start in this mode until it is. Run once in Terminal
+          (Jellybean never asks for your password itself):
+        </span>
+        <div class="network__setup">
+          <code data-test="vmnet-setup">{{ vmnet.setup.join('\n') }}</code>
+          <MButton size="sm" data-test="copy-vmnet-setup" @click="copySetup">
+            <template #icon><Copy /></template>
+            {{ copied ? 'Copied' : 'Copy' }}
+          </MButton>
+        </div>
+        <span class="tab__hint">
+          Then check again. Expected socket: <code>{{ vmnet.socket }}</code>
+        </span>
+        <div>
+          <MButton size="sm" variant="ghost" data-test="vmnet-recheck" @click="recheck">
+            <template #icon><RefreshCw /></template>
+            Check again
+          </MButton>
+        </div>
+      </template>
+    </section>
     <div class="tab__readonly">
       <span class="tab__label">MAC address</span>
       <span class="network__mac">
@@ -36,7 +92,7 @@
       <span class="tab__hint">Kept stable so the guest keeps its IP address.</span>
     </div>
 
-    <section class="tab__readonly">
+    <section v-if="!vmnetMode" class="tab__readonly">
       <h2 class="tab__label">Port forwarding</h2>
       <span class="tab__hint">
         Reach a service in the guest from your Mac at <code>localhost:&lt;host port&gt;</code>.
@@ -110,21 +166,38 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
-import { Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
+import { Copy, Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
+import { copyText } from '../../../format'
+import { useLayoutStore } from '../../../stores/layout'
 import { useSettingsStore } from '../../../stores/settings'
+import { useVmsStore } from '../../../stores/vms'
 import MButton from '../../ui/MButton.vue'
 import MIconButton from '../../ui/MIconButton.vue'
 import MNumberInput from '../../ui/MNumberInput.vue'
 import MSelect from '../../ui/MSelect.vue'
-import { NETWORK_OPTIONS, nicOptions, type Option } from '../options'
+import MTextInput from '../../ui/MTextInput.vue'
+import MToggle from '../../ui/MToggle.vue'
+import { isVmnet, networkHint, networkOptions, vmnetStatus, type VmnetStatus } from '../network'
+import { nicOptions, type Option } from '../options'
 
-/** Network mode, card, MAC address and port forwards. */
+/** Network mode, card, MAC address and port forwards (or the vmnet setup). */
 export default defineComponent({
   name: 'NetworkTab',
-  components: { MButton, MIconButton, MNumberInput, MSelect, Plus, RefreshCw, Trash2 },
+  components: {
+    Copy,
+    MButton,
+    MIconButton,
+    MNumberInput,
+    MSelect,
+    MTextInput,
+    MToggle,
+    Plus,
+    RefreshCw,
+    Trash2,
+  },
   data() {
     return {
-      networkOptions: NETWORK_OPTIONS,
+      copied: false,
       protocols: [
         { value: 'tcp', label: 'TCP' },
         { value: 'udp', label: 'UDP' },
@@ -133,21 +206,81 @@ export default defineComponent({
   },
   computed: {
     ...mapState(useSettingsStore, ['draft', 'locked', 'issues']),
+    ...mapState(useLayoutStore, ['experimentalNetworking']),
+    ...mapState(useVmsStore, ['hostInfo']),
     off(): boolean {
       return this.draft?.network.mode === 'none'
+    },
+    vmnetMode(): boolean {
+      return !!this.draft && isVmnet(this.draft.network.mode)
+    },
+    networkOptions(): Option[] {
+      return this.draft ? networkOptions(this.experimentalNetworking, this.draft.network.mode) : []
+    },
+    modeHint(): string {
+      return this.draft ? networkHint(this.draft.network.mode) : ''
+    },
+    vmnet(): VmnetStatus | null {
+      return this.draft ? vmnetStatus(this.draft.network, this.hostInfo?.vmnet ?? null) : null
+    },
+    interfaceHint(): string {
+      const found = this.hostInfo?.vmnet.bridged.map((b) => b.interface) ?? []
+      return found.length
+        ? `socket_vmnet bridges ${found.join(', ')}. Wi-Fi or Ethernet is usually en0.`
+        : 'The Mac interface to join, like en0 (Wi-Fi or Ethernet).'
     },
     nics(): Option[] {
       return this.draft ? nicOptions(this.draft.network.nic_model) : []
     },
   },
+  watch: {
+    /** Bridged mode starts on en0 (the usual Wi-Fi / Ethernet interface). */
+    'draft.network.mode'(mode: string) {
+      if (mode === 'vmnet_bridged' && this.draft && !this.draft.network.bridge_interface)
+        this.draft.network.bridge_interface = this.hostInfo?.vmnet.bridged[0]?.interface ?? 'en0'
+    },
+  },
   methods: {
     ...mapActions(useSettingsStore, ['regenerateMac', 'addForward', 'removeForward']),
+    ...mapActions(useLayoutStore, ['setExperimentalNetworking']),
+    ...mapActions(useVmsStore, ['loadHost']),
+    setInterface(value: string) {
+      if (this.draft) this.draft.network.bridge_interface = value.trim()
+    },
+    async copySetup() {
+      if (!this.vmnet) return
+      await copyText(this.vmnet.setup.join('\n'))
+      this.copied = true
+      setTimeout(() => (this.copied = false), 1500)
+    },
+    async recheck() {
+      await this.loadHost()
+    },
   },
 })
 </script>
 
 <style src="./tab.css" scoped></style>
 <style scoped>
+.network__vmnet {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.network__vmnet--missing {
+  background: var(--warning-soft);
+}
+.network__setup {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.network__setup code {
+  flex: 1;
+  overflow-x: auto;
+  white-space: pre;
+  font-size: var(--text-sm);
+}
 .network__mac {
   display: flex;
   align-items: center;

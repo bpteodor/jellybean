@@ -123,6 +123,7 @@ describe('settings window', () => {
     commands.listVms.mockResolvedValue([entry()])
     commands.updateVm.mockReset()
     commands.renameVm.mockReset()
+    commands.hostInfo.mockResolvedValue(null)
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -420,6 +421,54 @@ describe('settings window', () => {
     const net = commands.updateVm.mock.calls[0]![0].network
     expect(net.port_forwards[1]).toEqual({ protocol: 'tcp', host_port: 8080, guest_port: 80 })
     expect(net.mac).toMatch(/^52:54:00/)
+  })
+
+  it('offers vmnet behind the experimental switch, with the setup when it is missing', async () => {
+    localStorage.removeItem('jellybean.experimentalNetworking')
+    commands.hostInfo.mockResolvedValue({
+      resources: { cpu_count: 8, memory_mib: 16384 },
+      vmnet: {
+        shared: null,
+        bridged: [{ interface: 'en0', socket: '/opt/homebrew/var/run/socket_vmnet.bridged.en0' }],
+      },
+    })
+    commands.updateVm.mockImplementation(async (c) => entry(c))
+    await mountWindow()
+    await useVmsStore().loadHost()
+    await openTab('Network')
+    const modes = () =>
+      [...field('[data-test="set-net-mode"]').querySelectorAll('option')].map((o) =>
+        o.textContent!.trim(),
+      )
+    expect(modes()).toEqual(['Shared (NAT)', 'No network'])
+    q('[data-test="set-net-experimental"] button, [data-test="set-net-experimental"]').click()
+    await flushPromises()
+    expect(modes()).toEqual([
+      'Shared (NAT)',
+      'vmnet shared (experimental)',
+      'vmnet bridged (experimental)',
+      'No network',
+    ])
+    expect(localStorage.getItem('jellybean.experimentalNetworking')).toBe('true')
+
+    setValue('[data-test="set-net-mode"]', '1')
+    await flushPromises()
+    // No socket yet: the one-time setup, and no port forwards.
+    expect(q('[data-test="vmnet-setup"]').textContent).toContain(
+      'sudo brew services start socket_vmnet',
+    )
+    expect(q('[data-test="add-forward"]')).toBeNull()
+
+    setValue('[data-test="set-net-mode"]', '2')
+    await flushPromises()
+    // en0 has a socket: ready.
+    expect(field('[data-test="set-bridge-interface"]').value).toBe('en0')
+    expect(q('[data-test="vmnet-status"]').textContent).toContain('Ready')
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    const net = commands.updateVm.mock.calls[0]![0].network
+    expect(net.mode).toBe('vmnet_bridged')
+    expect(net.bridge_interface).toBe('en0')
   })
 
   it('shares folders with checked tags', async () => {

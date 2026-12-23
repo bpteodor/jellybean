@@ -28,11 +28,6 @@ export const INTERFACE_OPTIONS: Option[] = [
   { value: 'usb', label: 'USB' },
 ]
 
-export const NETWORK_OPTIONS: Option[] = [
-  { value: 'user', label: 'Shared (NAT)' },
-  { value: 'none', label: 'No network' },
-]
-
 export function firmwareOptions(arch: Arch): Option[] {
   const uefi = { value: 'uefi', label: 'UEFI' }
   return arch === 'x86_64' ? [uefi, { value: 'bios', label: 'BIOS (SeaBIOS)' }] : [uefi]

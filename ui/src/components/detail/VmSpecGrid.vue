@@ -136,7 +136,10 @@ export default defineComponent({
       return this.speed.label === 'Checking…' ? 'neutral' : 'danger'
     },
     networkLabel(): string {
-      return this.config.network.mode === 'user' ? 'Shared (NAT)' : 'None'
+      const net = this.config.network
+      if (net.mode === 'vmnet_bridged') return `Bridged to ${net.bridge_interface ?? '?'} (vmnet)`
+      if (net.mode === 'vmnet_shared') return 'Shared (vmnet)'
+      return net.mode === 'user' ? 'Shared (NAT)' : 'None'
     },
     forwardRows(): ForwardRow[] {
       return forwardRows(this.config.network)
