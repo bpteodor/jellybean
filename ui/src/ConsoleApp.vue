@@ -29,7 +29,14 @@
         {{ config.name }} runs without a screen. Turn on “Screen over VNC” in its Display settings
         to see it here.
       </p>
-      <p v-else class="console__message" data-test="console-screen">Waiting for the screen…</p>
+      <VncConsole
+        v-else-if="access"
+        :key="screenKey"
+        :url="screenUrl"
+        :password="access.password"
+        @auth-failed="onAuthFailed"
+      />
+      <p v-else class="console__message" data-test="console-waiting">Waiting for the screen…</p>
     </main>
     <MToastStack />
   </div>
@@ -40,8 +47,11 @@ import { defineComponent } from 'vue'
 import { mapState } from 'pinia'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import OsIcon from './components/art/OsIcon.vue'
+import VncConsole from './components/console/VncConsole.vue'
 import MButton from './components/ui/MButton.vue'
 import MToastStack from './components/ui/MToastStack.vue'
+import { call } from './api'
+import { commands, type ConsoleAccess } from './bindings'
 import { isMac } from './platform'
 import { isActive, useVmsStore, type VmConfig } from './stores/vms'
 import { runVmAction } from './vmActions'
@@ -50,12 +60,19 @@ import { STATE_LABEL } from './vmState'
 /** A VM's console window: its screen under a title bar tinted with the architecture colour. */
 export default defineComponent({
   name: 'ConsoleApp',
-  components: { OsIcon, MButton, MToastStack },
+  components: { OsIcon, MButton, MToastStack, VncConsole },
   props: {
     vmId: { type: String, required: true },
   },
   data() {
-    return { mac: isMac() }
+    return {
+      mac: isMac(),
+      /** Port and password of the screen, once the VM serves it. */
+      access: null as ConsoleAccess | null,
+      /** Bumped to reconnect from scratch. */
+      screenKey: 0,
+      accessTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+    }
   },
   computed: {
     ...mapState(useVmsStore, ['loaded', 'entryOf', 'runOf']),
@@ -77,8 +94,23 @@ export default defineComponent({
     stateText(): string {
       return STATE_LABEL[this.runState]
     },
+    /** The VM runs with a screen: fetch its access and show it. */
+    wantsScreen(): boolean {
+      return !!this.config?.display.vnc && this.active
+    },
+    screenUrl(): string {
+      return `ws://127.0.0.1:${this.access?.websocket ?? 0}`
+    },
   },
   watch: {
+    wantsScreen: {
+      handler(wanted: boolean) {
+        clearTimeout(this.accessTimer)
+        this.access = null
+        if (wanted) void this.fetchAccess()
+      },
+      immediate: true,
+    },
     'config.name': {
       handler(name: string | undefined) {
         if (name) this.setTitle(`${name} — Jellybean`)
@@ -92,9 +124,30 @@ export default defineComponent({
     await vms.ensureLoaded()
   },
   beforeUnmount() {
+    clearTimeout(this.accessTimer)
     useVmsStore().unsubscribe()
   },
   methods: {
+    /** Asks for the screen's port and password until the VM has them (QMP sets the
+     * password a moment after QEMU starts). */
+    async fetchAccess() {
+      clearTimeout(this.accessTimer)
+      let access: ConsoleAccess | null = null
+      try {
+        access = await call(commands.consoleAccess, this.vmId)
+      } catch {
+        access = null
+      }
+      if (!this.wantsScreen) return
+      if (access) this.access = access
+      else this.accessTimer = setTimeout(() => void this.fetchAccess(), 500)
+    },
+    /** The password changes with every boot (and adoption): fetch it again. */
+    onAuthFailed() {
+      this.access = null
+      this.screenKey++
+      this.accessTimer = setTimeout(() => void this.fetchAccess(), 1000)
+    },
     async start() {
       if (this.config) await runVmAction('start', this.vmId, this.config.name)
     },

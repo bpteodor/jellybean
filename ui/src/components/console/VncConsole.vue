@@ -1,0 +1,183 @@
+<template>
+  <div class="vnc" data-test="vnc">
+    <div ref="screen" class="vnc__screen" />
+    <div v-if="status !== 'connected'" class="vnc__overlay" role="status" data-test="vnc-overlay">
+      <span v-if="status !== 'failed'" class="vnc__spinner" aria-hidden="true" />
+      <p>{{ statusText }}</p>
+    </div>
+  </div>
+</template>
+
+<script lang="ts">
+import { defineComponent, markRaw } from 'vue'
+import RFB from '@novnc/novnc'
+
+export type VncStatus = 'connecting' | 'connected' | 'reconnecting' | 'failed'
+
+/** How long to wait before reconnecting after a dropped connection, by attempt. */
+export function reconnectDelay(attempt: number): number {
+  return Math.min(500 * 2 ** attempt, 5000)
+}
+
+/**
+ * A VM's screen: wraps noVNC's RFB client. Connects when mounted, disconnects when
+ * unmounted, and reconnects when the connection drops (the VM rebooting its display,
+ * a hiccup) with a "Connecting…" overlay meanwhile.
+ */
+export default defineComponent({
+  name: 'VncConsole',
+  props: {
+    /** The `ws://` URL of QEMU's VNC WebSocket. */
+    url: { type: String, required: true },
+    password: { type: String, required: true },
+  },
+  emits: {
+    /** The connection state changed. */
+    status: (status: VncStatus) => typeof status === 'string',
+    /** The server refused the password (it changes on every boot): fetch it again. */
+    authFailed: () => true,
+  },
+  data() {
+    return {
+      rfb: null as RFB | null,
+      status: 'connecting' as VncStatus,
+      attempt: 0,
+      timer: undefined as ReturnType<typeof setTimeout> | undefined,
+      closing: false,
+    }
+  },
+  computed: {
+    statusText(): string {
+      switch (this.status) {
+        case 'reconnecting':
+          return 'Reconnecting…'
+        case 'failed':
+          return 'The screen refused the connection.'
+        default:
+          return 'Connecting…'
+      }
+    },
+  },
+  watch: {
+    url() {
+      this.reconnectNow()
+    },
+    password() {
+      this.reconnectNow()
+    },
+  },
+  mounted() {
+    this.connect()
+  },
+  beforeUnmount() {
+    this.closing = true
+    clearTimeout(this.timer)
+    this.drop()
+  },
+  methods: {
+    connect() {
+      const target = this.$refs.screen as HTMLElement
+      const rfb = markRaw(new RFB(target, this.url, { credentials: { password: this.password } }))
+      rfb.scaleViewport = true
+      rfb.background = '#000'
+      rfb.addEventListener('connect', this.onConnect)
+      rfb.addEventListener('disconnect', this.onDisconnect)
+      rfb.addEventListener('credentialsrequired', this.onCredentials)
+      rfb.addEventListener('securityfailure', this.onSecurityFailure)
+      this.rfb = rfb
+    },
+    /** Disconnects without reconnecting. */
+    drop() {
+      const rfb = this.rfb
+      if (!rfb) return
+      this.rfb = null
+      rfb.removeEventListener('connect', this.onConnect)
+      rfb.removeEventListener('disconnect', this.onDisconnect)
+      rfb.removeEventListener('credentialsrequired', this.onCredentials)
+      rfb.removeEventListener('securityfailure', this.onSecurityFailure)
+      try {
+        rfb.disconnect()
+      } catch {
+        // Already closed.
+      }
+    },
+    reconnectNow() {
+      clearTimeout(this.timer)
+      this.drop()
+      this.attempt = 0
+      this.setStatus('connecting')
+      this.connect()
+    },
+    setStatus(status: VncStatus) {
+      if (this.status === status) return
+      this.status = status
+      this.$emit('status', status)
+    },
+    onConnect() {
+      this.attempt = 0
+      this.setStatus('connected')
+      this.rfb?.focus({ preventScroll: true })
+    },
+    onDisconnect() {
+      this.drop()
+      if (this.closing || this.status === 'failed') return
+      this.setStatus('reconnecting')
+      this.timer = setTimeout(() => {
+        if (!this.closing) this.connect()
+      }, reconnectDelay(this.attempt++))
+    },
+    onCredentials() {
+      this.rfb?.sendCredentials({ password: this.password })
+    },
+    onSecurityFailure() {
+      this.setStatus('failed')
+      this.$emit('authFailed')
+    },
+    /** Gives the screen the keyboard focus. */
+    focus() {
+      this.rfb?.focus({ preventScroll: true })
+    },
+  },
+})
+</script>
+
+<style scoped>
+.vnc {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: #000;
+}
+.vnc__screen {
+  position: absolute;
+  inset: 0;
+}
+.vnc__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  background: rgb(0 0 0 / 70%);
+  color: #e4e4e8;
+}
+.vnc__overlay p {
+  margin: 0;
+}
+.vnc__spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgb(255 255 255 / 25%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: vnc-spin 0.8s linear infinite;
+}
+@keyframes vnc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

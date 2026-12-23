@@ -1,0 +1,118 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+
+const rfbs = vi.hoisted(() => [] as FakeRfb[])
+interface FakeRfb extends EventTarget {
+  url: string
+  options: { credentials?: { password?: string } }
+  scaleViewport: boolean
+  background: string
+  disconnected: boolean
+  disconnect(): void
+  sendCredentials: ReturnType<typeof vi.fn>
+  focus: ReturnType<typeof vi.fn>
+  fire(name: string, detail?: unknown): void
+}
+vi.mock('@novnc/novnc', () => ({
+  default: class extends EventTarget {
+    url: string
+    options: unknown
+    scaleViewport = false
+    background = ''
+    disconnected = false
+    sendCredentials = vi.fn()
+    focus = vi.fn()
+    constructor(_target: HTMLElement, url: string, options: unknown) {
+      super()
+      this.url = url
+      this.options = options
+      rfbs.push(this as unknown as FakeRfb)
+    }
+    disconnect() {
+      this.disconnected = true
+    }
+    fire(name: string, detail?: unknown) {
+      this.dispatchEvent(new CustomEvent(name, { detail }))
+    }
+  },
+}))
+
+import VncConsole, { reconnectDelay } from '../components/console/VncConsole.vue'
+
+const last = () => rfbs[rfbs.length - 1]
+
+function mountVnc(password = 'pw123456') {
+  return mount(VncConsole, { props: { url: 'ws://127.0.0.1:5701', password } })
+}
+
+describe('VncConsole', () => {
+  beforeEach(() => {
+    rfbs.length = 0
+    vi.useFakeTimers()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('connects on mount with the password and scales to the window', () => {
+    const w = mountVnc()
+    expect(rfbs).toHaveLength(1)
+    expect(last().url).toBe('ws://127.0.0.1:5701')
+    expect(last().options.credentials?.password).toBe('pw123456')
+    expect(last().scaleViewport).toBe(true)
+    expect(w.find('[data-test="vnc-overlay"]').text()).toBe('Connecting…')
+  })
+
+  it('hides the overlay once connected and sends credentials when asked', async () => {
+    const w = mountVnc()
+    last().fire('credentialsrequired')
+    expect(last().sendCredentials).toHaveBeenCalledWith({ password: 'pw123456' })
+    last().fire('connect')
+    await flushPromises()
+    expect(w.find('[data-test="vnc-overlay"]').exists()).toBe(false)
+    expect(last().focus).toHaveBeenCalled()
+    expect(w.emitted('status')).toEqual([['connected']])
+  })
+
+  it('reconnects after a drop, backing off', async () => {
+    const w = mountVnc()
+    last().fire('connect')
+    last().fire('disconnect', { clean: false })
+    await flushPromises()
+    expect(rfbs[0].disconnected).toBe(true)
+    expect(w.find('[data-test="vnc-overlay"]').text()).toBe('Reconnecting…')
+    vi.advanceTimersByTime(reconnectDelay(0))
+    expect(rfbs).toHaveLength(2)
+    last().fire('disconnect', { clean: false })
+    vi.advanceTimersByTime(reconnectDelay(0))
+    expect(rfbs).toHaveLength(2)
+    vi.advanceTimersByTime(reconnectDelay(1))
+    expect(rfbs).toHaveLength(3)
+    expect([0, 1, 2, 3, 10].map(reconnectDelay)).toEqual([500, 1000, 2000, 4000, 5000])
+  })
+
+  it('stops on a refused password and reports it', async () => {
+    const w = mountVnc()
+    last().fire('securityfailure', { status: 1 })
+    last().fire('disconnect', { clean: false })
+    await flushPromises()
+    vi.advanceTimersByTime(10_000)
+    expect(rfbs).toHaveLength(1)
+    expect(w.emitted('authFailed')).toHaveLength(1)
+    expect(w.find('[data-test="vnc-overlay"]').text()).toContain('refused')
+  })
+
+  it('reconnects at once when the password changes', async () => {
+    const w = mountVnc()
+    await w.setProps({ password: 'newpass1' })
+    expect(rfbs).toHaveLength(2)
+    expect(rfbs[0].disconnected).toBe(true)
+    expect(last().options.credentials?.password).toBe('newpass1')
+  })
+
+  it('disconnects for good when unmounted', () => {
+    const w = mountVnc()
+    w.unmount()
+    expect(rfbs[0].disconnected).toBe(true)
+    vi.advanceTimersByTime(10_000)
+    expect(rfbs).toHaveLength(1)
+  })
+})

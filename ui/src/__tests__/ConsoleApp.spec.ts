@@ -12,6 +12,17 @@ const commands = vi.hoisted(() => ({
 const noop = vi.hoisted(() => ({ listen: vi.fn().mockResolvedValue(() => {}) }))
 const win = vi.hoisted(() => ({ setTitle: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => win }))
+const rfbUrls = vi.hoisted(() => [] as string[])
+vi.mock('@novnc/novnc', () => ({
+  default: class extends EventTarget {
+    constructor(_t: HTMLElement, url: string) {
+      super()
+      rfbUrls.push(url)
+    }
+    disconnect() {}
+    focus() {}
+  },
+}))
 vi.mock('../bindings', () => ({
   commands,
   events: { vmState: noop, vmSerial: noop, opProgress: noop, libraryChanged: noop },
@@ -104,6 +115,28 @@ describe('console window', () => {
     await flushPromises()
     expect(w.find('[data-test="console-headless"]').exists()).toBe(true)
     expect(w.find('[data-test="console-state"]').text()).toBe('Running')
+  })
+
+  it('waits for the screen of a running VM, then connects to it', async () => {
+    vi.useFakeTimers()
+    rfbUrls.length = 0
+    commands.consoleAccess.mockReset().mockResolvedValueOnce(null)
+    commands.consoleAccess.mockResolvedValue({ websocket: 5701, password: 'pw123456' })
+    const w = await mountConsole()
+    useVmsStore().applyState({ id: 'a', state: { state: 'running' }, accel: null })
+    await flushPromises()
+    expect(commands.consoleAccess).toHaveBeenCalledWith('a')
+    expect(w.find('[data-test="console-waiting"]').exists()).toBe(true)
+    vi.advanceTimersByTime(500)
+    await flushPromises()
+    expect(w.find('[data-test="vnc"]').exists()).toBe(true)
+    expect(rfbUrls).toEqual(['ws://127.0.0.1:5701'])
+    // Stopped: the screen goes away.
+    useVmsStore().applyState({ id: 'a', state: { state: 'stopped' }, accel: null })
+    await flushPromises()
+    expect(w.find('[data-test="vnc"]').exists()).toBe(false)
+    expect(w.find('[data-test="console-stopped"]').exists()).toBe(true)
+    vi.useRealTimers()
   })
 
   it('shows a missing VM', async () => {
