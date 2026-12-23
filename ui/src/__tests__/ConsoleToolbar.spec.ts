@@ -10,20 +10,40 @@ const commands = vi.hoisted(() => ({
   resumeVm: vi.fn().mockResolvedValue(null),
   screenshotVm: vi.fn().mockResolvedValue(null),
   openVmSettings: vi.fn().mockResolvedValue(null),
+  insertMedia: vi.fn().mockResolvedValue({ path: '/vms/a', config: { id: 'a' } }),
+  ejectMedia: vi.fn().mockResolvedValue({ path: '/vms/a', config: { id: 'a' } }),
+  vmDrives: vi.fn().mockResolvedValue([]),
 }))
 const save = vi.hoisted(() => vi.fn())
-vi.mock('@tauri-apps/plugin-dialog', () => ({ save, open: vi.fn() }))
+const open = vi.hoisted(() => vi.fn())
+vi.mock('@tauri-apps/plugin-dialog', () => ({ save, open }))
 vi.mock('../bindings', () => ({ commands, events: {} }))
 
 import ConsoleToolbar from '../components/console/ConsoleToolbar.vue'
-import { powerMenuItems, screenshotName } from '../components/console/consoleToolbar'
+import {
+  mediaMenuItems,
+  parseMediaAction,
+  powerMenuItems,
+  screenshotName,
+} from '../components/console/consoleToolbar'
 import { useConsoleStore } from '../stores/console'
 import { useToastsStore } from '../stores/toasts'
-import type { RunState } from '../stores/vms'
+import type { RunState, VmConfig } from '../stores/vms'
 
-function mountBar(state: RunState = 'running', screen = true) {
+type Drives = VmConfig['drives']
+const cd = (id: string, path: string | null): Drives[number] => ({
+  id,
+  kind: 'cdrom',
+  interface: 'sata',
+  path,
+  read_only: true,
+  removable: true,
+})
+const disk: Drives[number] = { ...cd('disk0', 'disks/disk0.qcow2'), kind: 'disk' }
+
+function mountBar(state: RunState = 'running', screen = true, drives: Drives = []) {
   return mount(ConsoleToolbar, {
-    props: { vmId: 'a', name: 'Alpine', state, screen },
+    props: { vmId: 'a', name: 'Alpine', state, screen, drives },
     attachTo: document.body,
   })
 }
@@ -36,6 +56,56 @@ describe('console toolbar', () => {
     useConsoleStore().load('a')
     Object.values(commands).forEach((c) => c.mockClear())
     save.mockReset()
+    open.mockReset()
+  })
+
+  it('offers each CD drive in the disc menu', () => {
+    expect(mediaMenuItems([disk])).toEqual([])
+    const one = mediaMenuItems([disk, cd('cd0', '/Users/me/Downloads/alpine.iso')])
+    expect(one.map((i) => [i.id, i.label, !!i.disabled])).toEqual([
+      ['insert:cd0', 'Choose Disc Image…', false],
+      ['eject:cd0', 'Eject alpine.iso', false],
+    ])
+    const two = mediaMenuItems([cd('cd0', null), cd('cd1', 'x.iso')])
+    expect(two.map((i) => i.label ?? '-')).toEqual([
+      'Choose Disc Image (cd0)…',
+      'Eject (cd0)',
+      '-',
+      'Choose Disc Image (cd1)…',
+      'Eject x.iso',
+    ])
+    expect(two[1].disabled).toBe(true)
+    expect(parseMediaAction('eject:cd1')).toEqual({ action: 'eject', driveId: 'cd1' })
+    expect(parseMediaAction('stop')).toBeNull()
+  })
+
+  it('inserts a chosen disc and ejects it', async () => {
+    const w = mountBar('running', true, [disk, cd('cd0', '/isos/old.iso')])
+    open.mockResolvedValueOnce('/isos/new disc.iso')
+    await w.find('[data-test="media"]').trigger('click')
+    byTest('menu-insert:cd0').click()
+    await flushPromises()
+    expect(commands.insertMedia).toHaveBeenCalledWith('a', 'cd0', '/isos/new disc.iso')
+    expect(useToastsStore().items.at(-1)?.title).toBe('Inserted new disc.iso')
+
+    await w.find('[data-test="media"]').trigger('click')
+    byTest('menu-eject:cd0').click()
+    await flushPromises()
+    expect(commands.ejectMedia).toHaveBeenCalledWith('a', 'cd0')
+
+    // Cancelling the file dialog changes nothing.
+    open.mockResolvedValueOnce(null)
+    await w.find('[data-test="media"]').trigger('click')
+    byTest('menu-insert:cd0').click()
+    await flushPromises()
+    expect(commands.insertMedia).toHaveBeenCalledTimes(1)
+    w.unmount()
+  })
+
+  it('has no disc menu without a CD drive', () => {
+    const w = mountBar('running', true, [disk])
+    expect(w.find('[data-test="media"]').attributes('disabled')).toBeDefined()
+    w.unmount()
   })
 
   it('power menu items follow the state', () => {

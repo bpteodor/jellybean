@@ -285,6 +285,14 @@ export const useVmsStore = defineStore('vms', {
     async resizeDisk(id: string, driveId: string, sizeGib: number): Promise<VmEntry> {
       return this.changeDisks(id, () => call(commands.resizeDisk, id, driveId, sizeGib))
     },
+    /** Puts the disc image at `path` in CD drive `driveId`; a running guest gets it at once. */
+    async insertMedia(id: string, driveId: string, path: string): Promise<VmEntry> {
+      return this.changeDisks(id, () => call(commands.insertMedia, id, driveId, path))
+    },
+    /** Empties CD drive `driveId`, ejecting the disc from a running guest. */
+    async ejectMedia(id: string, driveId: string): Promise<VmEntry> {
+      return this.changeDisks(id, () => call(commands.ejectMedia, id, driveId))
+    },
     /** Puts `iso` in the VM's first CD drive (see {@link drivesWithIso}) and saves. */
     async attachIso(config: VmConfig, iso: string): Promise<VmEntry> {
       return await this.update({ ...config, drives: drivesWithIso(config, iso) })

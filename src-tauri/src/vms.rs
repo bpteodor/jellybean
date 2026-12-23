@@ -7,8 +7,8 @@ use jellybean_core::host::firmware::{locate_firmware, share_dirs_for};
 use jellybean_core::host::resources::host_resources;
 use jellybean_core::host::QemuBinaries;
 use jellybean_core::library::{
-    copy_name, discard_staged, fill_clone, fill_staged, move_to_trash, Bundle, DiskSource,
-    DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry,
+    copy_name, discard_staged, fill_clone, fill_staged, move_to_trash, removable_drive, Bundle,
+    DiskSource, DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry,
 };
 use jellybean_core::runner::Supervisor;
 use jellybean_core::{Arch, Error, Library, QemuImg, Result};
@@ -404,6 +404,57 @@ pub async fn remove_drive(
             stopped(&sup, lib, vm_id, "remove a drive")?;
             lib.remove_drive(vm_id, &drive_id, move_to_trash)
         })
+        .await
+}
+
+/// Puts the disc image at `path` in CD drive `drive_id`. While the VM runs the disc
+/// is swapped in QEMU at once (QMP); either way it is saved to the VM's settings, so
+/// the drive keeps it on the next start.
+#[tauri::command]
+pub async fn insert_media(
+    state: State<'_, AppState>,
+    vm_id: Uuid,
+    drive_id: String,
+    path: String,
+) -> Result<VmEntry> {
+    let image = PathBuf::from(path);
+    change_media(&state, vm_id, drive_id, Some(image)).await
+}
+
+/// Empties CD drive `drive_id`, ejecting the disc from a running guest.
+#[tauri::command]
+pub async fn eject_media(
+    state: State<'_, AppState>,
+    vm_id: Uuid,
+    drive_id: String,
+) -> Result<VmEntry> {
+    change_media(&state, vm_id, drive_id, None).await
+}
+
+async fn change_media(
+    state: &AppState,
+    vm_id: Uuid,
+    drive_id: String,
+    image: Option<PathBuf>,
+) -> Result<VmEntry> {
+    if image.as_deref().is_some_and(|p| !p.is_absolute()) {
+        return Err(Error::InvalidConfig(
+            "The disc image needs a full path.".into(),
+        ));
+    }
+    let id = drive_id.clone();
+    state
+        .run(move |lib| removable_drive(&lib.find(vm_id)?, &id).map(drop))
+        .await?;
+    let sup = &state.supervisor;
+    if sup.state(vm_id).is_active() {
+        match &image {
+            Some(p) => sup.insert_media(vm_id, &drive_id, p).await?,
+            None => sup.eject_media(vm_id, &drive_id).await?,
+        }
+    }
+    state
+        .run(move |lib| lib.set_media(vm_id, &drive_id, image.as_deref()))
         .await
 }
 

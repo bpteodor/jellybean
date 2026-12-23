@@ -207,11 +207,17 @@ impl Buses {
 }
 
 /// The image format, from the file extension: qcow2 or raw (ISOs, `.img`).
-fn image_format(path: &Path) -> &'static str {
+pub fn image_format(path: &Path) -> &'static str {
     match path.extension().and_then(|e| e.to_str()) {
         Some(e) if e.eq_ignore_ascii_case("qcow2") => "qcow2",
         _ => "raw",
     }
+}
+
+/// The qdev id of the guest device of drive `drive_id`, e.g. `dev-cd0`. QMP media
+/// commands address the drive by it.
+pub fn device_id(drive_id: &str) -> String {
+    format!("dev-{drive_id}")
 }
 
 /// Every drive as a `-blockdev` (the image) plus a `-device` (the controller the
@@ -279,7 +285,7 @@ fn drives(a: &mut Args, vm: &VmConfig, buses: &mut Buses) -> Result<()> {
         };
         a.opt(
             "-device",
-            format!("{device},id=dev-{}{drive}{bootindex}", d.id),
+            format!("{device},id={}{drive}{bootindex}", device_id(&d.id)),
         );
     }
     Ok(())

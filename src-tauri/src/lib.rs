@@ -33,6 +33,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::add_disk,
             vms::remove_drive,
             vms::resize_disk,
+            vms::insert_media,
+            vms::eject_media,
             vms::update_vm,
             vms::set_vm_notes,
             vms::rename_vm,

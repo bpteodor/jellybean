@@ -123,6 +123,39 @@ impl Library {
         Ok(entry(bundle))
     }
 
+    /// Records the medium of removable drive `drive_id` (a CD-ROM): `Some(image)` puts an
+    /// image in (an absolute path, kept absolute), `None` empties it. Allowed while the VM
+    /// runs: the caller swaps the medium in QEMU first, so the config matches the guest.
+    pub fn set_media(
+        &self,
+        id: Uuid,
+        drive_id: &str,
+        image: Option<&std::path::Path>,
+    ) -> Result<VmEntry> {
+        let mut bundle = self.find(id)?;
+        let drive = removable_drive(&bundle, drive_id)?;
+        if let Some(p) = image {
+            if !p.is_absolute() {
+                return Err(Error::InvalidConfig("The image needs a full path.".into()));
+            }
+            if !p.is_file() {
+                return Err(Error::NotFound(format!("{} was not found.", p.display())));
+            }
+        }
+        let new = image.map(std::path::Path::to_path_buf);
+        let i = bundle
+            .config
+            .drives
+            .iter()
+            .position(|d| d.id == drive.id)
+            .expect("found above");
+        if bundle.config.drives[i].path != new {
+            bundle.config.drives[i].path = new;
+            bundle.save()?;
+        }
+        Ok(entry(bundle))
+    }
+
     /// Grows disk `drive_id` of VM `id` to `size_gib`. The caller checks it is stopped.
     pub fn resize_disk(
         &self,
@@ -218,6 +251,22 @@ impl Library {
     pub fn delete_vm(&self, id: Uuid) -> Result<()> {
         self.find(id)?.delete_to_trash()
     }
+}
+
+/// The drive `drive_id` of `bundle`, when its media can be changed (CD-ROMs).
+pub fn removable_drive(bundle: &Bundle, drive_id: &str) -> Result<crate::config::Drive> {
+    let drive = bundle
+        .config
+        .drives
+        .iter()
+        .find(|d| d.id == drive_id)
+        .ok_or_else(|| Error::NotFound(format!("This VM has no drive \"{drive_id}\".")))?;
+    if drive.kind != DriveKind::Cdrom {
+        return Err(Error::InvalidConfig(format!(
+            "Drive \"{drive_id}\" is a disk: only CD/DVD drives take discs."
+        )));
+    }
+    Ok(drive.clone())
 }
 
 /// Turns validation errors into one [`Error::InvalidConfig`].
@@ -331,6 +380,47 @@ mod tests {
             lib.remove_drive(id, "nope", |_| Ok(())),
             Err(Error::NotFound(_))
         ));
+    }
+
+    #[test]
+    fn set_media_changes_only_cd_drives() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lib = lib(tmp.path());
+        let mut vm = bios_vm("Media");
+        vm.drives = vec![
+            crate::config::Drive::new_disk("disk0", DriveInterface::Virtio),
+            crate::config::Drive::new_cdrom("cd0", DriveInterface::Sata),
+        ];
+        vm.id = Uuid::new_v4();
+        let id = Bundle::create(&lib.root, &vm).unwrap().config.id;
+        let iso = tmp.path().join("my disc.iso");
+        std::fs::write(&iso, "iso").unwrap();
+
+        let e = lib.set_media(id, "cd0", Some(&iso)).unwrap();
+        assert_eq!(e.config.unwrap().drives[1].path.as_deref(), Some(&*iso));
+        // Saved to vm.toml.
+        let cd = &lib.find(id).unwrap().config.drives[1];
+        assert_eq!(cd.path.as_deref(), Some(&*iso));
+        let e = lib.set_media(id, "cd0", None).unwrap();
+        assert_eq!(e.config.unwrap().drives[1].path, None);
+
+        assert!(matches!(
+            lib.set_media(id, "disk0", Some(&iso)),
+            Err(Error::InvalidConfig(_))
+        ));
+        assert!(matches!(
+            lib.set_media(id, "cd9", None),
+            Err(Error::NotFound(_))
+        ));
+        assert!(matches!(
+            lib.set_media(id, "cd0", Some(std::path::Path::new("rel.iso"))),
+            Err(Error::InvalidConfig(_))
+        ));
+        assert!(matches!(
+            lib.set_media(id, "cd0", Some(&tmp.path().join("gone.iso"))),
+            Err(Error::NotFound(_))
+        ));
+        assert_eq!(lib.find(id).unwrap().config.drives[1].path, None);
     }
 
     #[test]

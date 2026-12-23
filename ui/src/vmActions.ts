@@ -71,6 +71,38 @@ export async function chooseAndAttachIso(config: VmConfig): Promise<boolean> {
   return done ?? false
 }
 
+const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
+
+/**
+ * Asks for a disc image and puts it in CD drive `driveId` of the VM (a running guest gets it at
+ * once). True if inserted.
+ */
+export async function chooseAndInsertMedia(
+  id: string,
+  name: string,
+  driveId: string,
+): Promise<boolean> {
+  const iso = await open({ multiple: false, directory: false, filters: ISO_FILTERS })
+  if (typeof iso !== 'string') return false
+  const done = await attempt(`Could not insert ${fileName(iso)}`, async () => {
+    await useVmsStore().insertMedia(id, driveId, iso)
+    return true
+  })
+  if (done) {
+    useToastsStore().push({ kind: 'success', title: `Inserted ${fileName(iso)}`, message: name })
+  }
+  return done ?? false
+}
+
+/** Ejects the disc in CD drive `driveId` of the VM. True if ejected. */
+export async function ejectMedia(id: string, name: string, driveId: string): Promise<boolean> {
+  const done = await attempt(`Could not eject the disc of ${name}`, async () => {
+    await useVmsStore().ejectMedia(id, driveId)
+    return true
+  })
+  return done ?? false
+}
+
 /**
  * Asks for a disk image and imports it into the VM as a new qcow2 disk (same interface as its
  * first disk, else VirtIO). Progress shows in the ops store. True if imported.

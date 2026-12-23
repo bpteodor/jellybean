@@ -46,6 +46,14 @@ export const commands = {
 	removeDrive: (vmId: string, driveId: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("remove_drive", { vmId, driveId }, options),
 	/** Grows a disk of a stopped VM to `size_gib` (disks never shrink). */
 	resizeDisk: (vmId: string, driveId: string, sizeGib: number, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("resize_disk", { vmId, driveId, sizeGib }, options),
+	/**
+	 * Puts the disc image at `path` in CD drive `drive_id`. While the VM runs the disc
+	 * is swapped in QEMU at once (QMP); either way it is saved to the VM's settings, so
+	 * the drive keeps it on the next start.
+	 */
+	insertMedia: (vmId: string, driveId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("insert_media", { vmId, driveId, path }, options),
+	/** Empties CD drive `drive_id`, ejecting the disc from a running guest. */
+	ejectMedia: (vmId: string, driveId: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("eject_media", { vmId, driveId }, options),
 	/** Saves edited settings (not the name: see `rename_vm`). Refused while the VM runs. */
 	updateVm: (config: VmConfig_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("update_vm", { config }, options),
 	/** Saves the VM's notes. Allowed while it runs: notes don't change the hardware. */

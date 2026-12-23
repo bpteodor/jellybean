@@ -15,7 +15,9 @@ use uuid::Uuid;
 use super::{lock, logs, ports, ConsoleAccess, ConsolePorts, VmState};
 use crate::host::{Accel, FirmwareInfo, HostInfo};
 use crate::library::Bundle;
-use crate::qemu::{build_args, pick_accel, AccelChoice, LaunchContext, QMP_SOCKET};
+use crate::qemu::{
+    build_args, device_id, image_format, pick_accel, AccelChoice, LaunchContext, QMP_SOCKET,
+};
 use crate::{Arch, Error, Result};
 
 /// What starting a VM needs to know about the host.
@@ -94,6 +96,9 @@ pub const THUMB_INTERVAL: Duration = Duration::from_secs(5);
 pub const THUMB_FILE: &str = "run/thumb.png";
 /// Where QEMU writes a new thumbnail before it replaces the old one.
 const THUMB_TMP: &str = "run/thumb.new.png";
+
+/// States in which media can be swapped.
+const MEDIA_STATES: &[VmState] = &[VmState::Running, VmState::Paused];
 
 /// How many log lines a crash report shows.
 pub const CRASH_LOG_LINES: usize = 30;
@@ -557,6 +562,23 @@ impl Supervisor {
             return Err(Error::Busy("This VM runs without a screen.".into()));
         }
         Ok(qmp.screendump_png(path).await?)
+    }
+
+    /// Puts the image at `image` in the guest's CD drive `drive_id` (QMP
+    /// `blockdev-change-medium`), replacing any disc. The caller checks the drive is a
+    /// CD-ROM; QEMU refuses ids it does not know.
+    pub async fn insert_media(&self, id: Uuid, drive_id: &str, image: &Path) -> Result<()> {
+        let qmp = self.qmp_in(id, MEDIA_STATES, "change the disc of")?;
+        Ok(qmp
+            .change_medium(&device_id(drive_id), image, image_format(image))
+            .await?)
+    }
+
+    /// Takes the disc out of the guest's CD drive `drive_id` (QMP `eject`, forced: a
+    /// guest that locked the tray does not stop it).
+    pub async fn eject_media(&self, id: Uuid, drive_id: &str) -> Result<()> {
+        let qmp = self.qmp_in(id, MEDIA_STATES, "eject the disc of")?;
+        Ok(qmp.eject(&device_id(drive_id), true).await?)
     }
 
     /// The VM's QMP connection when its state is one of `allowed`.
@@ -1220,6 +1242,32 @@ pub(crate) mod tests {
         wait_state(&sup, id, VmState::Running).await;
         sup.reset(id).await.unwrap();
         assert_eq!(sup.state(id), VmState::Running);
+        sup.kill_with_grace(id, Duration::from_millis(200))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn media_changes_need_a_live_qmp() {
+        let tmp = tempfile::tempdir().unwrap();
+        let b = bundle(tmp.path());
+        let id = b.config.id;
+        let sup = Supervisor::new();
+        let iso = Path::new("/isos/x.iso");
+        assert!(matches!(
+            sup.insert_media(id, "cd0", iso).await,
+            Err(Error::NotFound(_))
+        ));
+        let started = sup.start(&b, &spec(polite_qemu(tmp.path()))).unwrap();
+        assert!(matches!(
+            sup.eject_media(id, "cd0").await,
+            Err(Error::Busy(_))
+        ));
+        wait_ready(&started.log).await;
+        fake_qmp(&b.dir, None);
+        wait_state(&sup, id, VmState::Running).await;
+        sup.insert_media(id, "cd0", iso).await.unwrap();
+        sup.eject_media(id, "cd0").await.unwrap();
         sup.kill_with_grace(id, Duration::from_millis(200))
             .await
             .unwrap();

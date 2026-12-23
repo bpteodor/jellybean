@@ -228,6 +228,29 @@ impl Qmp {
         self.execute("set_password", Some(args)).await.map(drop)
     }
 
+    /// Removes the medium from the removable drive whose guest device has qdev id `device`
+    /// (e.g. `dev-cd0`). `force` ejects even when the guest has locked the tray.
+    pub async fn eject(&self, device: &str, force: bool) -> Result<()> {
+        let args = json!({ "id": device, "force": force });
+        self.execute("eject", Some(args)).await.map(drop)
+    }
+
+    /// Puts the image `filename` (a host path) in the removable drive whose guest device
+    /// has qdev id `device`, read-only, replacing any medium. `format` is the block
+    /// driver, e.g. `raw` for an ISO. QEMU opens the tray, swaps the medium and closes it.
+    pub async fn change_medium(&self, device: &str, filename: &Path, format: &str) -> Result<()> {
+        let args = json!({
+            "id": device,
+            "filename": filename.to_string_lossy(),
+            "format": format,
+            "read-only-mode": "read-only",
+            "force": true,
+        });
+        self.execute("blockdev-change-medium", Some(args))
+            .await
+            .map(drop)
+    }
+
     /// Makes QEMU exit at once. QEMU may close the socket before its reply arrives,
     /// which counts as success.
     pub async fn quit(&self) -> Result<()> {
@@ -638,6 +661,44 @@ pub(crate) mod tests {
         assert_eq!(
             cmd["arguments"],
             json!({ "protocol": "vnc", "password": "s3cret!x" })
+        );
+    }
+
+    #[tokio::test]
+    async fn media_commands_address_the_device_by_id() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (seen_tx, seen_rx) = oneshot::channel::<Vec<Value>>();
+        let qmp = ready(tmp.path(), |mut lines, mut w| async move {
+            let mut seen = vec![];
+            for _ in 0..2 {
+                let cmd = expect(&mut lines).await;
+                let reply = json!({ "return": {}, "id": cmd["id"] });
+                w.write_all(format!("{reply}\n").as_bytes()).await.unwrap();
+                seen.push(cmd);
+            }
+            seen_tx.send(seen).unwrap();
+        })
+        .await;
+        qmp.eject("dev-cd0", true).await.unwrap();
+        qmp.change_medium("dev-cd0", Path::new("/isos/a b.iso"), "raw")
+            .await
+            .unwrap();
+        let seen = seen_rx.await.unwrap();
+        assert_eq!(seen[0]["execute"], "eject");
+        assert_eq!(
+            seen[0]["arguments"],
+            json!({ "id": "dev-cd0", "force": true })
+        );
+        assert_eq!(seen[1]["execute"], "blockdev-change-medium");
+        assert_eq!(
+            seen[1]["arguments"],
+            json!({
+                "id": "dev-cd0",
+                "filename": "/isos/a b.iso",
+                "format": "raw",
+                "read-only-mode": "read-only",
+                "force": true
+            })
         );
     }
 

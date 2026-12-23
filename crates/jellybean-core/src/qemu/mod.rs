@@ -7,4 +7,7 @@ pub mod accel;
 pub mod args;
 
 pub use accel::{pick_accel, AccelChoice};
-pub use args::{build_args, LaunchContext, PIDFILE, QMP_SOCKET, SERIAL_LOG, SERIAL_SOCKET};
+pub use args::{
+    build_args, device_id, image_format, LaunchContext, PIDFILE, QMP_SOCKET, SERIAL_LOG,
+    SERIAL_SOCKET,
+};

@@ -49,6 +49,15 @@
         <KeyboardIcon :size="16" />
       </MIconButton>
       <MIconButton
+        label="CD/DVD"
+        size="sm"
+        :disabled="!mediaItems.length"
+        data-test="media"
+        @click="openMedia"
+      >
+        <Disc3 :size="16" />
+      </MIconButton>
+      <MIconButton
         label="Save screenshot…"
         size="sm"
         :disabled="!screen"
@@ -142,6 +151,15 @@
       @select="onKeys"
       @close="keysOpen = false"
     />
+    <MMenu
+      :open="mediaOpen"
+      :items="mediaItems"
+      :x="menuPos.x"
+      :y="menuPos.y"
+      aria-label="CD/DVD"
+      @select="onMedia"
+      @close="mediaOpen = false"
+    />
     <MConfirmDialog
       :open="confirmingForce"
       :title="`Force stop ${name}?`"
@@ -160,6 +178,7 @@ import { mapActions, mapState } from 'pinia'
 import { save } from '@tauri-apps/plugin-dialog'
 import {
   Camera as CameraIcon,
+  Disc3,
   Keyboard as KeyboardIcon,
   Maximize,
   Minimize,
@@ -179,9 +198,15 @@ import { attempt } from '../../notify'
 import { useConsoleStore } from '../../stores/console'
 import { useLayoutStore } from '../../stores/layout'
 import { useToastsStore } from '../../stores/toasts'
-import { isActive, type RunState } from '../../stores/vms'
-import { runVmAction, type RunAction } from '../../vmActions'
-import { powerMenuItems, screenshotName, type PowerAction } from './consoleToolbar'
+import { isActive, type RunState, type VmConfig } from '../../stores/vms'
+import { chooseAndInsertMedia, ejectMedia, runVmAction, type RunAction } from '../../vmActions'
+import {
+  mediaMenuItems,
+  parseMediaAction,
+  powerMenuItems,
+  screenshotName,
+  type PowerAction,
+} from './consoleToolbar'
 import { KEY_COMBOS, type Key } from './sendKeys'
 
 /** The console window's controls, on its title bar. */
@@ -189,6 +214,7 @@ export default defineComponent({
   name: 'ConsoleToolbar',
   components: {
     CameraIcon,
+    Disc3,
     KeyboardIcon,
     Maximize,
     MConfirmDialog,
@@ -212,6 +238,8 @@ export default defineComponent({
     captured: { type: Boolean, default: false },
     /** The guest's screen size, e.g. "1280×720" (empty while unknown). */
     resolution: { type: String, default: '' },
+    /** The VM's drives; its CD drives get the disc menu. */
+    drives: { type: Array as PropType<VmConfig['drives']>, default: () => [] },
   },
   emits: {
     ctrlAltDel: () => true,
@@ -223,6 +251,7 @@ export default defineComponent({
     return {
       powerOpen: false,
       keysOpen: false,
+      mediaOpen: false,
       menuPos: { x: 0, y: 0 },
       confirmingForce: false,
     }
@@ -243,6 +272,9 @@ export default defineComponent({
     powerItems(): MenuItem[] {
       return powerMenuItems(this.state)
     },
+    mediaItems(): MenuItem[] {
+      return mediaMenuItems(this.drives)
+    },
   },
   methods: {
     ...mapActions(useConsoleStore, ['setScale', 'setFullscreen']),
@@ -261,6 +293,17 @@ export default defineComponent({
     openKeys(event: MouseEvent) {
       this.placeMenu(event)
       this.keysOpen = true
+    },
+    openMedia(event: MouseEvent) {
+      this.placeMenu(event)
+      this.mediaOpen = true
+    },
+    async onMedia(id: string) {
+      this.mediaOpen = false
+      const m = parseMediaAction(id)
+      if (!m) return
+      if (m.action === 'insert') await chooseAndInsertMedia(this.vmId, this.name, m.driveId)
+      else await ejectMedia(this.vmId, this.name, m.driveId)
     },
     onKeys(id: string) {
       this.keysOpen = false

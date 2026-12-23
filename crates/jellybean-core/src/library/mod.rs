@@ -21,7 +21,7 @@ pub use bundle::{
 pub use clone::{copy_name, fill_clone, random_mac};
 pub use create::{discard_staged, fill_staged, DiskSource, STAGING_PREFIX};
 pub use migrate::migrate;
-pub use ops::{DriveStatus, HostLimits, NewDiskSpec, Tools};
+pub use ops::{removable_drive, DriveStatus, HostLimits, NewDiskSpec, Tools};
 
 /// One bundle found by [`Library::list`]. A bundle that can't be read has no
 /// `config` and says why in `error`.

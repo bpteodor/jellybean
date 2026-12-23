@@ -1,5 +1,5 @@
 import type { MenuItem } from '../ui/MMenu.vue'
-import type { RunState } from '../../stores/vms'
+import type { RunState, VmConfig } from '../../stores/vms'
 
 export type PowerAction = 'stop' | 'forceStop' | 'reset'
 
@@ -27,4 +27,35 @@ export function screenshotName(vmName: string, at = new Date()): string {
   const time = `${pad(at.getHours())}.${pad(at.getMinutes())}.${pad(at.getSeconds())}`
   const safe = vmName.replace(/[/\\:]/g, '-')
   return `${safe} ${date} at ${time}.png`
+}
+
+/** A CD drive's menu action: `insert:<drive id>` or `eject:<drive id>`. */
+export type MediaAction = { action: 'insert' | 'eject'; driveId: string }
+
+const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path
+
+/**
+ * The disc menu: for each CD drive "Choose disc image…" and, when it holds one, "Eject <file>".
+ * Drives are named when there are several. Empty when the VM has no CD drive.
+ */
+export function mediaMenuItems(drives: VmConfig['drives']): MenuItem[] {
+  const cds = drives.filter((d) => d.kind === 'cdrom')
+  const items: MenuItem[] = []
+  cds.forEach((d, i) => {
+    if (i > 0) items.push({ id: `sep-${d.id}`, separator: true })
+    const where = cds.length > 1 ? ` (${d.id})` : ''
+    items.push({ id: `insert:${d.id}`, label: `Choose Disc Image${where}…` })
+    items.push({
+      id: `eject:${d.id}`,
+      label: d.path ? `Eject ${baseName(d.path)}` : `Eject${where}`,
+      disabled: !d.path,
+    })
+  })
+  return items
+}
+
+/** Parses a {@link mediaMenuItems} id. */
+export function parseMediaAction(id: string): MediaAction | null {
+  const m = /^(insert|eject):(.+)$/.exec(id)
+  return m ? { action: m[1] as MediaAction['action'], driveId: m[2] } : null
 }

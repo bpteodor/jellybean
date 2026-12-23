@@ -13,9 +13,9 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 
 | Field | Value |
 |---|---|
-| Current milestone | **M5** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.6.1 |
+| Current milestone | **M6** |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M6.1.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -602,7 +602,7 @@ Goal: change media, network and sharing; take snapshots; see live stats.
 🧪 **Testable result:** swap an ISO while the VM runs, SSH into a guest through a port forward, read/write a shared folder, take and restore a snapshot, and watch CPU/RAM sparklines move.
 
 ### M6.1 Removable media
-- [ ] **M6.1.1** Eject / insert
+- [x] **M6.1.1** Eject / insert
   QMP `eject` and `blockdev-change-medium` for CD-ROMs; file dialog to pick the ISO.
 - [ ] **M6.1.2** Tray events
   Handle `DEVICE_TRAY_MOVED`; show current media in console toolbar and detail page.
@@ -947,3 +947,5 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5.6.1 · README: Using the console (opening it, toolbar table, scaling incl. guest resize, mouse capture and ⌃⌥, physical keys + setting the layout in the guest, Send keys, clipboard with spice-vdagent install commands, Terminal tab, close prompt); M5 marker removed; main-window and bundle sections updated for thumbnails, console and serial socket
 2026-12-23 · M5 · real-QEMU checks (args, VNC password over WebSocket, thumbnails, screenshot, serial-socket login on ARM/x86, resize research), e2e boots pass, app starts in dev; console window not walked through (no desktop control in this session); review written to docs/reviews/M5.md
 2026-12-23 · M5 COMPLETE
+2026-12-23 · M6 · started at the user's request before the M5 review (M5 REVIEW box left unchecked; the user reviews M5 later)
+2026-12-23 · M6.1.1 · eject / insert: QMP `eject` (forced) and `blockdev-change-medium` (read-only, by qdev id dev-<drive>); insert_media / eject_media commands swap the disc in a running or paused guest and save it to vm.toml (stopped VMs: saved only); CD/DVD menu in the console toolbar with the ISO file dialog; real-QEMU test swaps media in empty and filled AHCI CD drives; tests

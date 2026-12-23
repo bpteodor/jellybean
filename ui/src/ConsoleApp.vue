@@ -46,6 +46,7 @@
         :screen="screenConnected"
         :captured="captured"
         :resolution="screenConnected ? resolution : ''"
+        :drives="config.drives"
         @ctrl-alt-del="sendCtrlAltDel"
         @capture="captureMouse"
         @send-keys="sendKeys"
