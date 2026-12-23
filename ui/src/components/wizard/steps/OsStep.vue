@@ -19,8 +19,8 @@
       </WizardChoice>
     </div>
     <p v-if="os === 'windows'" class="step__note" data-test="windows-note">
-      Windows VMs get a TPM 2.0 and Secure Boot (where QEMU's firmware has it) for Windows 11, and
-      an NVMe disk setup finds without extra drivers. For networking, keep the
+      Windows VMs get a TPM 2.0 and Secure Boot (where QEMU's firmware has it) for Windows 11, and a
+      disk setup finds without extra drivers (SATA on x86, NVMe on ARM). For networking, keep the
       <strong>virtio-win</strong> drivers ISO at hand: you can add it on the next step.
     </p>
     <p v-if="error" class="step__error" role="alert">{{ error }}</p>

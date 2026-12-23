@@ -24,7 +24,7 @@ expression: "stable(arch, os)"
     {
       "id": "disk0",
       "kind": "disk",
-      "interface": "nvme",
+      "interface": "sata",
       "path": "disks/disk0.qcow2",
       "read_only": false,
       "removable": false

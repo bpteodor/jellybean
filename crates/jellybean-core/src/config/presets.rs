@@ -1,7 +1,8 @@
 //! Starting configurations per architecture and guest OS.
 //!
 //! The choices favour what each OS supports without extra drivers:
-//! Windows gets NVMe disks; ARM VMs get USB CD-ROMs (the `virt` board has no SATA).
+//! x86 Windows gets an AHCI disk, ARM Windows NVMe; ARM VMs get USB CD-ROMs (the `virt`
+//! board has no SATA).
 //! Windows also gets what Windows 11 setup checks for: a TPM 2.0 and Secure Boot. Where
 //! the host's firmware has no Secure Boot build (ARM with Homebrew's QEMU) the wizard
 //! turns Secure Boot off again.
@@ -28,8 +29,10 @@ pub fn preset(arch: Arch, os: OsKind) -> VmConfig {
 
     let disk_if = match (arch, os) {
         (_, OsKind::Linux) => DriveInterface::Virtio,
-        (_, OsKind::Windows) | (Arch::Aarch64, OsKind::Other) => DriveInterface::Nvme,
-        (Arch::X86_64, OsKind::Other) => DriveInterface::Sata,
+        // x86 Windows: AHCI, the most widely supported (VirtIO is faster once the
+        // virtio-win drivers are in). The ARM `virt` board has no SATA: NVMe there.
+        (Arch::X86_64, OsKind::Windows | OsKind::Other) => DriveInterface::Sata,
+        (Arch::Aarch64, OsKind::Windows | OsKind::Other) => DriveInterface::Nvme,
     };
     let cd_if = match arch {
         Arch::Aarch64 => DriveInterface::Usb,
@@ -119,6 +122,19 @@ mod tests {
                 assert!(issues.is_empty(), "{arch:?} {os:?}: {issues:?}");
             }
         }
+    }
+
+    #[test]
+    fn x86_windows_is_q35_ahci_e1000e() {
+        let w = preset(Arch::X86_64, OsKind::Windows);
+        assert_eq!(w.system.machine, "q35");
+        assert_eq!(w.drives[0].interface, DriveInterface::Sata);
+        assert_eq!(w.drives[1].interface, DriveInterface::Sata);
+        assert_eq!(w.network.nic_model, "e1000e");
+        assert_eq!(
+            preset(Arch::Aarch64, OsKind::Windows).drives[0].interface,
+            DriveInterface::Nvme
+        );
     }
 
     #[test]
