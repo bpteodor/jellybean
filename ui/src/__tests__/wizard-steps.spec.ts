@@ -13,6 +13,7 @@ const dialogOpen = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 
 import ModeStep from '../components/wizard/steps/ModeStep.vue'
+import OsStep from '../components/wizard/steps/OsStep.vue'
 import { useVmsStore } from '../stores/vms'
 import { useWizardStore } from '../stores/wizard'
 
@@ -55,5 +56,23 @@ describe('ModeStep', () => {
     await flushPromises()
     expect(useWizardStore().arch).toBe('x86_64')
     expect(w.get('[data-test="mode-emulate"]').attributes('aria-checked')).toBe('true')
+  })
+})
+
+describe('OsStep', () => {
+  it('applies the preset for the picked OS and notes drivers for Windows', async () => {
+    const wizard = useWizardStore()
+    await wizard.chooseMode('virtualize')
+    const w = mount(OsStep)
+    expect(w.find('[data-test="windows-note"]').exists()).toBe(false)
+    await w.get('[data-test="os-linux"]').trigger('click')
+    await flushPromises()
+    expect(commands.vmPreset).toHaveBeenLastCalledWith('aarch64', 'linux')
+    expect(wizard.draft?.os).toBe('linux')
+    await w.get('[data-test="os-windows"]').trigger('click')
+    await flushPromises()
+    expect(wizard.draft?.os).toBe('windows')
+    expect(w.get('[data-test="windows-note"]').text()).toContain('virtio-win')
+    expect(w.get('[data-test="os-windows"]').attributes('aria-checked')).toBe('true')
   })
 })

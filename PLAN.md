@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.2.1 |
+| Last completed subtask | M4.2.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -469,7 +469,7 @@ Goal: users create and edit VMs entirely from the UI.
 ### M4.2 Wizard steps
 - [x] **M4.2.1** Virtualize or Emulate
   Two large cards: "Virtualize (fast, <host arch>)" and "Emulate (slower, other arch)"; sets `arch`.
-- [ ] **M4.2.2** Operating system
+- [x] **M4.2.2** Operating system
   Linux / Windows / Other cards; applies the matching preset; Windows shows a short drivers note.
 - [ ] **M4.2.3** Boot media
   Pick an ISO (file dialog) or "Import existing disk image"; firmware choice UEFI/BIOS on x86 only.
@@ -891,3 +891,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.1.1 · NewVmWizard.vue stepper: step list (numbers, done checks, optional marker, jump back), one pane per step slot, Back / Next / Create with Next blocked until the step is valid, Esc / backdrop / Cancel ask "Discard this VM?" when something was chosen (MDialog persistent dialogs now emit dismiss), navigation locked while creating; tests
 2026-12-23 · M4.1.2 · Pinia wizard store: one draft VmConfig seeded from the preset when the OS is picked (reseeded when the architecture changes, typed name kept), virtualize/emulate mapped onto the host arch, unique suggested name, default 64 GiB disk (or the preset's if larger), boot media / shared folder answers, per-step validity (host cores, 512 MiB–80 % memory, free space, name), start/close reset; tests
 2026-12-23 · M4.2.1 · wizard step 1: two large WizardChoice cards (radio semantics) — Virtualize <host arch> (hypervisor, tagged fast when native) and Emulate <other arch> (TCG, tagged slower) — set the draft's architecture; NewVmFlow wires the wizard store to the stepper; shared step styles; tests
+2026-12-23 · M4.2.2 · wizard step 2: Linux / Windows / Other cards with their OS marks; picking one applies the matching preset to the draft; Windows shows a short virtio-win drivers note (TPM/Secure Boot in M7); tests

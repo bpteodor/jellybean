@@ -8,6 +8,7 @@
     @update:open="(value: boolean) => (value ? null : close())"
   >
     <template #mode><ModeStep /></template>
+    <template #os><OsStep /></template>
   </NewVmWizard>
 </template>
 
@@ -17,11 +18,12 @@ import { mapActions, mapState } from 'pinia'
 import { useWizardStore, WIZARD_STEPS, type WizardStepId } from '../../stores/wizard'
 import NewVmWizard, { type WizardStep } from './NewVmWizard.vue'
 import ModeStep from './steps/ModeStep.vue'
+import OsStep from './steps/OsStep.vue'
 
 /** The New VM wizard wired to the `wizard` store. */
 export default defineComponent({
   name: 'NewVmFlow',
-  components: { ModeStep, NewVmWizard },
+  components: { ModeStep, NewVmWizard, OsStep },
   computed: {
     ...mapState(useWizardStore, ['open', 'step', 'dirty', 'valid']),
     steps(): WizardStep[] {
