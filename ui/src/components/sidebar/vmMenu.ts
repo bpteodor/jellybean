@@ -6,6 +6,7 @@ export type VmAction =
   | 'stop'
   | 'pause'
   | 'resume'
+  | 'console'
   | 'edit'
   | 'clone'
   | 'attachIso'
@@ -24,6 +25,7 @@ export function vmMenuItems(state: DotState): MenuItem[] {
     paused
       ? { id: 'resume', label: 'Resume' }
       : { id: 'pause', label: 'Pause', disabled: !running },
+    { id: 'console', label: 'Open Console', disabled: stopped },
     { id: 'sep1', separator: true },
     { id: 'edit', label: 'Edit Settings…', disabled: !stopped },
     { id: 'clone', label: 'Clone…', disabled: !stopped },

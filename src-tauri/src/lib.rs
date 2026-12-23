@@ -51,6 +51,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             serial::serial_tail,
             serial::serial_untail,
             windows::open_vm_settings,
+            windows::open_vm_console,
+            windows::console_access,
         ])
         .events(collect_events![
             vms::OpProgress,

@@ -5,6 +5,8 @@ export function isMac(): boolean {
 
 /** Label prefix of a VM's settings window (see `src-tauri/src/windows.rs`). */
 export const SETTINGS_WINDOW_PREFIX = 'settings-'
+/** Label prefix of a VM's console window (its screen). */
+export const CONSOLE_WINDOW_PREFIX = 'console-'
 
 interface TauriMetadata {
   __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } }
@@ -27,5 +29,12 @@ export function windowLabel(): string {
 export function settingsVmIdOf(label: string): string | null {
   return label.startsWith(SETTINGS_WINDOW_PREFIX)
     ? label.slice(SETTINGS_WINDOW_PREFIX.length) || null
+    : null
+}
+
+/** The VM a console window shows, from its label; null for other windows. */
+export function consoleVmIdOf(label: string): string | null {
+  return label.startsWith(CONSOLE_WINDOW_PREFIX)
+    ? label.slice(CONSOLE_WINDOW_PREFIX.length) || null
     : null
 }

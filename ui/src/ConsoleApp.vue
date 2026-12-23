@@ -1,0 +1,185 @@
+<template>
+  <div class="console" :class="`console--${archTone}`" data-test="console-window">
+    <header
+      class="console__titlebar"
+      :class="{ 'console__titlebar--mac': mac }"
+      data-tauri-drag-region
+    >
+      <OsIcon v-if="config" :os="config.os" :icon="config.icon" :size="20" />
+      <span class="console__name" data-tauri-drag-region data-test="console-name">
+        {{ config?.name ?? 'VM' }}
+      </span>
+      <span class="console__arch" data-tauri-drag-region>{{ archShort }}</span>
+      <span class="console__state" data-tauri-drag-region data-test="console-state">
+        {{ stateText }}
+      </span>
+      <span class="console__spacer" data-tauri-drag-region />
+    </header>
+
+    <main class="console__screen">
+      <p v-if="!loaded" class="console__message">Loading…</p>
+      <p v-else-if="!config" class="console__message" data-test="console-missing">
+        This VM is no longer in the library.
+      </p>
+      <div v-else-if="!active" class="console__message" data-test="console-stopped">
+        <p>{{ config.name }} is {{ stateText.toLowerCase() }}.</p>
+        <MButton variant="primary" data-test="console-start" @click="start">Start</MButton>
+      </div>
+      <p v-else-if="!config.display.vnc" class="console__message" data-test="console-headless">
+        {{ config.name }} runs without a screen. Turn on “Screen over VNC” in its Display settings
+        to see it here.
+      </p>
+      <p v-else class="console__message" data-test="console-screen">Waiting for the screen…</p>
+    </main>
+    <MToastStack />
+  </div>
+</template>
+
+<script lang="ts">
+import { defineComponent } from 'vue'
+import { mapState } from 'pinia'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import OsIcon from './components/art/OsIcon.vue'
+import MButton from './components/ui/MButton.vue'
+import MToastStack from './components/ui/MToastStack.vue'
+import { isMac } from './platform'
+import { isActive, useVmsStore, type VmConfig } from './stores/vms'
+import { runVmAction } from './vmActions'
+import { STATE_LABEL } from './vmState'
+
+/** A VM's console window: its screen under a title bar tinted with the architecture colour. */
+export default defineComponent({
+  name: 'ConsoleApp',
+  components: { OsIcon, MButton, MToastStack },
+  props: {
+    vmId: { type: String, required: true },
+  },
+  data() {
+    return { mac: isMac() }
+  },
+  computed: {
+    ...mapState(useVmsStore, ['loaded', 'entryOf', 'runOf']),
+    config(): VmConfig | null {
+      return this.entryOf(this.vmId)?.config ?? null
+    },
+    archTone(): 'arm' | 'x86' {
+      return this.config?.arch === 'x86_64' ? 'x86' : 'arm'
+    },
+    archShort(): string {
+      return this.config?.arch === 'x86_64' ? 'x86' : 'ARM'
+    },
+    runState() {
+      return this.runOf(this.vmId).state.state
+    },
+    active(): boolean {
+      return isActive(this.runState)
+    },
+    stateText(): string {
+      return STATE_LABEL[this.runState]
+    },
+  },
+  watch: {
+    'config.name': {
+      handler(name: string | undefined) {
+        if (name) this.setTitle(`${name} — Jellybean`)
+      },
+      immediate: true,
+    },
+  },
+  async mounted() {
+    const vms = useVmsStore()
+    void vms.subscribe()
+    await vms.ensureLoaded()
+  },
+  beforeUnmount() {
+    useVmsStore().unsubscribe()
+  },
+  methods: {
+    async start() {
+      if (this.config) await runVmAction('start', this.vmId, this.config.name)
+    },
+    setTitle(title: string) {
+      document.title = title
+      try {
+        void getCurrentWindow()
+          .setTitle(title)
+          .catch(() => {})
+      } catch {
+        // Not in Tauri (browser preview, tests).
+      }
+    },
+  },
+})
+</script>
+
+<style scoped>
+.console {
+  --tint: var(--accent-arm);
+  --tint-text: var(--accent-arm-text);
+
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #000;
+}
+.console--x86 {
+  --tint: var(--accent-x86);
+  --tint-text: var(--accent-x86-text);
+}
+.console__titlebar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-3);
+  background: var(--tint);
+  color: var(--tint-text);
+  font-size: var(--text-sm);
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Room for the traffic lights. */
+.console__titlebar--mac {
+  padding-left: 84px;
+}
+.console__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.console__arch {
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  font-size: var(--text-xs);
+  opacity: 0.85;
+}
+.console__state {
+  opacity: 0.85;
+}
+.console__spacer {
+  flex: 1;
+  align-self: stretch;
+}
+.console__screen {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.console__message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin: auto;
+  max-width: 420px;
+  color: #c9c9cf;
+  text-align: center;
+}
+.console__message p {
+  margin: 0;
+}
+</style>

@@ -105,6 +105,19 @@ export const useLayoutStore = defineStore('layout', {
         })
       }
     },
+    /** Opens the console window (the screen) of VM `id`, or brings it to the front. */
+    async openConsole(id: string | null) {
+      if (!id) return
+      try {
+        await call(commands.openVmConsole, id)
+      } catch (error) {
+        useToastsStore().push({
+          kind: 'error',
+          title: "Couldn't open the console",
+          message: toApiError(error).message,
+        })
+      }
+    },
     openClone(id: string | null) {
       this.cloneVmId = id
     },

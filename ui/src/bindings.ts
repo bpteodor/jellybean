@@ -104,6 +104,16 @@ export const commands = {
 	serialUntail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("serial_untail", { id }, options),
 	/** Opens the settings window of VM `id`, or brings it to the front when it is open. */
 	openVmSettings: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_vm_settings", { id }, options),
+	/**
+	 * Opens the console window of VM `id` (its screen), or brings it to the front.
+	 * It opens for a stopped VM too and shows the screen once the VM runs.
+	 */
+	openVmConsole: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_vm_console", { id }, options),
+	/**
+	 * The WebSocket port and this boot's password of VM `id`'s screen; `None` until the
+	 * VM runs with its screen ready. Only the VM's own console window gets it.
+	 */
+	consoleAccess: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ConsoleAccess | null>("console_access", { id }, options),
 };
 
 /** Events */
@@ -197,6 +207,14 @@ export type CommandPreview = {
 	args: string[],
 	/**  How the VM would run on this Mac. */
 	accel: AccelChoice,
+};
+
+/**  What the console window needs to open a running VM's screen. */
+export type ConsoleAccess = {
+	/**  The VNC-over-WebSocket port on 127.0.0.1. */
+	websocket: number,
+	/**  This boot's VNC password. */
+	password: string,
 };
 
 /**

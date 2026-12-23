@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+
+const commands = vi.hoisted(() => ({
+  listVms: vi.fn(),
+  vmDrives: vi.fn().mockResolvedValue([]),
+  getVmStates: vi.fn().mockResolvedValue([]),
+  startVm: vi.fn().mockResolvedValue(null),
+  consoleAccess: vi.fn().mockResolvedValue(null),
+}))
+const noop = vi.hoisted(() => ({ listen: vi.fn().mockResolvedValue(() => {}) }))
+const win = vi.hoisted(() => ({ setTitle: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => win }))
+vi.mock('../bindings', () => ({
+  commands,
+  events: { vmState: noop, vmSerial: noop, opProgress: noop, libraryChanged: noop },
+}))
+
+import ConsoleApp from '../ConsoleApp.vue'
+import { consoleVmIdOf } from '../platform'
+import { useVmsStore } from '../stores/vms'
+
+function entry(arch = 'x86_64', vnc = true) {
+  return {
+    path: '/l/a',
+    folder_name: 'Alpine',
+    error: null,
+    last_used: null,
+    config: {
+      schema_version: 1,
+      id: 'a',
+      name: 'Alpine',
+      arch,
+      os: 'linux',
+      notes: '',
+      icon: null,
+      system: {
+        machine: '',
+        cpu_model: 'max',
+        cores: 2,
+        memory_mib: 2048,
+        firmware: 'uefi',
+        accel_pref: 'auto',
+      },
+      drives: [],
+      display: { device: 'virtio-vga', vnc },
+      network: {
+        mode: 'user',
+        nic_model: 'virtio-net-pci',
+        mac: '52:54:00:00:00:01',
+        port_forwards: [],
+      },
+      shared_dirs: [],
+    },
+  }
+}
+
+async function mountConsole() {
+  const w = mount(ConsoleApp, { props: { vmId: 'a' } })
+  await flushPromises()
+  return w
+}
+
+describe('console window', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    commands.listVms.mockResolvedValue([entry()])
+    commands.startVm.mockClear()
+    win.setTitle.mockClear()
+  })
+
+  it('reads its VM from the window label', () => {
+    expect(consoleVmIdOf('console-1234')).toBe('1234')
+    expect(consoleVmIdOf('console-')).toBeNull()
+    expect(consoleVmIdOf('settings-1234')).toBeNull()
+    expect(consoleVmIdOf('main')).toBeNull()
+  })
+
+  it('titles the window and tints the bar by architecture', async () => {
+    const w = await mountConsole()
+    expect(w.find('[data-test="console-name"]').text()).toBe('Alpine')
+    expect(w.classes()).toContain('console--x86')
+    expect(win.setTitle).toHaveBeenCalledWith('Alpine — Jellybean')
+    expect(document.title).toBe('Alpine — Jellybean')
+
+    setActivePinia(createPinia())
+    commands.listVms.mockResolvedValue([entry('aarch64')])
+    const arm = await mountConsole()
+    expect(arm.classes()).toContain('console--arm')
+  })
+
+  it('offers Start while the VM is stopped', async () => {
+    const w = await mountConsole()
+    expect(w.find('[data-test="console-stopped"]').text()).toContain('Alpine is stopped.')
+    await w.find('[data-test="console-start"]').trigger('click')
+    expect(commands.startVm).toHaveBeenCalledWith('a')
+  })
+
+  it('explains a VM without a screen', async () => {
+    commands.listVms.mockResolvedValue([entry('x86_64', false)])
+    const w = await mountConsole()
+    useVmsStore().applyState({ id: 'a', state: { state: 'running' }, accel: null })
+    await flushPromises()
+    expect(w.find('[data-test="console-headless"]').exists()).toBe(true)
+    expect(w.find('[data-test="console-state"]').text()).toBe('Running')
+  })
+
+  it('shows a missing VM', async () => {
+    commands.listVms.mockResolvedValue([])
+    const w = await mountConsole()
+    expect(w.find('[data-test="console-missing"]').exists()).toBe(true)
+  })
+})

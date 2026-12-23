@@ -175,7 +175,13 @@ export default defineComponent({
     },
   },
   methods: {
-    ...mapActions(useLayoutStore, ['setVmSort', 'setVmQuery', 'openSettings', 'openClone']),
+    ...mapActions(useLayoutStore, [
+      'setVmSort',
+      'setVmQuery',
+      'openSettings',
+      'openConsole',
+      'openClone',
+    ]),
     select(row: VmRow) {
       if (row.id && row.id !== this.selectedId) void this.$router.push(`/vm/${row.id}`)
     },
@@ -250,6 +256,9 @@ export default defineComponent({
         case 'pause':
         case 'resume':
           await runVmAction(action, id, row.name)
+          break
+        case 'console':
+          await this.openConsole(id)
           break
         case 'edit':
           this.openSettings(id)

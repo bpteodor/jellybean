@@ -12,10 +12,10 @@ describe('vmMenuItems', () => {
     const whenStopped = ['start', 'edit', 'clone', 'attachIso', 'importDisk', 'finder', 'delete']
     expect(enabled('stopped')).toEqual(whenStopped)
     expect(enabled('crashed')).toEqual(whenStopped)
-    expect(enabled('running')).toEqual(['stop', 'pause', 'finder'])
-    expect(enabled('paused')).toEqual(['stop', 'resume', 'finder'])
-    expect(enabled('starting')).toEqual(['finder'])
-    expect(enabled('stopping')).toEqual(['finder'])
+    expect(enabled('running')).toEqual(['stop', 'pause', 'console', 'finder'])
+    expect(enabled('paused')).toEqual(['stop', 'resume', 'console', 'finder'])
+    expect(enabled('starting')).toEqual(['console', 'finder'])
+    expect(enabled('stopping')).toEqual(['console', 'finder'])
   })
 
   it('always lists the full set', () => {
@@ -24,6 +24,7 @@ describe('vmMenuItems', () => {
       'start',
       'stop',
       'pause',
+      'console',
       'sep1',
       'edit',
       'clone',

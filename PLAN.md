@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M5** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.1.3 |
+| Last completed subtask | M5.2.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -539,7 +539,7 @@ Goal: see and use the guest screen in an app window.
   Random password set through QMP `set_password` after start; handed to the console window only.
 
 ### M5.2 Console window
-- [ ] **M5.2.1** Window
+- [x] **M5.2.1** Window
   Tauri window per running VM, title "<name> — Jellybean", title bar tinted with the arch accent.
 - [ ] **M5.2.2** noVNC view
   `VncConsole.vue` (Options API) wraps noVNC `RFB`: connect in `mounted`, disconnect in `beforeUnmount`,
@@ -920,3 +920,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5.1.1 · console ports: a free VNC port (5900–5999) and a free WebSocket port on 127.0.0.1 picked at start for VMs with VNC on, skipping ports given to other running VMs; kept in the supervisor and run/console.json (re-read on adoption), never in vm.toml; cleared on exit; tests
 2026-12-23 · M5.1.2 · VNC args: VMs with VNC on get their display device (id video0; virtio-gpu-pci / virtio-vga when empty), a USB tablet on x86, and -vnc 127.0.0.1:<n>,websocket=127.0.0.1:<port>,password=on; headless VMs unchanged; ports reserved process-wide for 30 s and searched from a random display (fixes a start race); goldens updated, real QEMU accepts every preset with VNC, ARM/x86 boot tests still reach login on serial
 2026-12-23 · M5.1.3 · per-boot VNC password: once QMP is up (after a start or an adoption) the supervisor sets a random 8-character password with set_password and keeps it in memory; Supervisor::console_access gives the WebSocket port + password for the console window; tests incl. real QEMU (VNC offers password auth only; adoption sets a new password)
+2026-12-23 · M5.2.1 · console window: one per VM (label console-<id>, title '<name> — Jellybean'), overlay title bar drawn by the UI and tinted with the arch accent (ARM terracotta, x86 bark), name/arch/state; stopped VMs get a Start button, headless VMs an explanation; open_vm_console command + 'Open Console' in the VM menu; console_access only answers the VM's own console window; tests
