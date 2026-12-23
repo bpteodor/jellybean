@@ -48,6 +48,12 @@ scsi-cd,bus=scsi.0,id=dev-cd0
 ramfb,id=video0
 -vnc
 127.0.0.1:1,websocket=127.0.0.1:5701,password=on
+-chardev
+qemu-vdagent,id=vdagent,name=vdagent,clipboard=on
+-device
+virtio-serial-pci,id=vdagent-serial
+-device
+virtserialport,bus=vdagent-serial.0,chardev=vdagent,name=com.redhat.spice.0
 -netdev
 user,id=net0
 -device

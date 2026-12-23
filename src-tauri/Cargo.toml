@@ -23,6 +23,7 @@ specta-typescript.workspace = true
 tauri-specta.workspace = true
 uuid.workspace = true
 tokio.workspace = true
+tauri-plugin-clipboard-manager = "2"
 
 [dev-dependencies]
 tempfile.workspace = true

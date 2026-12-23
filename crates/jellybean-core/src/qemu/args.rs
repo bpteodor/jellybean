@@ -276,7 +276,8 @@ fn drives(a: &mut Args, vm: &VmConfig, buses: &mut Buses) -> Result<()> {
 }
 
 /// The screen: the display device from the config, an absolute pointer (USB tablet),
-/// and QEMU's VNC server on 127.0.0.1 with a WebSocket for the console window.
+/// QEMU's VNC server on 127.0.0.1 with a WebSocket for the console window, and a
+/// clipboard agent channel.
 /// `password=on` locks VNC until the app sets a per-boot password over QMP.
 ///
 /// Headless VMs (VNC off, or no ports) get none of this: `-display none` alone.
@@ -303,6 +304,17 @@ fn display(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext, buses: &mut Buses) 
             ports.vnc_display(),
             ports.websocket
         ),
+    );
+    // Clipboard sharing: QEMU's own vdagent on the SPICE agent port. A guest running
+    // spice-vdagent then shares text with the VNC client (the console window).
+    a.opt(
+        "-chardev",
+        "qemu-vdagent,id=vdagent,name=vdagent,clipboard=on",
+    );
+    a.opt("-device", "virtio-serial-pci,id=vdagent-serial");
+    a.opt(
+        "-device",
+        "virtserialport,bus=vdagent-serial.0,chardev=vdagent,name=com.redhat.spice.0",
     );
 }
 
@@ -786,6 +798,26 @@ pub(crate) mod tests {
             "{devices:?}"
         );
         assert!(value(&args, "-vnc").starts_with("127.0.0.1:1,"));
+    }
+
+    #[test]
+    fn screen_vms_get_a_clipboard_agent_port() {
+        let v = vm(Arch::Aarch64, OsKind::Linux);
+        let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        assert_eq!(
+            value(&args, "-chardev"),
+            "qemu-vdagent,id=vdagent,name=vdagent,clipboard=on"
+        );
+        let devices = all(&args, "-device");
+        assert!(devices.contains(&"virtio-serial-pci,id=vdagent-serial".to_owned()));
+        assert!(devices.contains(
+            &"virtserialport,bus=vdagent-serial.0,chardev=vdagent,name=com.redhat.spice.0"
+                .to_owned()
+        ));
+        let mut headless = v.clone();
+        headless.display.vnc = false;
+        let args = build_args(&headless, &ctx(Accel::Hvf)).unwrap();
+        assert!(!args.contains(&"-chardev".to_owned()));
     }
 
     #[test]

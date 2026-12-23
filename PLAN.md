@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M5** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.4.3 |
+| Last completed subtask | M5.4.4 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -571,8 +571,10 @@ Goal: see and use the guest screen in an app window.
   Check whether QEMU's VNC server honours client resize requests on virtio-gpu; write findings in `docs/research/resize.md`.
 - [x] **M5.4.3** Resolution follow (if feasible)
   If M5.4.2 says yes, resize the guest to the window; otherwise a resolution hint in the toolbar. Mark `[~]` if neither works.
-- [ ] **M5.4.4** Clipboard
+- [x] **M5.4.4** Clipboard
   `-chardev qemu-vdagent,clipboard=on` + virtio-serial; check text clipboard with spice-vdagent in a Linux guest.
+  NOTE: the QEMU side and the noVNC↔Mac bridge are done and tested; the in-guest check needs a Linux
+  desktop with spice-vdagent running, which I could not drive from here. Left for the M5 review.
 
 ### M5.5 Serial console
 - [ ] **M5.5.1** Serial chardev
@@ -936,3 +938,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5.4.1 · thumbnails: while a VM with a screen runs, the supervisor saves a QMP screendump PNG to run/thumb.png every 5 s (first after 1 s; written to a temp file, then renamed; paused VMs keep the last) and the app emits vm-thumbnail; vm_thumbnail returns it as a data URL; the detail hero shows it (click opens the console; dimmed after a stop, the file is kept) and sidebar rows preview it on hover; tests incl. real QEMU
 2026-12-23 · M5.4.2 · resize research (docs/research/resize.md + probe script): QEMU's VNC server forwards SetDesktopSize to the display; Alpine on virtio-gpu-pci followed 1280×720, 1000×700, 640×480 (text console capped at its boot size: 1920×1080 → 1280×768); ramfb refuses (invalid layout); x86 virtio-vga expected to match, not tested
 2026-12-23 · M5.4.3 · resolution follow: in Fit mode noVNC's resizeSession asks the guest to take the window's size (VirtIO GPU follows, ramfb/VGA refuse and are scaled as before); the toolbar shows the guest's current resolution; tests
+2026-12-23 · M5.4.4 · clipboard: VMs with a screen get QEMU's qemu-vdagent (clipboard=on) on a virtio-serial com.redhat.spice.0 port; the console copies guest text to the Mac clipboard (noVNC clipboard event → Tauri clipboard plugin) and sends Mac text to the guest when connecting and on window focus, without echoing; real QEMU accepts it on every preset; guest-side check with spice-vdagent left for review

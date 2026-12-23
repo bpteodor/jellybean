@@ -12,6 +12,7 @@
 import { defineComponent, markRaw, type PropType } from 'vue'
 import RFB from '@novnc/novnc'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { readText, writeText } from '@tauri-apps/plugin-clipboard-manager'
 import type { ScaleMode } from '../../stores/console'
 import { PointerCapture } from './pointerCapture'
 import { pressCombo, type Key } from './sendKeys'
@@ -63,6 +64,8 @@ export default defineComponent({
       closing: false,
       capture: null as PointerCapture | null,
       resolutionObserver: null as MutationObserver | null,
+      /** The text last passed between the clipboards, either way. */
+      lastClipboard: null as string | null,
     }
   },
   computed: {
@@ -98,9 +101,11 @@ export default defineComponent({
       ),
     )
     this.watchResolution()
+    window.addEventListener('focus', this.sendHostClipboard)
     this.connect()
   },
   beforeUnmount() {
+    window.removeEventListener('focus', this.sendHostClipboard)
     this.resolutionObserver?.disconnect()
     void this.capture?.stop()
     this.closing = true
@@ -117,6 +122,7 @@ export default defineComponent({
       rfb.addEventListener('disconnect', this.onDisconnect)
       rfb.addEventListener('credentialsrequired', this.onCredentials)
       rfb.addEventListener('securityfailure', this.onSecurityFailure)
+      rfb.addEventListener('clipboard', this.onGuestClipboard)
       this.rfb = rfb
     },
     /** Fit: ask the guest to take the window's size (VirtIO GPU does, see
@@ -151,6 +157,7 @@ export default defineComponent({
       rfb.removeEventListener('disconnect', this.onDisconnect)
       rfb.removeEventListener('credentialsrequired', this.onCredentials)
       rfb.removeEventListener('securityfailure', this.onSecurityFailure)
+      rfb.removeEventListener('clipboard', this.onGuestClipboard)
       try {
         rfb.disconnect()
       } catch {
@@ -173,6 +180,31 @@ export default defineComponent({
       this.attempt = 0
       this.setStatus('connected')
       this.rfb?.focus({ preventScroll: true })
+      void this.sendHostClipboard()
+    },
+    /** Text copied in the guest (needs spice-vdagent there) goes to the Mac clipboard. */
+    async onGuestClipboard(event: Event) {
+      const text = (event as CustomEvent<{ text: string }>).detail?.text
+      if (typeof text !== 'string' || text === this.lastClipboard) return
+      this.lastClipboard = text
+      try {
+        await writeText(text)
+      } catch {
+        // No clipboard access (tests, browser preview).
+      }
+    },
+    /** The Mac clipboard goes to the guest when the console gets focus. */
+    async sendHostClipboard() {
+      if (this.status !== 'connected' || !this.rfb) return
+      let text: string | null = null
+      try {
+        text = await readText()
+      } catch {
+        text = null // empty or not text
+      }
+      if (!text || text === this.lastClipboard) return
+      this.lastClipboard = text
+      this.rfb?.clipboardPasteFrom(text)
     },
     onDisconnect() {
       void this.capture?.stop()

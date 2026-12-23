@@ -13,6 +13,7 @@ interface FakeRfb extends EventTarget {
   sendCredentials: ReturnType<typeof vi.fn>
   sendKey: ReturnType<typeof vi.fn>
   focus: ReturnType<typeof vi.fn>
+  clipboardPasteFrom: ReturnType<typeof vi.fn>
   fire(name: string, detail?: unknown): void
 }
 vi.mock('@novnc/novnc', () => ({
@@ -27,6 +28,7 @@ vi.mock('@novnc/novnc', () => ({
     sendCredentials = vi.fn()
     sendKey = vi.fn()
     focus = vi.fn()
+    clipboardPasteFrom = vi.fn()
     constructor(target: HTMLElement, url: string, options: unknown) {
       super()
       target.appendChild(document.createElement('canvas'))
@@ -43,6 +45,9 @@ vi.mock('@novnc/novnc', () => ({
   },
 }))
 
+const clip = vi.hoisted(() => ({ readText: vi.fn(), writeText: vi.fn() }))
+vi.mock('@tauri-apps/plugin-clipboard-manager', () => clip)
+
 import VncConsole, { reconnectDelay } from '../components/console/VncConsole.vue'
 
 const last = () => rfbs[rfbs.length - 1]
@@ -53,6 +58,8 @@ function mountVnc(password = 'pw123456') {
 
 describe('VncConsole', () => {
   beforeEach(() => {
+    clip.readText.mockReset().mockResolvedValue('')
+    clip.writeText.mockReset().mockResolvedValue(undefined)
     rfbs.length = 0
     vi.useFakeTimers()
   })
@@ -146,6 +153,34 @@ describe('VncConsole', () => {
     canvas.height = 720
     await new Promise((r) => setTimeout(r, 0))
     expect(w.emitted('resolution')?.at(-1)).toEqual([{ width: 1280, height: 720 }])
+  })
+
+  it('shares text between the guest and the Mac clipboard', async () => {
+    clip.readText.mockResolvedValue('from the mac')
+    const w = mountVnc()
+    // Connected: the Mac clipboard goes to the guest.
+    last().fire('connect')
+    await flushPromises()
+    expect(last().clipboardPasteFrom).toHaveBeenCalledWith('from the mac')
+    // Unchanged on focus: not sent again.
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(last().clipboardPasteFrom).toHaveBeenCalledTimes(1)
+    // Copied in the guest: onto the Mac clipboard.
+    last().fire('clipboard', { text: 'from the guest' })
+    await flushPromises()
+    expect(clip.writeText).toHaveBeenCalledWith('from the guest')
+    // That text coming back on focus is not echoed to the guest.
+    clip.readText.mockResolvedValue('from the guest')
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(last().clipboardPasteFrom).toHaveBeenCalledTimes(1)
+    // New Mac text on focus is.
+    clip.readText.mockResolvedValue('newer')
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(last().clipboardPasteFrom).toHaveBeenLastCalledWith('newer')
+    w.unmount()
   })
 
   it('disconnects for good when unmounted', () => {
