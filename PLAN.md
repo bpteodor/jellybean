@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M9** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M9.2.2 |
+| Last completed subtask | M9.2.3 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -795,7 +795,7 @@ Goal: an installable app.
   NOTE: the icon is the Bran.Tech one from M3.fix.10 (no nested dolls since the rename).
 - [x] **M9.2.2** DMG build
   `npm run tauri build` produces a `.dmg`; document the steps.
-- [ ] **M9.2.3** Hypervisor entitlement
+- [x] **M9.2.3** Hypervisor entitlement
   Make sure the QEMU process can use HVF (`com.apple.security.hypervisor`); test outside the dev environment.
 - [ ] **M9.2.4** Signing & notarisation
   Script for signing + notarisation; needs the user's Apple Developer account — stop and ask for credentials setup.
@@ -1042,3 +1042,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M9.1.2 · user chose Homebrew QEMU for v0.1: decision recorded, README Requirements say Jellybean ships no QEMU and how to get Homebrew + QEMU on a clean Mac; bundled search slot left empty
 2026-12-23 · M9.2.1 · bundle metadata: version comes from Cargo (dropped from tauri.conf.json; test keeps package.json in step), id dev.jellybean.app, publisher, copyright, DeveloperTool category, descriptions, macOS 13.0 minimum; icon stays the M3.fix.10 artwork; fixed a flaky vmnet test (stale socket now a datagram file, an inherited listener fd could still accept)
 2026-12-23 · M9.2.2 · scripts/build-dmg.sh: `tauri build --bundles app,dmg` + signature check; ad-hoc signing (signingIdentity "-", hardened runtime); DMG 5.9 MB with app + Applications link; Info.plist checked (0.1.0, dev.jellybean.app, macOS 13.0); release app launched; README "Building the app and DMG" incl. Open Anyway for the unverified-developer prompt
+2026-12-23 · M9.2.3 · HVF needs the entitlement on QEMU (Homebrew has it), not on the app; boot_alpine signed like the release app (ad hoc, hardened runtime, no entitlements) booted aarch64 Alpine with hvf to login in 11 s; notes in docs/decisions/qemu-distribution.md

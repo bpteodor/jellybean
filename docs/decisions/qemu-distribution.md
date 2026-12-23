@@ -103,3 +103,25 @@ is worth doing once Jellybean has users who don't have Homebrew.
 
 - [x] A / C: require Homebrew QEMU for v0.1 (chosen by the user)
 - [ ] B: bundle QEMU in the app
+
+## Hypervisor entitlement (M9.2.3)
+
+macOS checks `com.apple.security.hypervisor` on the process that creates the VM, which is
+`qemu-system-*`, not Jellybean. Homebrew's emulators carry that entitlement in their ad hoc
+signature:
+
+```sh
+codesign -d --entitlements - "$(brew --prefix qemu)/bin/qemu-system-aarch64"
+```
+
+Jellybean.app itself needs **no entitlements**. It is not sandboxed, and a child process gets
+its own entitlements, not the parent's.
+
+Checked on 2026-12-23 outside the dev setup. The `boot_alpine` test binary was signed the same
+way as the release app (`codesign -s - -o runtime`, no entitlements). It started Homebrew QEMU
+11.2.0 with `accel=hvf` and the Alpine aarch64 ISO reached `login:` in 11 s. The release
+`Jellybean.app` from `scripts/build-dmg.sh` also launches. A VM started by clicking in that app
+is step 3 of the M9 review.
+
+If QEMU is ever bundled (option B), each `qemu-system-*` must be re-signed with our identity, the
+hardened runtime and an entitlements file containing `com.apple.security.hypervisor`.
