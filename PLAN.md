@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M9** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M8.5.1 |
+| Last completed subtask | M9.1.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -783,7 +783,7 @@ Goal: an installable app.
 🧪 **Testable result:** a `.dmg` you install on a clean macOS user account, then create and run a VM by following only the README.
 
 ### M9.1 QEMU distribution
-- [ ] **M9.1.1** Decision doc
+- [x] **M9.1.1** Decision doc
   `docs/decisions/qemu-distribution.md`: require Homebrew vs bundle QEMU (size, licence GPL-2.0, updates, signing). User decides.
 - [ ] **M9.1.2** Implement the decision
   If bundling: build/copy QEMU + firmware into the app resources and point detection at it first.
@@ -1035,3 +1035,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M8.5.1 · README: Exporting and importing VMs, Preferences, Keyboard shortcuts, Troubleshooting written and their 🚧 markers removed; main window (Import button, menu bar, palette, Logs tab, setup checklist), QEMU folder in Preferences, storage location, `npm run e2e`
 2026-12-23 · M8 COMPLETE · review in docs/reviews/M8.md; fixed while reviewing: first-run home layout, wrapped log lines, palette double focus ring, two-column shortcuts dialog
 2026-12-23 · M9 START · M8 approved by the user in chat ("M8 REVIEW — approved by user"; PLAN box left for the user to tick)
+2026-12-23 · M9.1.1 · docs/decisions/qemu-distribution.md: Homebrew vs bundled QEMU with measured sizes (2 emulators + qemu-img 60 MB / 9.6 MB gz, firmware 72 MB / 6.3 MB gz, ~+30–40 MB DMG), GPL/LGPL source duties, signing and update trade-offs; recommends Homebrew for v0.1; waiting for the user's choice
