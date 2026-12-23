@@ -6,6 +6,7 @@ interface FakeRfb extends EventTarget {
   url: string
   options: { credentials?: { password?: string } }
   scaleViewport: boolean
+  resizeSession: boolean
   background: string
   disconnected: boolean
   disconnect(): void
@@ -19,13 +20,16 @@ vi.mock('@novnc/novnc', () => ({
     url: string
     options: unknown
     scaleViewport = false
+    resizeSession = false
+    clipViewport = false
     background = ''
     disconnected = false
     sendCredentials = vi.fn()
     sendKey = vi.fn()
     focus = vi.fn()
-    constructor(_target: HTMLElement, url: string, options: unknown) {
+    constructor(target: HTMLElement, url: string, options: unknown) {
       super()
+      target.appendChild(document.createElement('canvas'))
       this.url = url
       this.options = options
       rfbs.push(this as unknown as FakeRfb)
@@ -110,11 +114,13 @@ describe('VncConsole', () => {
     expect(last().options.credentials?.password).toBe('newpass1')
   })
 
-  it('scales to fit or shows 1:1', async () => {
+  it('fits (asking the guest to resize) or shows 1:1', async () => {
     const w = mountVnc()
     expect(last().scaleViewport).toBe(true)
+    expect(last().resizeSession).toBe(true)
     await w.setProps({ scale: 'actual' })
     expect(last().scaleViewport).toBe(false)
+    expect(last().resizeSession).toBe(false)
     expect(rfbs).toHaveLength(1)
   })
 
@@ -130,6 +136,16 @@ describe('VncConsole', () => {
       [0xff09, 'Tab', false],
       [0xffe9, 'AltLeft', false],
     ])
+  })
+
+  it('reports the guest resolution when the canvas changes size', async () => {
+    vi.useRealTimers()
+    const w = mountVnc()
+    const canvas = w.find('canvas').element as HTMLCanvasElement
+    canvas.width = 1280
+    canvas.height = 720
+    await new Promise((r) => setTimeout(r, 0))
+    expect(w.emitted('resolution')?.at(-1)).toEqual([{ width: 1280, height: 720 }])
   })
 
   it('disconnects for good when unmounted', () => {

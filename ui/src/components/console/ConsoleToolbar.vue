@@ -73,6 +73,14 @@
       <MousePointer2 :size="16" />
     </MIconButton>
     <span class="console-toolbar__sep" aria-hidden="true" />
+    <span
+      v-if="resolution"
+      class="console-toolbar__resolution"
+      :title="resolutionTitle"
+      data-test="resolution"
+    >
+      {{ resolution }}
+    </span>
     <div class="console-toolbar__group" role="group" aria-label="Scaling">
       <MIconButton
         label="Fit to window"
@@ -202,6 +210,8 @@ export default defineComponent({
     screen: { type: Boolean, default: false },
     /** The mouse is captured by the screen. */
     captured: { type: Boolean, default: false },
+    /** The guest's screen size, e.g. "1280×720" (empty while unknown). */
+    resolution: { type: String, default: '' },
   },
   emits: {
     ctrlAltDel: () => true,
@@ -221,6 +231,11 @@ export default defineComponent({
     ...mapState(useConsoleStore, ['scale', 'fullscreen']),
     active(): boolean {
       return isActive(this.state)
+    },
+    resolutionTitle(): string {
+      return this.scale === 'fit'
+        ? 'Guest resolution. In Fit mode the guest follows the window when its display can (VirtIO GPU).'
+        : 'Guest resolution'
     },
     keyItems(): MenuItem[] {
       return KEY_COMBOS.map((c) => ({ id: c.id, label: c.label }))
@@ -331,6 +346,13 @@ export default defineComponent({
   background: rgb(0 0 0 / 22%);
   font-size: var(--text-xs);
   font-weight: 600;
+  white-space: nowrap;
+}
+.console-toolbar__resolution {
+  margin-right: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  opacity: 0.85;
   white-space: nowrap;
 }
 .console-toolbar__text {

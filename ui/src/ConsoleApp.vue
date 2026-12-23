@@ -30,6 +30,7 @@
         :state="runState"
         :screen="screenConnected"
         :captured="captured"
+        :resolution="screenConnected ? resolution : ''"
         @ctrl-alt-del="sendCtrlAltDel"
         @capture="captureMouse"
         @send-keys="sendKeys"
@@ -59,6 +60,7 @@
         @auth-failed="onAuthFailed"
         @status="vncStatus = $event"
         @captured="captured = $event"
+        @resolution="resolution = `${$event.width}×${$event.height}`"
       />
       <p v-else class="console__message" data-test="console-waiting">Waiting for the screen…</p>
     </main>
@@ -128,6 +130,7 @@ export default defineComponent({
       barShown: false,
       askingClose: false,
       captured: false,
+      resolution: '',
       closing: false,
       unlistenClose: null as null | (() => void),
     }

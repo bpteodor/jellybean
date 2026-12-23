@@ -51,6 +51,8 @@ export default defineComponent({
     authFailed: () => true,
     /** Mouse capture started or ended. */
     captured: (on: boolean) => typeof on === 'boolean',
+    /** The guest's screen size changed. */
+    resolution: (size: { width: number; height: number }) => size.width > 0,
   },
   data() {
     return {
@@ -60,6 +62,7 @@ export default defineComponent({
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
       closing: false,
       capture: null as PointerCapture | null,
+      resolutionObserver: null as MutationObserver | null,
     }
   },
   computed: {
@@ -94,9 +97,11 @@ export default defineComponent({
         grabCursor,
       ),
     )
+    this.watchResolution()
     this.connect()
   },
   beforeUnmount() {
+    this.resolutionObserver?.disconnect()
     void this.capture?.stop()
     this.closing = true
     clearTimeout(this.timer)
@@ -114,9 +119,28 @@ export default defineComponent({
       rfb.addEventListener('securityfailure', this.onSecurityFailure)
       this.rfb = rfb
     },
+    /** Fit: ask the guest to take the window's size (VirtIO GPU does, see
+     * docs/research/resize.md) and scale whatever difference remains. 1:1: neither. */
     applyScale(rfb: RFB) {
       rfb.clipViewport = false
       rfb.scaleViewport = this.scale === 'fit'
+      rfb.resizeSession = this.scale === 'fit'
+    },
+    /** Reports the guest's screen size whenever noVNC resizes its canvas. */
+    watchResolution() {
+      const screen = this.$refs.screen as HTMLElement
+      const report = () => {
+        const canvas = screen.querySelector('canvas')
+        if (canvas && canvas.width > 0 && canvas.height > 0)
+          this.$emit('resolution', { width: canvas.width, height: canvas.height })
+      }
+      this.resolutionObserver = new MutationObserver(report)
+      this.resolutionObserver.observe(screen, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['width', 'height'],
+      })
     },
     /** Disconnects without reconnecting. */
     drop() {

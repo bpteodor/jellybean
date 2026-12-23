@@ -121,6 +121,14 @@ describe('console toolbar', () => {
     w.unmount()
   })
 
+  it('shows the guest resolution when known', async () => {
+    const w = mountBar()
+    expect(w.find('[data-test="resolution"]').exists()).toBe(false)
+    await w.setProps({ resolution: '1280×720' })
+    expect(w.find('[data-test="resolution"]').text()).toBe('1280×720')
+    w.unmount()
+  })
+
   it('opens the settings window', async () => {
     const w = mountBar()
     await w.find('[data-test="console-settings"]').trigger('click')
