@@ -64,6 +64,7 @@ pub async fn get_vm(state: State<'_, AppState>, id: Uuid) -> Result<VmEntry> {
 pub fn vm_preset(arch: Arch, os: OsKind) -> VmPreset {
     let mut config = preset(arch, os);
     fit_to_firmware(&mut config, &tools().firmware);
+    crate::prefs::current().apply_defaults(&mut config);
     VmPreset {
         config,
         disk_gib: default_disk_gib(os),
@@ -564,7 +565,12 @@ pub(crate) fn tools() -> Tools {
 }
 
 pub(crate) fn limits(lib: &Library) -> HostLimits {
-    let r = host_resources(lib.root());
+    limits_for(lib.root())
+}
+
+/// Cores and memory of this Mac; `root` is where free disk space is measured.
+pub(crate) fn limits_for(root: &std::path::Path) -> HostLimits {
+    let r = host_resources(root);
     HostLimits {
         cpus: r.cpu_count,
         memory_mib: r.memory_mib,

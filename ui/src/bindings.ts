@@ -13,6 +13,21 @@ export const commands = {
 	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
 	/** Detects QEMU, accelerators, firmware and host resources. */
 	hostInfo: (options?: InvokeOptions) => __TAURI_INVOKE<HostInfo_Serialize>("host_info", undefined, options),
+	getPreferences: (options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("get_preferences", undefined, options),
+	/**
+	 * Checks and saves `prefs`. The library folder only changes through
+	 * [`move_library`], so the one given here is ignored.
+	 */
+	setPreferences: (prefs: Preferences_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("set_preferences", { prefs }, options),
+	/** The default library folder, for "Move back to the default". */
+	defaultLibraryDir: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("default_library_dir", undefined, options),
+	/** What moving the library to `to` would do (errors say why it can't). */
+	planLibraryMove: (to: string, options?: InvokeOptions) => __TAURI_INVOKE<LibraryMovePlan>("plan_library_move", { to }, options),
+	/**
+	 * Moves every VM to `to` and makes it the library. The VMs must be stopped. Sends
+	 * `op-progress` for `op_id`.
+	 */
+	moveLibrary: (opId: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("move_library", { opId, to }, options),
 	/** Every VM in the library, sorted by name. Broken bundles are included with an error. */
 	listVms: (options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize[]>("list_vms", undefined, options),
 	getVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("get_vm", { id }, options),
@@ -175,6 +190,7 @@ export const commands = {
 export const events = {
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	opProgress: makeEvent<OpProgress, OpProgress>("op-progress"),
+	preferencesChanged: makeEvent<PreferencesChanged_Serialize, PreferencesChanged_Deserialize>("preferences-changed"),
 	showVmSettings: makeEvent<ShowVmSettings, ShowVmSettings>("show-vm-settings"),
 	vmMedia: makeEvent<VmMedia_Serialize, VmMedia_Deserialize>("vm-media"),
 	vmSerial: makeEvent<VmSerial, VmSerial>("vm-serial"),
@@ -316,6 +332,12 @@ export type DiskInfo_Deserialize = {
 } & {
 	/**  The backing file as written in the image, if it has one. */
 	"backing-filename"?: string | null,
+}) & ({
+	/**  The backing file's format, if it has one. */
+	backing_format?: string | null,
+} & {
+	/**  The backing file's format, if it has one. */
+	"backing-filename-format"?: string | null,
 });
 
 /**
@@ -332,6 +354,8 @@ export type DiskInfo_Serialize = {
 	actual_size: number | null,
 	/**  The backing file as written in the image, if it has one. */
 	backing_file: string | null,
+	/**  The backing file's format, if it has one. */
+	backing_format: string | null,
 };
 
 /**  Where a new VM's main disk comes from. */
@@ -613,6 +637,14 @@ export type LibraryChanged = {
 	from: string,
 };
 
+/**  What moving the library would do, for the confirmation. */
+export type LibraryMovePlan = {
+	vms: number,
+	bytes: number | null,
+	/**  Same disk: the move is instant. Otherwise every VM is copied. */
+	same_volume: boolean,
+};
+
 /**  One removable drive of a running VM. */
 export type MediaState = MediaState_Serialize | MediaState_Deserialize;
 
@@ -710,6 +742,48 @@ export type PortForward_Serialize = {
 	protocol: Protocol,
 	host_port: number,
 	guest_port: number,
+};
+
+/**  Everything the Preferences window sets. */
+export type Preferences = Preferences_Serialize | Preferences_Deserialize;
+
+/**  The preferences changed: every window applies them (the theme, mostly). */
+export type PreferencesChanged = PreferencesChanged_Serialize | PreferencesChanged_Deserialize;
+
+/**  The preferences changed: every window applies them (the theme, mostly). */
+export type PreferencesChanged_Deserialize = {
+	prefs: Preferences_Deserialize,
+};
+
+/**  The preferences changed: every window applies them (the theme, mostly). */
+export type PreferencesChanged_Serialize = {
+	prefs: Preferences_Serialize,
+};
+
+/**  Everything the Preferences window sets. */
+export type Preferences_Deserialize = {
+	/**  A folder with `qemu-system-*` and `qemu-img`, searched before `PATH` and Homebrew. */
+	qemu_dir?: string | null,
+	/**  Where the VMs live; `None` is the default library folder. */
+	library_dir?: string | null,
+	/**  Cores for new VMs instead of the preset's. */
+	default_cores?: number | null,
+	/**  Memory for new VMs instead of the preset's, in MiB. */
+	default_memory_mib?: number | null,
+	theme?: Theme,
+};
+
+/**  Everything the Preferences window sets. */
+export type Preferences_Serialize = {
+	/**  A folder with `qemu-system-*` and `qemu-img`, searched before `PATH` and Homebrew. */
+	qemu_dir: string | null,
+	/**  Where the VMs live; `None` is the default library folder. */
+	library_dir: string | null,
+	/**  Cores for new VMs instead of the preset's. */
+	default_cores: number | null,
+	/**  Memory for new VMs instead of the preset's, in MiB. */
+	default_memory_mib: number | null,
+	theme: Theme,
 };
 
 export type Protocol = "tcp" | "udp";
@@ -838,6 +912,11 @@ export type SystemConfig_Serialize = {
 	/**  Boot with the Secure Boot build of the UEFI firmware (UEFI only). */
 	secure_boot: boolean,
 };
+
+/**  The app's colour scheme. */
+export type Theme = 
+/**  Follow macOS (light or dark). */
+"system" | "light" | "dark";
 
 /**  One virtual machine. */
 export type VmConfig = VmConfig_Serialize | VmConfig_Deserialize;

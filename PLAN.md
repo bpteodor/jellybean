@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M8** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M7.4.1 |
+| Last completed subtask | M8.1.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -733,8 +733,9 @@ Goal: a comfortable everyday app.
 🧪 **Testable result:** preferences that persist, export/import round-trip of a VM, ⌘K command palette, native menus, log viewer, and first-run onboarding when QEMU is missing.
 
 ### M8.1 Preferences
-- [ ] **M8.1.1** Preferences window
+- [x] **M8.1.1** Preferences window
   QEMU path override, library location (with move), default cores/memory, theme override.
+  NOTE: built as a dialog in the main window (⌘, or the sidebar's Preferences), like VM settings became a tab in M6 rather than a window.
 - [ ] **M8.1.2** Behaviour settings
   On quit (ask/shutdown/keep running), shutdown timeout, log retention count.
 
@@ -1017,3 +1018,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M7.4.1 · README: Installing Windows (swtpm, TPM, Secure Boot setup mode, drivers ISO, devices), Choosing native vs emulated, Host dialog optional tools, CPU model, Boot tab Security, IDE interface; M7 markers removed
 2026-12-23 · M7 COMPLETE
 2026-12-23 · M8 START · M7 approved by the user in chat ("continue with M8"; Windows left untested, M7.3.3 stays blocked; PLAN boxes left for the user to tick)
+2026-12-23 · M8.1.1 · Preferences (⌘,): theme, default cores/memory for new VMs (Windows minimums kept), QEMU folder override with re-detection, library move (rename on the same disk, copy-then-delete across disks with rollback, linked clones rebased) stored in preferences.toml; fixed the flaky port-forward test

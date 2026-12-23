@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use jellybean_core::runner::Supervisor;
-use jellybean_core::{paths, Error, Library, Result};
+use jellybean_core::{Error, Library, Result};
 
 /// State shared by all commands. Cheap to clone (it is an `Arc`).
 #[derive(Clone, Default)]
@@ -45,6 +45,11 @@ impl AppState {
             .map_err(|e| Error::Busy(format!("A background task failed: {e}")))?
     }
 
+    /// Opens the library again on next use (its folder moved).
+    pub fn reopen_library(&self) {
+        *self.library.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    }
+
     /// Runs `f` with the library on the current thread, holding the lock.
     pub fn run_blocking<T>(&self, f: impl FnOnce(&Library) -> Result<T>) -> Result<T> {
         let mut guard = self
@@ -54,9 +59,7 @@ impl AppState {
         if guard.is_none() {
             let lib = match &self.root {
                 Some(root) => Library::open(root.clone())?,
-                None => Library::open(paths::default_library_dir().ok_or_else(|| {
-                    Error::NotFound("No home directory to put the VM library in.".into())
-                })?)?,
+                None => Library::open(crate::prefs::library_dir()?)?,
             };
             *guard = Some(lib);
         }

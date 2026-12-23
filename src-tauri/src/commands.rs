@@ -3,10 +3,10 @@
 use std::path::PathBuf;
 
 use jellybean_core::host::{HostInfo, SearchPaths};
-use jellybean_core::{paths, Error, Result};
+use jellybean_core::{Error, Result};
 
-/// Environment variable naming a directory with QEMU binaries to use first
-/// (stand-in for the Preferences setting planned in M8).
+/// Environment variable naming a directory with QEMU binaries to use first. It
+/// wins over the Preferences setting (handy for development).
 pub const QEMU_DIR_ENV: &str = "JELLYBEAN_QEMU_DIR";
 
 /// The app's version, from Cargo.
@@ -24,13 +24,16 @@ pub async fn host_info() -> Result<HostInfo> {
 }
 
 pub(crate) fn detect_host() -> HostInfo {
-    let library = paths::default_library_dir().unwrap_or_else(std::env::temp_dir);
+    let library = crate::prefs::library_dir().unwrap_or_else(|_| std::env::temp_dir());
     HostInfo::detect(&search_paths(), &library)
 }
 
-/// Where to look for QEMU: `$JELLYBEAN_QEMU_DIR`, then `PATH` and Homebrew.
+/// Where to look for QEMU: `$JELLYBEAN_QEMU_DIR` or the Preferences' QEMU folder,
+/// then `PATH` and Homebrew.
 pub(crate) fn search_paths() -> SearchPaths {
-    let user_override = std::env::var_os(QEMU_DIR_ENV).map(PathBuf::from);
+    let user_override = std::env::var_os(QEMU_DIR_ENV)
+        .map(PathBuf::from)
+        .or_else(|| crate::prefs::current().qemu_dir);
     // Bundled QEMU is decided in M9; until then there is none.
     SearchPaths::from_env(user_override, None)
 }

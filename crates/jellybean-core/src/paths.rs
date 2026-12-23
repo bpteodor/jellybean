@@ -8,6 +8,13 @@ pub fn default_library_dir() -> Option<PathBuf> {
     directories::BaseDirs::new().map(|d| d.data_dir().join("Jellybean").join("VMs"))
 }
 
+/// The preferences file: `~/Library/Application Support/Jellybean/preferences.toml`
+/// on macOS. It sits next to the default library, not in it, so moving the library
+/// leaves it in place.
+pub fn preferences_file() -> Option<PathBuf> {
+    directories::BaseDirs::new().map(|d| d.data_dir().join("Jellybean").join("preferences.toml"))
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

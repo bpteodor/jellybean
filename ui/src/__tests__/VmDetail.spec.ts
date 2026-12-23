@@ -178,6 +178,7 @@ describe('VmDetailView', () => {
           virtual_size: 21474836480,
           actual_size: 1073741824,
           backing_file: null,
+          backing_format: null,
         },
       },
     ])

@@ -75,6 +75,7 @@ export const useLayoutStore = defineStore('layout', {
     pendingVmPage: null as string | null,
     /** App-level dialogs. */
     hostOpen: false,
+    prefsOpen: false,
     /** The VM the Clone dialog copies (null = closed). */
     cloneVmId: null as string | null,
   }),
@@ -171,6 +172,9 @@ export const useLayoutStore = defineStore('layout', {
     },
     openHost(open = true) {
       this.hostOpen = open
+    },
+    openPrefs(open = true) {
+      this.prefsOpen = open
     },
     toggleOverlay(open?: boolean) {
       this.overlayOpen = open ?? !this.overlayOpen

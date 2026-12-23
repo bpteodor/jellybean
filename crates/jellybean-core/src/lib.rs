@@ -8,6 +8,7 @@ pub mod error;
 pub mod host;
 pub mod library;
 pub mod paths;
+pub mod prefs;
 pub mod qemu;
 pub mod runner;
 pub mod snapshot;

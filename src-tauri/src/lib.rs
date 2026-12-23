@@ -1,6 +1,7 @@
 //! Jellybean Tauri application: window setup and IPC commands.
 
 pub mod commands;
+pub mod prefs;
 pub mod quit;
 pub mod runner;
 pub mod serial;
@@ -24,6 +25,11 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         .commands(collect_commands![
             commands::app_version,
             commands::host_info,
+            prefs::get_preferences,
+            prefs::set_preferences,
+            prefs::default_library_dir,
+            prefs::plan_library_move,
+            prefs::move_library,
             vms::list_vms,
             vms::get_vm,
             vms::vm_preset,
@@ -72,6 +78,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         .events(collect_events![
             vms::OpProgress,
             vms::LibraryChanged,
+            prefs::PreferencesChanged,
             runner::VmStateChanged,
             runner::VmThumbnail,
             runner::VmMedia,

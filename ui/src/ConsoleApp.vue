@@ -135,6 +135,7 @@ import { useConsoleStore } from './stores/console'
 import { isActive, useVmsStore, type VmConfig } from './stores/vms'
 import { runVmAction } from './vmActions'
 import { STATE_LABEL } from './vmState'
+import { usePrefsStore } from './stores/prefs'
 
 type ConsoleView = 'screen' | 'terminal'
 
@@ -243,6 +244,8 @@ export default defineComponent({
   },
   created() {
     useConsoleStore().load(this.vmId)
+    // The theme chosen in Preferences.
+    void usePrefsStore().init()
   },
   async mounted() {
     if (this.fullscreen) void this.applyFullscreen(true)

@@ -202,10 +202,16 @@ mod tests {
         let busy = tcp.local_addr().unwrap().port();
         let udp = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let busy_udp = udp.local_addr().unwrap().port();
-        let free = {
-            let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-            l.local_addr().unwrap().port()
-        };
+        // A port free for both TCP and UDP (other tests bind random ports too).
+        let free = (0..100)
+            .find_map(|_| {
+                let t = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).ok()?;
+                let port = t.local_addr().ok()?.port();
+                UdpSocket::bind((Ipv4Addr::LOCALHOST, port))
+                    .ok()
+                    .map(|_| port)
+            })
+            .expect("a port free for TCP and UDP");
         check_forwards(&net(&[])).unwrap();
         check_forwards(&net(&[(Protocol::Tcp, free), (Protocol::Udp, free)])).unwrap();
         let err = check_forwards(&net(&[(Protocol::Tcp, busy)])).unwrap_err();

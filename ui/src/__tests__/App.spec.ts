@@ -61,6 +61,17 @@ describe('App', () => {
     await wrapper.get('[data-test="about-host"]').trigger('click')
     await flushPromises()
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('About this host')
+    useLayoutStore(pinia).openHost(false)
+    await flushPromises()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true }))
+    await flushPromises()
+    expect(useLayoutStore(pinia).prefsOpen).toBe(true)
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Preferences')
+    useLayoutStore(pinia).openPrefs(false)
+    await flushPromises()
+    await wrapper.get('[data-test="open-prefs"]').trigger('click')
+    expect(useLayoutStore(pinia).prefsOpen).toBe(true)
     wrapper.unmount()
   })
 

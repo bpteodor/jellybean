@@ -26,6 +26,10 @@
       </nav>
       <OpsIndicator />
       <footer class="sidebar__footer">
+        <button type="button" class="sidebar__about" data-test="open-prefs" @click="openPrefs()">
+          <SlidersHorizontal aria-hidden="true" />
+          Preferences
+        </button>
         <button type="button" class="sidebar__about" data-test="about-host" @click="openHost()">
           <Info aria-hidden="true" />
           About this host
@@ -75,6 +79,7 @@
     <NewVmFlow />
     <CloneDialog />
     <HostDialog :open="hostOpen" @update:open="openHost" />
+    <PreferencesDialog :open="prefsOpen" @update:open="openPrefs" />
     <MToastStack />
   </div>
 </template>
@@ -90,7 +95,9 @@ import VmSidebarList from './components/sidebar/VmSidebarList.vue'
 import { useVmsStore } from './stores/vms'
 import { useStatsStore } from './stores/stats'
 import MIconButton from './components/ui/MIconButton.vue'
-import { Info, PanelLeft } from 'lucide-vue-next'
+import { Info, PanelLeft, SlidersHorizontal } from 'lucide-vue-next'
+import PreferencesDialog from './components/prefs/PreferencesDialog.vue'
+import { usePrefsStore } from './stores/prefs'
 import HostDialog from './components/shell/HostDialog.vue'
 import NewVmFlow from './components/wizard/NewVmFlow.vue'
 import CloneDialog from './components/shell/CloneDialog.vue'
@@ -122,7 +129,9 @@ export default defineComponent({
     CloneDialog,
     OpsIndicator,
     PanelLeft,
+    PreferencesDialog,
     SidebarResizer,
+    SlidersHorizontal,
     VmSidebarList,
   },
   data() {
@@ -143,6 +152,7 @@ export default defineComponent({
       'overlayOpen',
       'sidebarVisible',
       'hostOpen',
+      'prefsOpen',
       'pendingVmPage',
     ]),
     ...mapState(useVmsStore, ['runOf', 'selectedId', 'selected']),
@@ -173,7 +183,9 @@ export default defineComponent({
   },
   created() {
     window.addEventListener('resize', this.onResize)
+    window.addEventListener('keydown', this.onShortcut)
     this.onResize()
+    void this.initPrefs()
     void this.loadAppVersion()
     void this.ensureLibrary()
     void this.subscribeVms()
@@ -192,11 +204,13 @@ export default defineComponent({
   unmounted() {
     this.unlistenShowSettings?.()
     window.removeEventListener('resize', this.onResize)
+    window.removeEventListener('keydown', this.onShortcut)
     this.unsubscribeVms()
     this.unsubscribeStats()
   },
   methods: {
     ...mapActions(useAppStore, ['loadAppVersion']),
+    ...mapActions(usePrefsStore, { initPrefs: 'init' }),
     ...mapActions(useVmsStore, { subscribeVms: 'subscribe', unsubscribeVms: 'unsubscribe' }),
     ...mapActions(useStatsStore, { subscribeStats: 'subscribe', unsubscribeStats: 'unsubscribe' }),
     ...mapActions(useVmsStore, { ensureLibrary: 'ensureLoaded' }),
@@ -207,11 +221,19 @@ export default defineComponent({
       'toggleOverlay',
       'openNewVm',
       'openHost',
+      'openPrefs',
       'openSettings',
       'clearPendingVmPage',
     ]),
     onResize() {
       this.setWindowWidth(window.innerWidth)
+    },
+    /** ⌘, (Ctrl+, elsewhere) opens Preferences. */
+    onShortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === ',') {
+        event.preventDefault()
+        this.openPrefs()
+      }
     },
     isStoppedState,
     async startSelected() {

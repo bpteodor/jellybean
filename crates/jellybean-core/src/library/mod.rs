@@ -13,6 +13,7 @@ mod clone;
 mod create;
 mod migrate;
 mod ops;
+mod relocate;
 
 pub use bundle::{
     bundle_dir, from_toml, move_to_trash, sanitize_name, to_toml, Bundle, BUNDLE_EXT, CONFIG_FILE,
@@ -22,6 +23,7 @@ pub use clone::{copy_name, fill_clone, random_mac};
 pub use create::{discard_staged, fill_staged, DiskSource, STAGING_PREFIX};
 pub use migrate::migrate;
 pub use ops::{removable_drive, DriveStatus, HostLimits, NewDiskSpec, Tools};
+pub use relocate::{move_library, plan_move, MovePlan};
 
 /// One bundle found by [`Library::list`]. A bundle that can't be read has no
 /// `config` and says why in `error`.

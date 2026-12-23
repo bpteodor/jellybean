@@ -32,6 +32,9 @@ pub struct DiskInfo {
     /// The backing file as written in the image, if it has one.
     #[serde(alias = "backing-filename", default)]
     pub backing_file: Option<String>,
+    /// The backing file's format, if it has one.
+    #[serde(alias = "backing-filename-format", default)]
+    pub backing_format: Option<String>,
 }
 
 /// Parses `qemu-img info --output=json` output.
@@ -135,6 +138,24 @@ impl QemuImg {
                 "-q".as_ref(),
                 "-f".as_ref(),
                 "qcow2".as_ref(),
+                "-b".as_ref(),
+                backing.as_os_str(),
+                "-F".as_ref(),
+                format.as_ref(),
+                path.as_os_str(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Points the overlay at `path` to `backing`, which must hold the same data as its
+    /// old backing file (the file was moved): only the image header changes.
+    pub fn rebase_moved(&self, path: &Path, backing: &Path, format: &str) -> Result<()> {
+        run_capture(
+            &self.bin,
+            &[
+                "rebase".as_ref(),
+                "-u".as_ref(),
                 "-b".as_ref(),
                 backing.as_os_str(),
                 "-F".as_ref(),

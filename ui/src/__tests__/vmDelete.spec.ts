@@ -14,7 +14,13 @@ const disk = (path: string, actual: number, backing: string | null = null) => ({
   kind: 'disk' as const,
   path,
   error: null,
-  info: { format: 'qcow2', virtual_size: 64 << 30, actual_size: actual, backing_file: backing },
+  info: {
+    format: 'qcow2',
+    virtual_size: 64 << 30,
+    actual_size: actual,
+    backing_file: backing,
+    backing_format: null,
+  },
 })
 
 describe('delete message', () => {
