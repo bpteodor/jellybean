@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M6** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.3.2 |
+| Last completed subtask | M6.3.3 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -629,7 +629,7 @@ Goal: change media, network and sharing; take snapshots; see live stats.
   `-fsdev local,security_model=mapped-xattr` + `virtio-9p-pci` per `SharedDir`; read-only respected.
 - [x] **M6.3.2** Guest instructions
   "How to mount" panel with the exact `mount -t 9p` line for this tag, with Copy.
-- [ ] **M6.3.3** Test
+- [x] **M6.3.3** Test
   Verify read/write on ARM and x86 Linux guests; note results in the review file.
 
 ### M6.4 Snapshots
@@ -963,3 +963,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.2.4 · BLOCKED: needs a NetworkMode change in core config/, which this session may not read or edit
 2026-12-23 · M6.3.1 · virtio-9p: each shared folder becomes `-fsdev local,id=fsdev<n>,path=…,security_model=mapped-xattr[,readonly=on]` + `-device virtio-9p-pci,fsdev=fsdev<n>,mount_tag=<tag>`; real QEMU accepts a writable and a read-only share on every preset (ARM and x86); tests
 2026-12-23 · M6.3.2 · Settings → Sharing: "How to mount in the guest" with the exact mount line (`sudo mkdir -p /mnt/<tag> && sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=524288[,ro] <tag> /mnt/<tag>`) and the /etc/fstab line per share, each with Copy; Windows/Other caveats; the old "can't see them yet" note is gone; tests
+2026-12-23 · M6.3.3 · shared folders verified in real guests (tests/shared_folders.rs, ignored, in scripts/e2e.sh): Alpine ARM64 (HVF) and x86_64 (TCG) mount both shares with the Sharing tab's command, read Mac files, write files and folders back, keep chown/chmod (mapped-xattr), and a read-only share refuses writes even when mounted without `ro`; results in docs/reviews/M6.md
