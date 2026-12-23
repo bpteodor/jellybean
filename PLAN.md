@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.5.1 |
+| Last completed subtask | M4.5.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -511,7 +511,7 @@ Goal: users create and edit VMs entirely from the UI.
 ### M4.5 Clone & delete
 - [x] **M4.5.1** Clone
   Full copy (qemu-img convert) or linked clone (qcow2 backing file); new UUID and MAC.
-- [ ] **M4.5.2** Delete dialog
+- [x] **M4.5.2** Delete dialog
   Confirm with VM name, note that files go to the Trash.
 
 ### M4.6 Docs
@@ -913,3 +913,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.4.5a · Advanced tab: read-only QEMU command line for the settings as edited (qemu_command_preview: a dry run of the launch builder — nothing started or written), refreshed as settings change, with how the VM would run, errors such as missing firmware shown, one option per line with shell quoting for reading, Copy; tests
 2026-12-23 · M4.4.6 · settings window: tabs with unsaved changes get a dot, footer says 'Unsaved changes', name / port / tag problems inline and block Save, Save (also ⌘S) and Revert; closing the window with unsaved changes asks Save / Don't Save / Cancel; hardware locked while the VM runs, notes free; tests
 2026-12-23 · M4.5.1 · clone: Clone… in the VM menu (stopped VMs) opens a dialog with a free suggested name and Full copy (qemu-img convert of every disk inside the bundle) or Linked clone (qcow2 overlays on the original's disks, with a warning); new id and MAC, UEFI boot entries copied, ISOs shared; built in a staging folder with progress like create, nothing left on failure; the copy opens afterwards; tests incl. real qemu-img
+2026-12-23 · M4.5.2 · delete dialog: names the VM and says what happens — its folder with N disks (space on this Mac) goes to the Trash and can be put back, ISOs elsewhere stay, and linked clones that read from its disks are named as breaking; tests

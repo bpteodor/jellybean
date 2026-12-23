@@ -45,7 +45,7 @@
     <MConfirmDialog
       :open="deleting !== null"
       :title="deleting ? `Move “${deleting.name}” to the Trash?` : ''"
-      message="The VM and its disks go to the Trash. You can put them back from there."
+      :message="deleteText"
       confirm-label="Move to Trash"
       danger
       :busy="deleteBusy"
@@ -87,6 +87,7 @@
 </template>
 
 <script lang="ts">
+import { deleteMessage } from '../../vmDelete'
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { ArrowDownUp, Search as SearchIcon } from 'lucide-vue-next'
@@ -117,7 +118,11 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useVmsStore, ['vms', 'loaded', 'runOf', 'selectedId', 'entryOf']),
+    ...mapState(useVmsStore, ['vms', 'loaded', 'runOf', 'selectedId', 'entryOf', 'drives']),
+    deleteText(): string {
+      const entry = this.deleting?.id ? this.entryOf(this.deleting.id) : undefined
+      return entry ? deleteMessage(entry, this.vms, this.drives) : ''
+    },
     ...mapState(useLayoutStore, ['vmSort', 'vmQuery']),
     allRows(): VmRow[] {
       return this.vms.map((entry): VmRow => {
