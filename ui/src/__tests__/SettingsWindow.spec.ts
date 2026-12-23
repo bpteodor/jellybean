@@ -27,7 +27,13 @@ const dialogOpen = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: dialogOpen }))
 vi.mock('../bindings', () => ({
   commands,
-  events: { vmState: noop, vmSerial: noop, opProgress: noop, libraryChanged: noop },
+  events: {
+    vmState: noop,
+    vmSerial: noop,
+    opProgress: noop,
+    libraryChanged: noop,
+    vmThumbnail: noop,
+  },
 }))
 
 import SettingsApp from '../SettingsApp.vue'

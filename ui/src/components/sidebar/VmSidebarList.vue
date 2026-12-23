@@ -77,6 +77,7 @@
         :icon="row.icon"
         :state="row.state"
         :error="row.error"
+        :thumb="row.id ? (thumbs[row.id] ?? null) : null"
         :selected="row.id !== null && row.id === selectedId"
         :data-test="`vm-item-${row.key}`"
         @click="select(row)"
@@ -118,7 +119,15 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useVmsStore, ['vms', 'loaded', 'runOf', 'selectedId', 'entryOf', 'drives']),
+    ...mapState(useVmsStore, [
+      'vms',
+      'loaded',
+      'runOf',
+      'selectedId',
+      'entryOf',
+      'drives',
+      'thumbs',
+    ]),
     deleteText(): string {
       const entry = this.deleting?.id ? this.entryOf(this.deleting.id) : undefined
       return entry ? deleteMessage(entry, this.vms, this.drives) : ''

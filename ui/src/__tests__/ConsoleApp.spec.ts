@@ -31,7 +31,13 @@ vi.mock('@novnc/novnc', () => ({
 }))
 vi.mock('../bindings', () => ({
   commands,
-  events: { vmState: noop, vmSerial: noop, opProgress: noop, libraryChanged: noop },
+  events: {
+    vmState: noop,
+    vmSerial: noop,
+    opProgress: noop,
+    libraryChanged: noop,
+    vmThumbnail: noop,
+  },
 }))
 
 import ConsoleApp from '../ConsoleApp.vue'

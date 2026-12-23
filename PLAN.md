@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M5** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.3.2 |
+| Last completed subtask | M5.4.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -565,7 +565,7 @@ Goal: see and use the guest screen in an app window.
   affects clients that send keysyms. Raise at M5 review.
 
 ### M5.4 Screen extras
-- [ ] **M5.4.1** Thumbnails
+- [x] **M5.4.1** Thumbnails
   Every 5 s while running, QMP `screendump` (PNG) to `run/thumb.png`; detail page and hover use it; last one kept on stop.
 - [ ] **M5.4.2** Guest resolution research
   Check whether QEMU's VNC server honours client resize requests on virtio-gpu; write findings in `docs/research/resize.md`.
@@ -933,3 +933,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5.3.1 · pointer: absolute USB tablet by default (M5.1.2); Capture mouse in the toolbar hides and holds the host cursor (Pointer Lock, else the window's cursor grab) and drives a virtual pointer from mouse movement; release with ⌃⌥ (or Esc under Pointer Lock), shown in the toolbar while captured; the full-screen bar reveal now listens in the capture phase (noVNC stops mouse events); tests
 2026-12-23 · M5.3.2 · keyboard: noVNC sends physical keys as QEMU extended key events (browser code → scancode, independent of the host layout); Send keys menu in the toolbar for combos the Mac would catch: Ctrl+Alt+Del, Ctrl+Alt+Backspace, Ctrl+Alt+F1–F7, Alt+Tab, Alt+F4, Ctrl+Esc, Super, Print Screen (pressed in order, released in reverse); tests
 2026-12-23 · M5.3.3 · BLOCKED: keyboard layout setting needs a VmConfig field in crates/jellybean-core/src/config/ (off-limits to this session) and would have no effect: input goes as scancodes, so the guest's keymap decides; documented for the review
+2026-12-23 · M5.4.1 · thumbnails: while a VM with a screen runs, the supervisor saves a QMP screendump PNG to run/thumb.png every 5 s (first after 1 s; written to a temp file, then renamed; paused VMs keep the last) and the app emits vm-thumbnail; vm_thumbnail returns it as a data URL; the detail hero shows it (click opens the console; dimmed after a stop, the file is kept) and sidebar rows preview it on hover; tests incl. real QEMU

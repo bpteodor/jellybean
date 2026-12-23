@@ -14,6 +14,7 @@ const commands = vi.hoisted(() => ({
   shutdownVm: vi.fn(),
   updateVm: vi.fn(),
 }))
+const thumbListen = vi.hoisted(() => vi.fn().mockResolvedValue(() => {}))
 vi.mock('../bindings', () => ({
   commands,
   events: {
@@ -21,6 +22,7 @@ vi.mock('../bindings', () => ({
     vmSerial: { listen: serialListen },
     opProgress: { listen: opListen },
     libraryChanged: library,
+    vmThumbnail: { listen: thumbListen },
   },
 }))
 

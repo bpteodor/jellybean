@@ -10,7 +10,7 @@ use jellybean_core::host::{HostInfo, SearchPaths};
 use jellybean_core::library::{HostLimits, Tools};
 use jellybean_core::qemu::{build_args, pick_accel, LaunchContext, SERIAL_LOG};
 use jellybean_core::runner::{
-    ports, ConsoleAccess, LaunchSpec, SerialTail, ShutdownOutcome, Supervisor, VmState,
+    ports, ConsoleAccess, LaunchSpec, SerialTail, ShutdownOutcome, Supervisor, VmState, THUMB_FILE,
 };
 use jellybean_core::{Arch, Library, OsKind, QemuImg};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -87,6 +87,7 @@ async fn start_pause_resume_adopt_quit() {
 
     // Started by the supervisor: QMP drives the state.
     let sup = Supervisor::new();
+    let mut thumbs = sup.subscribe_thumbnails();
     sup.start(&bundle, &spec).unwrap();
     wait_for(&sup, id, VmState::Running).await;
     // The screen is served on loopback and locked with this boot's password.
@@ -99,6 +100,14 @@ async fn start_pause_resume_adopt_quit() {
         [2],
         "VNC password auth only"
     );
+    // A thumbnail of the screen arrives within a few seconds.
+    let thumb_id = tokio::time::timeout(Duration::from_secs(10), thumbs.recv())
+        .await
+        .expect("a thumbnail within 10 s")
+        .unwrap();
+    assert_eq!(thumb_id, id);
+    let thumb = std::fs::read(bundle.dir.join(THUMB_FILE)).unwrap();
+    assert!(thumb.starts_with(b"\x89PNG"));
     // A screenshot is a PNG written by QEMU.
     let shot = tmp.path().join("shot.png");
     sup.screenshot(id, &shot).await.unwrap();

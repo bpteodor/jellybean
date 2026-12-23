@@ -4,7 +4,9 @@
     :class="{ 'vm-item--selected': selected, 'vm-item--broken': broken }"
     role="option"
     :aria-selected="selected"
-    :title="broken ? (error ?? undefined) : name"
+    :title="broken ? (error ?? undefined) : thumb ? undefined : name"
+    @mouseenter="onEnter"
+    @mouseleave="onLeave"
   >
     <OsIcon :os="os" :icon="icon" :size="32" />
     <div class="vm-item__text">
@@ -28,6 +30,18 @@
       class="vm-item__dot"
       data-test="dot"
     />
+    <Teleport to="body">
+      <div
+        v-if="preview && thumb"
+        class="vm-item__preview"
+        :style="{ left: `${preview.x}px`, top: `${preview.y}px` }"
+        aria-hidden="true"
+        data-test="vm-preview"
+      >
+        <img :src="thumb" alt="" />
+        <span>{{ name }}</span>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -38,6 +52,9 @@ import OsIcon from '../art/OsIcon.vue'
 import MBadge from '../ui/MBadge.vue'
 import MStatusDot, { type DotState } from '../ui/MStatusDot.vue'
 import { STATE_LABEL } from '../../vmState'
+
+/** How long the pointer rests on a row before its screen preview shows (ms). */
+export const PREVIEW_DELAY = 400
 
 /** One row of the sidebar VM list: OS mark, name, colour-coded arch badge, state and dot. */
 export default defineComponent({
@@ -52,6 +69,14 @@ export default defineComponent({
     selected: { type: Boolean, default: false },
     /** Set for a bundle that could not be read; the message is the row's tooltip. */
     error: { type: String as PropType<string | null>, default: null },
+    /** The VM's latest screen thumbnail, shown on hover. */
+    thumb: { type: String as PropType<string | null>, default: null },
+  },
+  data() {
+    return {
+      preview: null as { x: number; y: number } | null,
+      hoverTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+    }
   },
   computed: {
     broken(): boolean {
@@ -64,10 +89,53 @@ export default defineComponent({
       return STATE_LABEL[this.state]
     },
   },
+  beforeUnmount() {
+    clearTimeout(this.hoverTimer)
+  },
+  methods: {
+    /** After a short hover, the thumbnail appears beside the row. */
+    onEnter(event: MouseEvent) {
+      if (!this.thumb) return
+      const r = (event.currentTarget as HTMLElement).getBoundingClientRect()
+      clearTimeout(this.hoverTimer)
+      this.hoverTimer = setTimeout(() => {
+        this.preview = { x: r.right + 8, y: Math.max(8, r.top - 40) }
+      }, PREVIEW_DELAY)
+    },
+    onLeave() {
+      clearTimeout(this.hoverTimer)
+      this.preview = null
+    },
+  },
 })
 </script>
 
 <style scoped>
+.vm-item__preview {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 240px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+}
+.vm-item__preview img {
+  width: 100%;
+  border-radius: 4px;
+  background: #000;
+}
+.vm-item__preview span {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .vm-item {
   display: flex;
   align-items: center;

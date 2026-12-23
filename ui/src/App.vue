@@ -167,6 +167,7 @@ export default defineComponent({
     void this.loadAppVersion()
     void this.ensureLibrary()
     void this.subscribeVms()
+    void this.loadThumbs()
   },
   unmounted() {
     window.removeEventListener('resize', this.onResize)
@@ -176,6 +177,7 @@ export default defineComponent({
     ...mapActions(useAppStore, ['loadAppVersion']),
     ...mapActions(useVmsStore, { subscribeVms: 'subscribe', unsubscribeVms: 'unsubscribe' }),
     ...mapActions(useVmsStore, { ensureLibrary: 'ensureLoaded' }),
+    ...mapActions(useVmsStore, ['loadThumbs']),
     ...mapActions(useLayoutStore, [
       'setSidebarWidth',
       'setWindowWidth',

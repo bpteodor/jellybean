@@ -1,10 +1,27 @@
 <template>
   <MCard class="hero" padding="none" :class="`hero--${arch === 'aarch64' ? 'arm' : 'x86'}`">
-    <!-- The panel band: placeholder until the live screen thumbnail arrives with the console (M5). -->
-    <NetworkGraph class="hero__thumb" :live="state === 'running'" data-test="hero-thumb">
+    <!-- The screen: its latest thumbnail (opens the console), else the panel band art. -->
+    <button
+      v-if="thumb"
+      type="button"
+      class="hero__screen"
+      :title="screenTitle"
+      :aria-label="screenTitle"
+      data-test="hero-screen"
+      @click="$emit('console')"
+    >
+      <img
+        :src="thumb"
+        alt=""
+        class="hero__screen-img"
+        :class="{ 'hero__screen-img--old': !active }"
+      />
+    </button>
+    <NetworkGraph v-else class="hero__thumb" :live="state === 'running'" data-test="hero-thumb">
       <OsIcon :os="os" :icon="icon" :size="40" bare />
     </NetworkGraph>
     <MTerminalLine
+      v-if="!thumb"
       class="hero__terminal"
       panel
       live
@@ -101,7 +118,7 @@ import { Pause, Play, RotateCcw, SlidersHorizontal, Square, Zap } from 'lucide-v
 import type { Arch, OsKind } from '../../bindings'
 import NetworkGraph from '../art/NetworkGraph.vue'
 import OsIcon from '../art/OsIcon.vue'
-import { STATE_LABEL } from '../../vmState'
+import { STATE_LABEL, isStoppedState } from '../../vmState'
 import MButton from '../ui/MButton.vue'
 import MCard from '../ui/MCard.vue'
 import MStatusDot, { type DotState } from '../ui/MStatusDot.vue'
@@ -136,9 +153,17 @@ export default defineComponent({
     busy: { type: Boolean, default: false },
     /** The last shutdown timed out: highlight Force stop. */
     forceStopSuggested: { type: Boolean, default: false },
+    /** The latest screen thumbnail (data URL); the last one stays after a stop. */
+    thumb: { type: String as PropType<string | null>, default: null },
   },
-  emits: ['start', 'stop', 'pause', 'resume', 'reset', 'force-stop', 'settings'],
+  emits: ['start', 'stop', 'pause', 'resume', 'reset', 'force-stop', 'settings', 'console'],
   computed: {
+    active(): boolean {
+      return !isStoppedState(this.state)
+    },
+    screenTitle(): string {
+      return this.active ? `Open the console of ${this.name}` : `Last screen of ${this.name}`
+    },
     binary(): string {
       return this.arch === 'aarch64' ? 'qemu-system-aarch64' : 'qemu-system-x86_64'
     },
@@ -173,6 +198,31 @@ export default defineComponent({
 .hero {
   position: relative;
   overflow: hidden;
+}
+.hero__screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 280px;
+  padding: 0;
+  border: none;
+  background: #000;
+  cursor: pointer;
+}
+.hero__screen:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+}
+.hero__screen-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+/* The last picture of a stopped VM. */
+.hero__screen-img--old {
+  opacity: 0.55;
+  filter: grayscale(0.6);
 }
 .hero__thumb {
   aspect-ratio: 16 / 5;

@@ -12,4 +12,5 @@ pub use serial::{SerialChunk, SerialTail};
 pub use state::VmState;
 pub use supervisor::{
     LaunchSpec, ShutdownOutcome, Started, Supervisor, VmStateEvent, KILL_GRACE, SHUTDOWN_TIMEOUT,
+    THUMB_FILE, THUMB_INTERVAL,
 };

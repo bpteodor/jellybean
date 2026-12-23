@@ -16,6 +16,7 @@
         :detail="speedDetail"
         :busy="busy"
         :force-stop-suggested="shutdownTimedOut"
+        :thumb="thumbs[config.id] ?? null"
         @start="act('start')"
         @stop="act('stop')"
         @pause="act('pause')"
@@ -23,6 +24,7 @@
         @reset="confirming = 'reset'"
         @force-stop="confirming = 'force-stop'"
         @settings="openSettings(config.id)"
+        @console="openConsole(config.id)"
       />
       <VmCrashPanel
         v-if="crash"
@@ -103,7 +105,7 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useVmsStore, ['loaded', 'drives', 'hostInfo', 'runOf', 'entryOf']),
+    ...mapState(useVmsStore, ['loaded', 'drives', 'hostInfo', 'runOf', 'entryOf', 'thumbs']),
     entry(): VmEntry | undefined {
       return this.entryOf(this.id)
     },
@@ -155,7 +157,7 @@ export default defineComponent({
   },
   methods: {
     ...mapActions(useVmsStore, ['ensureLoaded', 'ensureHost', 'saveNotes', 'openLog']),
-    ...mapActions(useLayoutStore, ['openSettings']),
+    ...mapActions(useLayoutStore, ['openSettings', 'openConsole']),
     async openFullLog() {
       await attempt('Could not open the log', () => this.openLog(this.id))
     },

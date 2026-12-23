@@ -47,6 +47,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::resume_vm,
             runner::reset_vm,
             runner::screenshot_vm,
+            runner::vm_thumbnail,
             runner::get_vm_states,
             runner::qemu_command_preview,
             serial::serial_tail,
@@ -59,6 +60,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             vms::OpProgress,
             vms::LibraryChanged,
             runner::VmStateChanged,
+            runner::VmThumbnail,
             serial::VmSerial
         ])
         .typ::<jellybean_core::error::ErrorPayload>()
@@ -101,6 +103,21 @@ pub fn run() {
                     let _ = e.emit(&handle);
                 },
             ));
+            // Renewed screen thumbnails go to the UI as `vm-thumbnail` events.
+            let handle = app.handle().clone();
+            let mut thumbs = sup.subscribe_thumbnails();
+            tauri::async_runtime::spawn(async move {
+                use tokio::sync::broadcast::error::RecvError;
+                loop {
+                    match thumbs.recv().await {
+                        Ok(id) => {
+                            let _ = runner::VmThumbnail { id }.emit(&handle);
+                        }
+                        Err(RecvError::Lagged(_)) => {}
+                        Err(RecvError::Closed) => return,
+                    }
+                }
+            });
             // VMs whose QEMU kept running while the app was closed show as running again.
             tauri::async_runtime::spawn(async move {
                 if let Err(e) = runner::adopt_orphans(&state).await {

@@ -90,6 +90,11 @@ export const commands = {
 	/** Saves the VM's screen as a PNG file at `path` (from a save dialog). */
 	screenshotVm: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("screenshot_vm", { id, path }, options),
 	/**
+	 * The VM's latest screen thumbnail as a `data:image/png;base64,…` URL; `None` when it
+	 * never ran with a screen. The last one stays after the VM stops.
+	 */
+	vmThumbnail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("vm_thumbnail", { id }, options),
+	/**
 	 * The state of every VM that ran (or was adopted) in this session, for the UI's first
 	 * load. VMs not listed are Stopped. Changes then arrive as `vm-state` events.
 	 */
@@ -127,6 +132,7 @@ export const events = {
 	opProgress: makeEvent<OpProgress, OpProgress>("op-progress"),
 	vmSerial: makeEvent<VmSerial, VmSerial>("vm-serial"),
 	vmState: makeEvent<VmStateChanged_Serialize, VmStateChanged_Deserialize>("vm-state"),
+	vmThumbnail: makeEvent<VmThumbnail, VmThumbnail>("vm-thumbnail"),
 };
 
 /** Built-in Tauri events */
@@ -817,6 +823,11 @@ export type VmState_Serialize = { state: "stopped" } |
 code: number | null; 
 /**  The end of the QEMU log, to show why. */
 last_log_lines: string[] };
+
+/**  A running VM's screen thumbnail was renewed: fetch it with `vm_thumbnail`. */
+export type VmThumbnail = {
+	id: string,
+};
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

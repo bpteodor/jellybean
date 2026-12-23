@@ -88,6 +88,13 @@ pub const KILL_GRACE: Duration = Duration::from_secs(5);
 /// How long to wait for the process to go after SIGKILL.
 const KILL_WAIT: Duration = Duration::from_secs(2);
 
+/// How often a running VM's screen thumbnail is renewed.
+pub const THUMB_INTERVAL: Duration = Duration::from_secs(5);
+/// The latest screen thumbnail (PNG), relative to the bundle.
+pub const THUMB_FILE: &str = "run/thumb.png";
+/// Where QEMU writes a new thumbnail before it replaces the old one.
+const THUMB_TMP: &str = "run/thumb.new.png";
+
 /// How many log lines a crash report shows.
 pub const CRASH_LOG_LINES: usize = 30;
 
@@ -139,6 +146,8 @@ impl Entry {
 pub struct Supervisor {
     vms: Arc<Mutex<HashMap<Uuid, Entry>>>,
     events: broadcast::Sender<VmStateEvent>,
+    /// The id of a VM whose `run/thumb.png` was just renewed.
+    thumbs: broadcast::Sender<Uuid>,
 }
 
 impl Default for Supervisor {
@@ -146,6 +155,7 @@ impl Default for Supervisor {
         Supervisor {
             vms: Arc::default(),
             events: broadcast::channel(64).0,
+            thumbs: broadcast::channel(64).0,
         }
     }
 }
@@ -158,6 +168,11 @@ impl Supervisor {
     /// Every state change, as it happens.
     pub fn subscribe(&self) -> broadcast::Receiver<VmStateEvent> {
         self.events.subscribe()
+    }
+
+    /// Every renewed screen thumbnail (the VM's id), as it happens.
+    pub fn subscribe_thumbnails(&self) -> broadcast::Receiver<Uuid> {
+        self.thumbs.subscribe()
     }
 
     /// Starts QEMU for `bundle`. QEMU runs in the bundle folder with stdout and stderr
@@ -303,6 +318,12 @@ impl Supervisor {
         };
         if has_screen {
             self.set_console_password(id, run, &qmp).await;
+            if let Some(dir) = socket.parent().and_then(Path::parent) {
+                tokio::spawn(
+                    self.clone()
+                        .thumbnails(id, run, dir.to_path_buf(), qmp.clone()),
+                );
+            }
         }
         if let Ok(status) = qmp.query_status().await {
             self.update(id, run, run_state(&status));
@@ -371,6 +392,35 @@ impl Supervisor {
         entry.stop_requested = false;
         if entry.state.transition(state).is_ok() {
             let _ = self.events.send(entry.event(id));
+        }
+    }
+
+    /// While run `run` of the VM is active: every [`THUMB_INTERVAL`] (the first after a
+    /// second) a running VM's screen is saved to `run/thumb.png` and announced. Paused VMs
+    /// keep their last picture; the file stays after the VM stops.
+    async fn thumbnails(self, id: Uuid, run: u64, dir: PathBuf, qmp: Qmp) {
+        let fresh = dir.join(THUMB_TMP);
+        let thumb = dir.join(THUMB_FILE);
+        let mut wait = Duration::from_secs(1);
+        loop {
+            tokio::time::sleep(wait).await;
+            wait = THUMB_INTERVAL;
+            let state = {
+                let vms = self.lock();
+                match vms.get(&id) {
+                    Some(e) if e.run == run && e.state.is_active() => e.state.clone(),
+                    _ => return,
+                }
+            };
+            if qmp.is_closed() {
+                return;
+            }
+            if state != VmState::Running {
+                continue;
+            }
+            if qmp.screendump_png(&fresh).await.is_ok() && std::fs::rename(&fresh, &thumb).is_ok() {
+                let _ = self.thumbs.send(id);
+            }
         }
     }
 

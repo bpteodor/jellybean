@@ -8,7 +8,7 @@ use jellybean_core::library::Bundle;
 use jellybean_core::qemu::{build_args, pick_accel, AccelChoice, LaunchContext};
 use jellybean_core::runner::{
     lock, ports::allocate as console_ports, LaunchSpec, ShutdownOutcome, Supervisor, VmState,
-    VmStateEvent, SHUTDOWN_TIMEOUT,
+    VmStateEvent, SHUTDOWN_TIMEOUT, THUMB_FILE,
 };
 use jellybean_core::{Error, Result};
 use serde::Serialize;
@@ -70,6 +70,51 @@ pub async fn forward_states(
             Err(broadcast::error::RecvError::Closed) => return,
         }
     }
+}
+
+/// A running VM's screen thumbnail was renewed: fetch it with `vm_thumbnail`.
+#[derive(Debug, Clone, PartialEq, Serialize, Type, Event)]
+#[tauri_specta(event_name = "vm-thumbnail")]
+pub struct VmThumbnail {
+    pub id: Uuid,
+}
+
+/// The VM's latest screen thumbnail as a `data:image/png;base64,…` URL; `None` when it
+/// never ran with a screen. The last one stays after the VM stops.
+#[tauri::command]
+pub async fn vm_thumbnail(state: State<'_, AppState>, id: Uuid) -> Result<Option<String>> {
+    let dir = state.run(move |lib| Ok(lib.find(id)?.dir)).await?;
+    thumbnail_url(&dir)
+}
+
+fn thumbnail_url(bundle_dir: &std::path::Path) -> Result<Option<String>> {
+    match std::fs::read(bundle_dir.join(THUMB_FILE)) {
+        Ok(png) => Ok(Some(format!("data:image/png;base64,{}", base64(&png)))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Standard base64 with padding.
+fn base64(bytes: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(A[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
 }
 
 /// Starts the VM's QEMU. It is Starting until QMP answers; later states arrive as events.
@@ -285,6 +330,28 @@ pub(crate) mod tests {
         // A config that can't start says why.
         edited.system.accel_pref = jellybean_core::config::AccelPref::Native;
         assert!(preview(&edited, &bundle.dir, &spec).is_err());
+    }
+
+    #[test]
+    fn base64_matches_the_standard() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foob"), "Zm9vYg==");
+        assert_eq!(base64(&[0xff, 0xfe, 0x00]), "//4A");
+    }
+
+    #[test]
+    fn thumbnails_are_data_urls_and_absent_before_the_first() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir(tmp.path().join("run")).unwrap();
+        assert_eq!(thumbnail_url(tmp.path()).unwrap(), None);
+        std::fs::write(tmp.path().join(THUMB_FILE), b"\x89PNG").unwrap();
+        assert_eq!(
+            thumbnail_url(tmp.path()).unwrap().as_deref(),
+            Some("data:image/png;base64,iVBORw==")
+        );
     }
 
     #[test]

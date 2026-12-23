@@ -90,6 +90,10 @@ export const useVmsStore = defineStore('vms', {
     states: {} as Record<string, VmRun>,
     /** Serial output per VM id, filled while a serial view tails it (see `serial_tail`). */
     serial: {} as Record<string, string>,
+    /** Latest screen thumbnail per VM id (data URL), in windows that asked for them. */
+    thumbs: {} as Record<string, string>,
+    /** This window shows thumbnails: renewed ones are fetched (see `loadThumbs`). */
+    thumbsWanted: false,
     /** The VM shown in the main pane (mirrors the `/vm/:id` route). */
     selectedId: null as string | null,
     hostInfo: null as HostInfo | null,
@@ -314,6 +318,9 @@ export const useVmsStore = defineStore('vms', {
         events.vmState.listen((e) => this.applyState(e.payload)),
         events.vmSerial.listen((e) => this.receiveSerial(e.payload)),
         events.opProgress.listen((e) => ops.progress(e.payload)),
+        events.vmThumbnail.listen((e) => {
+          if (this.thumbsWanted) void this.loadThumb(e.payload.id)
+        }),
         // Another window changed the library: reload it.
         events.libraryChanged.listen((e) => {
           if (e.payload.from !== windowLabel()) void this.load()
@@ -343,6 +350,21 @@ export const useVmsStore = defineStore('vms', {
     },
     dropSerial(id: string) {
       delete this.serial[id]
+    },
+    /** Fetches the VM's latest screen thumbnail (kept when there is none). */
+    async loadThumb(id: string) {
+      try {
+        const url = await call(commands.vmThumbnail, id)
+        if (url) this.thumbs[id] = url
+      } catch {
+        // No picture: the placeholder art stays.
+      }
+    },
+    /** Shows thumbnails in this window: loads every VM's last one and follows renewals. */
+    async loadThumbs() {
+      this.thumbsWanted = true
+      await this.ensureLoaded()
+      await Promise.all(this.vms.flatMap((vm) => (vm.config ? [this.loadThumb(vm.config.id)] : [])))
     },
     /** Loads the current run states (after subscribing to `vm-state`). */
     async loadStates() {
