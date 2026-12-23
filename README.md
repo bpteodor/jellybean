@@ -41,10 +41,13 @@ near-native speed with Apple's Hypervisor framework, and x86 guests run under em
 ## Requirements
 
 - macOS 13 or later (Apple Silicon recommended; Intel Macs work too)
-- QEMU 8.2 or later:
+- QEMU 8.2 or later, from [Homebrew](https://brew.sh). Jellybean does not ship its own QEMU.
+  On a Mac without Homebrew, install it first with the command on brew.sh, then:
   ```sh
   brew install qemu
   ```
+  If QEMU is missing when Jellybean starts, the home page shows a setup checklist with these
+  commands.
 - Optional, for Windows 11 guests: `brew install swtpm`
 
 ## Install

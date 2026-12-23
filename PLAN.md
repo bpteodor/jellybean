@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M9** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M9.1.1 |
+| Last completed subtask | M9.1.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -785,8 +785,9 @@ Goal: an installable app.
 ### M9.1 QEMU distribution
 - [x] **M9.1.1** Decision doc
   `docs/decisions/qemu-distribution.md`: require Homebrew vs bundle QEMU (size, licence GPL-2.0, updates, signing). User decides.
-- [ ] **M9.1.2** Implement the decision
+- [x] **M9.1.2** Implement the decision
   If bundling: build/copy QEMU + firmware into the app resources and point detection at it first.
+  NOTE: user chose Homebrew QEMU for v0.1 (2026-12-23); the bundled search slot stays empty.
 
 ### M9.2 macOS app
 - [ ] **M9.2.1** App icon & metadata
@@ -797,6 +798,7 @@ Goal: an installable app.
   Make sure the QEMU process can use HVF (`com.apple.security.hypervisor`); test outside the dev environment.
 - [ ] **M9.2.4** Signing & notarisation
   Script for signing + notarisation; needs the user's Apple Developer account — stop and ask for credentials setup.
+  NOTE: asked 2026-12-23: no Developer ID for now; ship an ad-hoc-signed DMG, script the real signing for later.
 
 ### M9.3 Other platforms (stretch)
 - [ ] **M9.3.1** Linux build
@@ -1036,3 +1038,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M8 COMPLETE · review in docs/reviews/M8.md; fixed while reviewing: first-run home layout, wrapped log lines, palette double focus ring, two-column shortcuts dialog
 2026-12-23 · M9 START · M8 approved by the user in chat ("M8 REVIEW — approved by user"; PLAN box left for the user to tick)
 2026-12-23 · M9.1.1 · docs/decisions/qemu-distribution.md: Homebrew vs bundled QEMU with measured sizes (2 emulators + qemu-img 60 MB / 9.6 MB gz, firmware 72 MB / 6.3 MB gz, ~+30–40 MB DMG), GPL/LGPL source duties, signing and update trade-offs; recommends Homebrew for v0.1; waiting for the user's choice
+2026-12-23 · M9.1.2 · user chose Homebrew QEMU for v0.1: decision recorded, README Requirements say Jellybean ships no QEMU and how to get Homebrew + QEMU on a clean Mac; bundled search slot left empty

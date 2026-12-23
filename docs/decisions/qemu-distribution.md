@@ -1,6 +1,6 @@
 # Decision: how Jellybean gets QEMU
 
-Status: **waiting for your decision** (M9.1.1). M9.1.2 carries out whatever you pick.
+Status: **decided 2026-12-23: Homebrew QEMU for v0.1 (option C)**. M9.1.2 carried it out.
 
 Today Jellybean finds QEMU on the host. It looks in the Preferences folder first, then a bundled
 folder (empty for now), then `PATH`, `/opt/homebrew/bin` and `/usr/local/bin`. The UEFI firmware
@@ -101,5 +101,5 @@ is worth doing once Jellybean has users who don't have Homebrew.
 
 ## Your decision
 
-- [ ] A / C: require Homebrew QEMU for v0.1
+- [x] A / C: require Homebrew QEMU for v0.1 (chosen by the user)
 - [ ] B: bundle QEMU in the app
