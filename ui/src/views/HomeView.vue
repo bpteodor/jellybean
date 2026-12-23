@@ -3,10 +3,7 @@
     <LibraryEmptyState
       v-if="kind"
       :kind="kind"
-      :install-hint="hostInfo?.install_hint ?? null"
-      :min-version="minVersion"
-      :current-version="hostVersion"
-      :host-os="hostInfo?.os ?? 'macos'"
+      :setup="setup"
       :checking="hostLoading"
       @create="create"
       @recheck="refreshHost"
@@ -27,6 +24,7 @@ import { mapActions, mapState } from 'pinia'
 import LibraryEmptyState from '../components/shell/LibraryEmptyState.vue'
 import MEmptyState from '../components/ui/MEmptyState.vue'
 import { emptyKind, type EmptyKind } from '../components/shell/emptyKind'
+import { setupItems, type SetupItem } from '../components/shell/setupChecks'
 import { useLayoutStore } from '../stores/layout'
 import { useVmsStore } from '../stores/vms'
 
@@ -40,7 +38,6 @@ export default defineComponent({
     ...mapState(useVmsStore, {
       hostInfo: 'hostInfo',
       hostLoading: 'hostLoading',
-      hostVersion: 'hostVersionLabel',
       vms: 'vms',
       libraryLoading: 'loading',
     }),
@@ -54,9 +51,8 @@ export default defineComponent({
       if (!this.ready) return null
       return emptyKind(this.hostInfo, this.vmCount)
     },
-    minVersion(): string {
-      const v = this.hostInfo?.min_version
-      return v ? `${v.major}.${v.minor}` : ''
+    setup(): SetupItem[] {
+      return this.hostInfo ? setupItems(this.hostInfo) : []
     },
   },
   async mounted() {

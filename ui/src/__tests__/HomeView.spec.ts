@@ -26,6 +26,19 @@ function host(over: Partial<HostInfo_Serialize>): HostInfo_Serialize {
     version_supported: true,
     install_hint: null,
     warnings: [],
+    firmware: {
+      share_dir: '/opt/homebrew/share/qemu',
+      files: [
+        {
+          arch: 'aarch64',
+          role: 'code',
+          file_name: 'edk2-aarch64-code.fd',
+          path: '/opt/homebrew/share/qemu/edk2-aarch64-code.fd',
+          optional: false,
+        },
+      ],
+    },
+    swtpm: '/opt/homebrew/bin/swtpm',
     ...over,
   } as HostInfo_Serialize
 }
@@ -47,13 +60,26 @@ async function mountHome() {
   return { w, router }
 }
 
+const noFirmware = {
+  share_dir: null,
+  files: [
+    {
+      arch: 'aarch64',
+      role: 'code',
+      file_name: 'edk2-aarch64-code.fd',
+      path: null,
+      optional: false,
+    },
+  ],
+} as HostInfo_Serialize['firmware']
+
 describe('emptyKind', () => {
-  it('prefers a missing QEMU over an empty library', () => {
+  it('prefers missing setup over an empty library', () => {
     expect(emptyKind(host({ qemu_found: false }), 0)).toBe('no-qemu')
     expect(emptyKind(host({ qemu_found: false }), 3)).toBe('no-qemu')
-    expect(
-      emptyKind(host({ version_supported: false, install_hint: 'brew upgrade qemu' }), 2),
-    ).toBe('old-qemu')
+    expect(emptyKind(host({ version_supported: false }), 2)).toBe('old-qemu')
+    expect(emptyKind(host({ firmware: noFirmware }), 2)).toBe('no-firmware')
+    expect(emptyKind(host({ swtpm: null }), 0)).toBe('no-vms') // optional
     expect(emptyKind(host({}), 0)).toBe('no-vms')
     expect(emptyKind(null, 0)).toBe('no-vms')
     expect(emptyKind(host({}), 1)).toBeNull()
@@ -72,18 +98,45 @@ describe('HomeView', () => {
     expect(router.currentRoute.value.path).toBe('/')
   })
 
-  it('shows install steps when QEMU is missing, and checks again', async () => {
+  it('shows the setup checklist when QEMU is missing, and checks again', async () => {
     commands.listVms.mockResolvedValue([])
     commands.hostInfo.mockResolvedValue(
-      host({ qemu_found: false, install_hint: 'brew install qemu' }),
+      host({ qemu_found: false, install_hint: 'brew install qemu', firmware: noFirmware }),
     )
     const { w } = await mountHome()
     expect(w.get('[data-test="empty-qemu"]').text()).toContain('QEMU is not installed')
-    expect(w.get('[data-test="install-command"]').text()).toBe('brew install qemu')
+    expect(w.get('[data-test="setup-command-qemu"]').text()).toBe('brew install qemu')
+    // The firmware comes with QEMU: no separate command yet.
+    expect(w.get('[data-test="setup-firmware"]').text()).toContain('Missing')
+    expect(w.find('[data-test="setup-command-firmware"]').exists()).toBe(false)
+    expect(w.get('[data-test="setup-swtpm"]').text()).toContain('Ready')
     expect(w.text()).toContain('brew.sh')
     commands.hostInfo.mockClear()
     await w.get('[data-test="recheck"]').trigger('click')
     expect(commands.hostInfo).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks to reinstall QEMU when its firmware is missing', async () => {
+    commands.listVms.mockResolvedValue([vm('a')])
+    commands.hostInfo.mockResolvedValue(host({ firmware: noFirmware }))
+    const { w } = await mountHome()
+    expect(w.get('[data-test="empty-qemu"]').text()).toContain('UEFI firmware is missing')
+    expect(w.get('[data-test="setup-firmware"]').text()).toContain('edk2-aarch64-code.fd')
+    expect(w.get('[data-test="setup-command-firmware"]').text()).toBe('brew reinstall qemu')
+  })
+
+  it('lists optional tools still to install on first run', async () => {
+    commands.listVms.mockResolvedValue([])
+    commands.hostInfo.mockResolvedValue(host({ swtpm: null }))
+    const { w } = await mountHome()
+    expect(w.find('[data-test="create-first"]').exists()).toBe(true)
+    const rows = w.findAll('[data-test="setup"] li')
+    expect(rows.map((r) => r.attributes('data-test'))).toEqual(['setup-swtpm'])
+    expect(w.get('[data-test="setup-command-swtpm"]').text()).toBe('brew install swtpm')
+
+    commands.hostInfo.mockResolvedValue(host({}))
+    const ready = await mountHome()
+    expect(ready.w.find('[data-test="setup"]').exists()).toBe(false)
   })
 
   it('points to the sidebar when there are VMs', async () => {
@@ -95,12 +148,13 @@ describe('HomeView', () => {
 })
 
 describe('HomeView accessibility', () => {
-  it('has no axe violations in the empty, missing-QEMU and old-QEMU states', async () => {
+  it('has no axe violations in the empty and setup states', async () => {
     const found: string[] = []
     const cases: [string, Partial<HostInfo_Serialize>][] = [
       ['no-vms', {}],
       ['no-qemu', { qemu_found: false, install_hint: 'brew install qemu' }],
       ['old-qemu', { version_supported: false, install_hint: 'brew upgrade qemu' }],
+      ['no-firmware', { firmware: noFirmware, swtpm: null }],
     ]
     for (const [name, over] of cases) {
       commands.listVms.mockResolvedValue([])
