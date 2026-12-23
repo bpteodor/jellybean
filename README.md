@@ -94,6 +94,10 @@ The first time you open a downloaded copy:
 A build you made yourself opens directly. QEMU is not inside the app: install it with Homebrew
 (see [Requirements](#requirements)).
 
+With an Apple Developer ID you can build a signed, notarised DMG instead. Use
+`scripts/sign-notarize.sh`; its header explains the one-time keychain setup. Release builds have
+not been signed this way yet.
+
 Other useful commands:
 
 | Command | What it does |
