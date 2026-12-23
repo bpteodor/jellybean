@@ -1,7 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities of the main window",
-  "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open", "core:window:allow-start-dragging"]
+  "description": "Capabilities of the main window and the VM settings windows",
+  "windows": ["main", "settings-*"],
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-title",
+    "core:window:allow-close"
+  ]
 }

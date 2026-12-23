@@ -1,0 +1,71 @@
+import type { Arch } from '../../bindings'
+
+export type Option = { value: string; label: string }
+
+/** Keeps `current` selectable even when it isn't one of the usual choices. */
+export function withCurrent(options: Option[], current: string): Option[] {
+  return options.some((o) => o.value === current)
+    ? options
+    : [...options, { value: current, label: current }]
+}
+
+export const OS_OPTIONS: Option[] = [
+  { value: 'linux', label: 'Linux' },
+  { value: 'windows', label: 'Windows' },
+  { value: 'other', label: 'Other' },
+]
+
+export const ACCEL_OPTIONS: Option[] = [
+  { value: 'auto', label: 'Automatic' },
+  { value: 'native', label: 'Hypervisor only' },
+  { value: 'tcg', label: 'Always emulate' },
+]
+
+export const INTERFACE_OPTIONS: Option[] = [
+  { value: 'virtio', label: 'VirtIO' },
+  { value: 'nvme', label: 'NVMe' },
+  { value: 'sata', label: 'SATA' },
+  { value: 'usb', label: 'USB' },
+]
+
+export const NETWORK_OPTIONS: Option[] = [
+  { value: 'user', label: 'Shared (NAT)' },
+  { value: 'none', label: 'No network' },
+]
+
+export function firmwareOptions(arch: Arch): Option[] {
+  const uefi = { value: 'uefi', label: 'UEFI' }
+  return arch === 'x86_64' ? [uefi, { value: 'bios', label: 'BIOS (SeaBIOS)' }] : [uefi]
+}
+
+export function displayOptions(arch: Arch, current: string): Option[] {
+  const base =
+    arch === 'aarch64'
+      ? [
+          { value: 'virtio-gpu-pci', label: 'VirtIO GPU' },
+          { value: 'ramfb', label: 'Simple framebuffer (ramfb)' },
+        ]
+      : [
+          { value: 'virtio-vga', label: 'VirtIO VGA' },
+          { value: 'VGA', label: 'Standard VGA' },
+          { value: 'virtio-gpu-pci', label: 'VirtIO GPU' },
+        ]
+  return withCurrent(base, current)
+}
+
+export function nicOptions(current: string): Option[] {
+  return withCurrent(
+    [
+      { value: 'virtio-net-pci', label: 'VirtIO' },
+      { value: 'e1000e', label: 'Intel e1000e' },
+      { value: 'e1000', label: 'Intel e1000' },
+      { value: 'rtl8139', label: 'Realtek RTL8139' },
+    ],
+    current,
+  )
+}
+
+/** The last part of a path ("Empty" for none). */
+export function fileName(path: string | null | undefined): string {
+  return path ? (path.split(/[\\/]/).pop() ?? path) : 'Empty'
+}

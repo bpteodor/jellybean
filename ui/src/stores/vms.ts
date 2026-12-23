@@ -16,6 +16,7 @@ import {
   type VmStateChanged_Serialize,
 } from '../bindings'
 import { useOpsStore } from './ops'
+import { windowLabel } from '../platform'
 import { appendCapped, cleanSerial } from '../serial'
 
 export type VmEntry = VmEntry_Serialize
@@ -59,6 +60,15 @@ export function drivesWithIso(config: VmConfig, iso: string): VmConfig['drives']
     })
   }
   return drives
+}
+
+/** Tells the other windows (main, settings) that the library changed. Best effort. */
+function announceChange() {
+  try {
+    void events.libraryChanged.emit({ from: windowLabel() }).catch(() => {})
+  } catch {
+    // Not in Tauri (tests, browser preview): nobody to tell.
+  }
 }
 
 let libraryLoad: Promise<void> | null = null
@@ -175,6 +185,7 @@ export const useVmsStore = defineStore('vms', {
         const entry = await call(commands.createVmFrom, opId, config, disk)
         ops.finish(opId)
         await this.load()
+        announceChange()
         return entry
       } catch (error) {
         const apiError = toApiError(error)
@@ -185,22 +196,26 @@ export const useVmsStore = defineStore('vms', {
     async update(config: VmConfig): Promise<VmEntry> {
       const entry = await call(commands.updateVm, config)
       this.upsert(entry)
+      announceChange()
       return entry
     },
     /** Saves the VM's notes (allowed while it runs). */
     async saveNotes(id: string, notes: string): Promise<VmEntry> {
       const entry = await call(commands.setVmNotes, id, notes)
       this.upsert(entry)
+      announceChange()
       return entry
     },
     async rename(id: string, name: string): Promise<VmEntry> {
       await call(commands.renameVm, id, name)
       await this.load()
+      announceChange()
       return this.entryOf(id) as VmEntry
     },
     /** Moves the VM to the Trash. */
     async remove(id: string) {
       await call(commands.deleteVm, id)
+      announceChange()
       this.vms = this.vms.filter((v) => v.config?.id !== id)
       delete this.drives[id]
       delete this.states[id]
@@ -217,6 +232,7 @@ export const useVmsStore = defineStore('vms', {
         const entry = await call(commands.importDisk, opId, id, source, iface)
         ops.finish(opId)
         this.upsert(entry)
+        announceChange()
         this.drives[id] = await call(commands.vmDrives, id)
       } catch (error) {
         const apiError = toApiError(error)
@@ -257,6 +273,10 @@ export const useVmsStore = defineStore('vms', {
         events.vmState.listen((e) => this.applyState(e.payload)),
         events.vmSerial.listen((e) => this.receiveSerial(e.payload)),
         events.opProgress.listen((e) => ops.progress(e.payload)),
+        // Another window changed the library: reload it.
+        events.libraryChanged.listen((e) => {
+          if (e.payload.from !== windowLabel()) void this.load()
+        }),
       ]
       for (const p of pending) {
         const unlisten = await p

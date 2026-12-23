@@ -1,0 +1,40 @@
+/* Shared layout of settings tabs. */
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 640px;
+}
+.tab__title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.tab__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+}
+.tab__readonly {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-base);
+}
+.tab__label {
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+.tab__hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.tab__toggle {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.tab__empty {
+  margin: 0;
+  color: var(--text-muted);
+}

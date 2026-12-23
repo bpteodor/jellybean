@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 const listen = vi.hoisted(() => vi.fn())
 const serialListen = vi.hoisted(() => vi.fn())
 const opListen = vi.hoisted(() => vi.fn())
+const library = vi.hoisted(() => ({ listen: vi.fn(), emit: vi.fn() }))
 const commands = vi.hoisted(() => ({
   getVmStates: vi.fn(),
   listVms: vi.fn(),
@@ -11,6 +12,7 @@ const commands = vi.hoisted(() => ({
   deleteVm: vi.fn(),
   hostInfo: vi.fn(),
   shutdownVm: vi.fn(),
+  updateVm: vi.fn(),
 }))
 vi.mock('../bindings', () => ({
   commands,
@@ -18,6 +20,7 @@ vi.mock('../bindings', () => ({
     vmState: { listen },
     vmSerial: { listen: serialListen },
     opProgress: { listen: opListen },
+    libraryChanged: library,
   },
 }))
 
@@ -100,6 +103,31 @@ describe('vms store', () => {
     await pending
     expect(late).toHaveBeenCalled()
     expect(commands.getVmStates).not.toHaveBeenCalled()
+  })
+
+  it('tells other windows about changes and reloads on theirs', async () => {
+    let handler: ((e: { payload: { from: string } }) => void) | undefined
+    listen.mockResolvedValue(() => {})
+    serialListen.mockResolvedValue(() => {})
+    opListen.mockResolvedValue(() => {})
+    library.listen.mockImplementation(async (h) => {
+      handler = h
+      return () => {}
+    })
+    library.emit.mockResolvedValue(undefined)
+    commands.getVmStates.mockResolvedValue([])
+    commands.listVms.mockResolvedValue([])
+    const store = useVmsStore()
+    await store.subscribe()
+    handler?.({ payload: { from: 'main' } }) // our own change: nothing to do
+    expect(commands.listVms).not.toHaveBeenCalled()
+    handler?.({ payload: { from: 'settings-a' } })
+    expect(commands.listVms).toHaveBeenCalledTimes(1)
+
+    commands.updateVm.mockResolvedValue(entry('a', 'Alpine'))
+    await store.update({ id: 'a', name: 'Alpine' } as never)
+    expect(library.emit).toHaveBeenCalledWith({ from: 'main' })
+    store.unsubscribe()
   })
 
   it('loads the library with drives and tracks the selected VM', async () => {

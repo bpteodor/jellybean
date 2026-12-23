@@ -80,10 +80,13 @@ export const commands = {
 	serialTail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("serial_tail", { id }, options),
 	/** Stops streaming the VM's serial output. */
 	serialUntail: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("serial_untail", { id }, options),
+	/** Opens the settings window of VM `id`, or brings it to the front when it is open. */
+	openVmSettings: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_vm_settings", { id }, options),
 };
 
 /** Events */
 export const events = {
+	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	opProgress: makeEvent<OpProgress, OpProgress>("op-progress"),
 	vmSerial: makeEvent<VmSerial, VmSerial>("vm-serial"),
 	vmState: makeEvent<VmStateChanged_Serialize, VmStateChanged_Deserialize>("vm-state"),
@@ -463,6 +466,14 @@ export type HostResources_Serialize = {
 	library_dir: string,
 	/**  Free space on the library's volume in MiB, if it could be determined. */
 	disk_free_mib: number | null,
+};
+
+/**
+ *  A window changed the library (saved settings, renamed, created, deleted…): the other
+ *  windows reload. Sent by the UI; `from` is the sender's window label.
+ */
+export type LibraryChanged = {
+	from: string,
 };
 
 /**  The `[network]` section. */

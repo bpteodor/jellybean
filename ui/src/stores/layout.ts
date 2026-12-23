@@ -1,4 +1,7 @@
 import { defineStore } from 'pinia'
+import { call, toApiError } from '../api'
+import { commands } from '../bindings'
+import { useToastsStore } from './toasts'
 import { useWizardStore } from './wizard'
 import type { VmSort } from '../components/sidebar/vmListModel'
 
@@ -46,8 +49,6 @@ export const useLayoutStore = defineStore('layout', {
     vmQuery: '',
     /** App-level dialogs. */
     hostOpen: false,
-    /** The VM whose settings dialog is open. */
-    settingsVmId: null as string | null,
   }),
   getters: {
     narrow: (state): boolean => state.windowWidth < NARROW_BELOW,
@@ -89,8 +90,18 @@ export const useLayoutStore = defineStore('layout', {
       if (open) wizard.start()
       else wizard.close()
     },
-    openSettings(id: string | null) {
-      this.settingsVmId = id
+    /** Opens the settings window of VM `id` (or brings it to the front). */
+    async openSettings(id: string | null) {
+      if (!id) return
+      try {
+        await call(commands.openVmSettings, id)
+      } catch (error) {
+        useToastsStore().push({
+          kind: 'error',
+          title: "Couldn't open the settings",
+          message: toApiError(error).message,
+        })
+      }
     },
     openHost(open = true) {
       this.hostOpen = open

@@ -1,6 +1,12 @@
 <template>
-  <div class="m-tabs">
-    <div class="m-tabs__list" role="tablist" :aria-label="ariaLabel" @keydown="onKeydown">
+  <div class="m-tabs" :class="`m-tabs--${orientation}`">
+    <div
+      class="m-tabs__list"
+      role="tablist"
+      :aria-label="ariaLabel"
+      :aria-orientation="orientation"
+      @keydown="onKeydown"
+    >
       <button
         v-for="tab in tabs"
         :id="tabId(tab.id)"
@@ -48,6 +54,8 @@ export default defineComponent({
     modelValue: { type: String, required: true },
     tabs: { type: Array as PropType<TabItem[]>, required: true },
     ariaLabel: { type: String, default: undefined },
+    /** Vertical: the tab list is a column on the left (arrow keys up / down). */
+    orientation: { type: String as PropType<'horizontal' | 'vertical'>, default: 'horizontal' },
   },
   emits: {
     'update:modelValue': (value: string) => typeof value === 'string',
@@ -69,8 +77,11 @@ export default defineComponent({
       const enabled = this.tabs.filter((t) => !t.disabled)
       const index = enabled.findIndex((t) => t.id === this.modelValue)
       let next: number
-      if (event.key === 'ArrowRight') next = (index + 1) % enabled.length
-      else if (event.key === 'ArrowLeft') next = (index - 1 + enabled.length) % enabled.length
+      const vertical = this.orientation === 'vertical'
+      const forward = vertical ? 'ArrowDown' : 'ArrowRight'
+      const backward = vertical ? 'ArrowUp' : 'ArrowLeft'
+      if (event.key === forward) next = (index + 1) % enabled.length
+      else if (event.key === backward) next = (index - 1 + enabled.length) % enabled.length
       else if (event.key === 'Home') next = 0
       else if (event.key === 'End') next = enabled.length - 1
       else return
@@ -134,5 +145,46 @@ export default defineComponent({
 .m-tabs__panel {
   padding-top: var(--space-4);
   min-height: 0;
+}
+
+/* Vertical: a list column beside the panel. */
+.m-tabs--vertical {
+  flex-direction: row;
+}
+.m-tabs--vertical .m-tabs__list {
+  flex-direction: column;
+  flex: none;
+  gap: 2px;
+  width: 168px;
+  padding: var(--space-4) var(--space-3);
+  border-bottom: none;
+  border-right: 1px solid var(--border);
+}
+.m-tabs--vertical .m-tabs__tab {
+  padding: 7px var(--space-3);
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+.m-tabs--vertical .m-tabs__tab:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.m-tabs--vertical .m-tabs__tab--active {
+  background: var(--surface-hover);
+  font-weight: var(--weight-semibold);
+}
+.m-tabs--vertical .m-tabs__tab--active::after {
+  left: 0;
+  right: auto;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  height: auto;
+  background: var(--primary);
+}
+.m-tabs--vertical .m-tabs__panel {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-5) var(--space-6);
+  overflow-y: auto;
 }
 </style>

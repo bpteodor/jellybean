@@ -6,6 +6,7 @@ pub mod runner;
 pub mod serial;
 pub mod state;
 pub mod vms;
+pub mod windows;
 
 use specta_typescript::Typescript;
 use tauri::Manager;
@@ -43,9 +44,11 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::get_vm_states,
             serial::serial_tail,
             serial::serial_untail,
+            windows::open_vm_settings,
         ])
         .events(collect_events![
             vms::OpProgress,
+            vms::LibraryChanged,
             runner::VmStateChanged,
             serial::VmSerial
         ])

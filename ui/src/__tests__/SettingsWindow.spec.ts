@@ -7,12 +7,20 @@ const commands = vi.hoisted(() => ({
   vmDrives: vi.fn().mockResolvedValue([]),
   updateVm: vi.fn(),
   renameVm: vi.fn(),
+  hostInfo: vi.fn().mockResolvedValue(null),
+  getVmStates: vi.fn().mockResolvedValue([]),
 }))
-vi.mock('../bindings', () => ({ commands }))
+const noop = vi.hoisted(() => ({ listen: vi.fn().mockResolvedValue(() => {}) }))
+vi.mock('../bindings', () => ({
+  commands,
+  events: { vmState: noop, vmSerial: noop, opProgress: noop, libraryChanged: noop },
+}))
 
-import VmSettingsDialog from '../components/settings/VmSettingsDialog.vue'
+import SettingsApp from '../SettingsApp.vue'
+import { useSettingsStore } from '../stores/settings'
 import { useToastsStore } from '../stores/toasts'
 import { useVmsStore } from '../stores/vms'
+import { settingsVmIdOf } from '../platform'
 
 function config(name = 'Alpine') {
   return {
@@ -69,15 +77,13 @@ async function openTab(label: string) {
   await flushPromises()
 }
 
-async function mountDialog() {
-  const store = useVmsStore()
-  await store.ensureLoaded()
-  const w = mount(VmSettingsDialog, { props: { vmId: 'a' }, attachTo: document.body })
+async function mountWindow() {
+  const w = mount(SettingsApp, { props: { vmId: 'a' }, attachTo: document.body })
   await flushPromises()
-  return { w, store }
+  return { w, store: useVmsStore() }
 }
 
-describe('VmSettingsDialog', () => {
+describe('settings window', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     commands.listVms.mockResolvedValue([entry()])
@@ -88,10 +94,34 @@ describe('VmSettingsDialog', () => {
     document.body.innerHTML = ''
   })
 
-  it('saves changed hardware and the new name, then closes', async () => {
+  it('knows its VM from the window label', () => {
+    expect(settingsVmIdOf('settings-1234')).toBe('1234')
+    expect(settingsVmIdOf('main')).toBeNull()
+    expect(settingsVmIdOf('settings-')).toBeNull()
+  })
+
+  it('shows the VM and every tab in a vertical list', async () => {
+    await mountWindow()
+    expect(q('.settings-window__title').textContent).toBe('Alpine')
+    const tabs = [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())
+    expect(tabs).toEqual([
+      'General',
+      'System',
+      'Boot',
+      'Drives',
+      'Display',
+      'Network',
+      'Sharing',
+      'Advanced',
+    ])
+    expect(q('[role="tablist"]').getAttribute('aria-orientation')).toBe('vertical')
+    expect(document.title).toBe('Alpine — Settings')
+  })
+
+  it('saves changed hardware and the new name, and stays open', async () => {
     commands.updateVm.mockImplementation(async (c) => entry(c))
     commands.renameVm.mockResolvedValue(entry(config('Alpine 2')))
-    const { w } = await mountDialog()
+    await mountWindow()
     expect(q('[data-test="settings-save"]').hasAttribute('disabled')).toBe(true)
 
     setValue('[data-test="set-name"]', 'Alpine 2')
@@ -100,6 +130,7 @@ describe('VmSettingsDialog', () => {
     await openTab('Drives')
     q('[data-test="eject-cd0"]').click()
     await flushPromises()
+    commands.listVms.mockResolvedValue([entry(config('Alpine 2'))])
     q('[data-test="settings-save"]').click()
     await flushPromises()
 
@@ -107,13 +138,24 @@ describe('VmSettingsDialog', () => {
     expect(saved.system.cores).toBe(4)
     expect(saved.drives[1].path).toBeNull()
     expect(commands.renameVm).toHaveBeenCalledWith('a', 'Alpine 2')
-    expect(useToastsStore().items.at(-1)?.title).toBe('Saved the settings of Alpine 2')
-    expect(w.emitted('close')).toHaveLength(1)
+    expect(useToastsStore().items.at(-1)?.title).toBe('Saved the settings of Alpine')
+    expect(useSettingsStore().dirty).toBe(false)
+    expect(q('[data-test="settings-window"]')).not.toBeNull()
+  })
+
+  it('reverts the changes', async () => {
+    await mountWindow()
+    setValue('[data-test="set-name"]', 'Other')
+    await flushPromises()
+    q('[data-test="settings-revert"]').click()
+    await flushPromises()
+    expect(field('[data-test="set-name"]').value).toBe('Alpine')
+    expect(q('[data-test="settings-save"]').hasAttribute('disabled')).toBe(true)
   })
 
   it('only renames when only the name changed, and offers BIOS for x86', async () => {
     commands.renameVm.mockResolvedValue(entry(config('Renamed')))
-    await mountDialog()
+    await mountWindow()
     setValue('[data-test="set-name"]', 'Renamed')
     await openTab('System')
     expect(field('[data-test="set-firmware"]').textContent).toContain('BIOS')
@@ -123,28 +165,48 @@ describe('VmSettingsDialog', () => {
     expect(commands.renameVm).toHaveBeenCalledWith('a', 'Renamed')
   })
 
-  it('shows validation errors inline and stays open', async () => {
+  it('shows validation errors inline', async () => {
     commands.updateVm.mockRejectedValue({ kind: 'InvalidConfig', message: 'Too many cores.' })
-    const { w } = await mountDialog()
+    await mountWindow()
     await openTab('System')
     setValue('[data-test="set-cores"]', '64')
     await flushPromises()
     q('[data-test="settings-save"]').click()
     await flushPromises()
     expect(q('[data-test="settings-error"]').textContent?.trim()).toBe('Too many cores.')
-    expect(w.emitted('close')).toBeUndefined()
+    expect(useSettingsStore().dirty).toBe(true)
   })
 
   it('is not dirty until something changes, on any tab', async () => {
-    await mountDialog()
+    await mountWindow()
     for (const tab of ['System', 'Drives', 'Display', 'Network']) {
       await openTab(tab)
       expect(q('[data-test="settings-save"]').hasAttribute('disabled')).toBe(true)
     }
   })
 
+  it('takes changes made elsewhere unless it is being edited', async () => {
+    const { store } = await mountWindow()
+    commands.listVms.mockResolvedValue([entry(config('From main'))])
+    await store.load()
+    await flushPromises()
+    expect(field('[data-test="set-name"]').value).toBe('From main')
+
+    setValue('[data-test="set-name"]', 'Mine')
+    commands.listVms.mockResolvedValue([entry(config('Again'))])
+    await store.load()
+    await flushPromises()
+    expect(field('[data-test="set-name"]').value).toBe('Mine')
+  })
+
+  it('says so when the VM is gone', async () => {
+    commands.listVms.mockResolvedValue([])
+    await mountWindow()
+    expect(q('[data-test="settings-missing"]').textContent).toContain('no longer')
+  })
+
   it('is read-only while the VM runs', async () => {
-    const { store } = await mountDialog()
+    const { store } = await mountWindow()
     store.applyState({ id: 'a', state: { state: 'running' }, accel: 'tcg' } as never)
     await flushPromises()
     expect(q('[data-test="settings-locked"]').textContent).toContain('Alpine is running')

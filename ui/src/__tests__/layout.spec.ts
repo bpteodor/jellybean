@@ -1,8 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+
+const commands = vi.hoisted(() => ({ openVmSettings: vi.fn() }))
+vi.mock('../bindings', () => ({ commands }))
 import SidebarResizer from '../components/shell/SidebarResizer.vue'
 import { clampSidebar, useLayoutStore } from '../stores/layout'
+import { useToastsStore } from '../stores/toasts'
 
 describe('layout store', () => {
   beforeEach(() => {
@@ -15,6 +19,20 @@ describe('layout store', () => {
     expect(clampSidebar(500)).toBe(360)
     expect(clampSidebar(250.4)).toBe(250)
     expect(clampSidebar(Number.NaN)).toBe(248)
+  })
+
+  it('opens a VM settings window, with a toast when that fails', async () => {
+    commands.openVmSettings.mockResolvedValueOnce(null)
+    await useLayoutStore().openSettings('a')
+    expect(commands.openVmSettings).toHaveBeenCalledWith('a')
+    await useLayoutStore().openSettings(null)
+    expect(commands.openVmSettings).toHaveBeenCalledTimes(1)
+    commands.openVmSettings.mockRejectedValueOnce({ kind: 'Busy', message: 'no window' })
+    await useLayoutStore().openSettings('a')
+    expect(useToastsStore().items.at(-1)).toMatchObject({
+      title: "Couldn't open the settings",
+      message: 'no window',
+    })
   })
 
   it('persists the width and reads it back', () => {

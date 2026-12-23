@@ -37,6 +37,13 @@ pub struct OpProgress {
     pub percent: f32,
 }
 
+/// A window changed the library (saved settings, renamed, created, deleted…): the other
+/// windows reload. Sent by the UI; `from` is the sender's window label.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
+pub struct LibraryChanged {
+    pub from: String,
+}
+
 /// Every VM in the library, sorted by name. Broken bundles are included with an error.
 #[tauri::command]
 pub async fn list_vms(state: State<'_, AppState>) -> Result<Vec<VmEntry>> {
@@ -204,14 +211,16 @@ pub(crate) fn rename_allowed(sup: &Supervisor, lib: &Library, id: Uuid, name: &s
 
 /// Moves the VM's bundle to the Trash. Refused while the VM runs.
 #[tauri::command]
-pub async fn delete_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
+pub async fn delete_vm(app: AppHandle, state: State<'_, AppState>, id: Uuid) -> Result<()> {
     let sup = state.supervisor.clone();
     state
         .run(move |lib| {
             delete_allowed(&sup, lib, id)?;
             lib.delete_vm(id)
         })
-        .await
+        .await?;
+    crate::windows::close_vm_settings(&app, id);
+    Ok(())
 }
 
 /// QEMU holds the bundle's disks open: a running VM can't go to the Trash.

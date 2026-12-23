@@ -74,7 +74,6 @@
     </div>
     <NewVmFlow />
     <HostDialog :open="hostOpen" @update:open="openHost" />
-    <VmSettingsDialog :vm-id="settingsVmId" @close="openSettings(null)" />
     <MToastStack />
   </div>
 </template>
@@ -93,7 +92,6 @@ import { Info, PanelLeft } from 'lucide-vue-next'
 import HostDialog from './components/shell/HostDialog.vue'
 import NewVmFlow from './components/wizard/NewVmFlow.vue'
 import OpsIndicator from './components/shell/OpsIndicator.vue'
-import VmSettingsDialog from './components/settings/VmSettingsDialog.vue'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, useLayoutStore } from './stores/layout'
 import MToastStack from './components/ui/MToastStack.vue'
 import { isMac } from './platform'
@@ -120,7 +118,6 @@ export default defineComponent({
     OpsIndicator,
     PanelLeft,
     SidebarResizer,
-    VmSettingsDialog,
     VmSidebarList,
   },
   data() {
@@ -140,7 +137,6 @@ export default defineComponent({
       'overlayOpen',
       'sidebarVisible',
       'hostOpen',
-      'settingsVmId',
     ]),
     ...mapState(useVmsStore, ['runOf', 'selectedId', 'selected']),
     selectedName(): string | null {

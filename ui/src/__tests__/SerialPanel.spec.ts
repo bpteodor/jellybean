@@ -6,7 +6,12 @@ const listen = vi.hoisted(() => vi.fn())
 const noop = vi.hoisted(() => vi.fn().mockResolvedValue(() => {}))
 vi.mock('../bindings', () => ({
   commands: { ...commands, getVmStates: vi.fn().mockResolvedValue([]) },
-  events: { vmSerial: { listen }, vmState: { listen: noop }, opProgress: { listen: noop } },
+  events: {
+    vmSerial: { listen },
+    vmState: { listen: noop },
+    opProgress: { listen: noop },
+    libraryChanged: { listen: noop },
+  },
 }))
 
 import { createPinia, setActivePinia } from 'pinia'
