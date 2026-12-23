@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.1.1 |
+| Last completed subtask | M4.1.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -463,7 +463,7 @@ Goal: users create and edit VMs entirely from the UI.
 ### M4.1 Wizard frame
 - [x] **M4.1.1** Stepper dialog
   `NewVmWizard.vue`: step list, Back/Next/Create, per-step validation blocking Next, Esc asks before discarding.
-- [ ] **M4.1.2** Wizard state
+- [x] **M4.1.2** Wizard state
   Pinia `wizard` store holds one draft `VmConfig`, seeded from a preset when the OS is picked.
 
 ### M4.2 Wizard steps
@@ -889,3 +889,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M3 COMPLETE · review round 2 fixes M3.fix.6–11 done, awaiting review — see docs/reviews/M3.md
 2026-12-23 · M4 START · M3 approved by the user in chat (PLAN boxes for M2/M3 left for the user to tick)
 2026-12-23 · M4.1.1 · NewVmWizard.vue stepper: step list (numbers, done checks, optional marker, jump back), one pane per step slot, Back / Next / Create with Next blocked until the step is valid, Esc / backdrop / Cancel ask "Discard this VM?" when something was chosen (MDialog persistent dialogs now emit dismiss), navigation locked while creating; tests
+2026-12-23 · M4.1.2 · Pinia wizard store: one draft VmConfig seeded from the preset when the OS is picked (reseeded when the architecture changes, typed name kept), virtualize/emulate mapped onto the host arch, unique suggested name, default 64 GiB disk (or the preset's if larger), boot media / shared folder answers, per-step validity (host cores, 512 MiB–80 % memory, free space, name), start/close reset; tests
