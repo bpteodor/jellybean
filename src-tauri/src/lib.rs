@@ -45,6 +45,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             runner::resume_vm,
             runner::reset_vm,
             runner::get_vm_states,
+            runner::qemu_command_preview,
             serial::serial_tail,
             serial::serial_untail,
             windows::open_vm_settings,

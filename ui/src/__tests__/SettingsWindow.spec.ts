@@ -11,6 +11,7 @@ const commands = vi.hoisted(() => ({
   addDisk: vi.fn(),
   removeDrive: vi.fn(),
   resizeDisk: vi.fn(),
+  qemuCommandPreview: vi.fn(),
   hostInfo: vi.fn().mockResolvedValue(null),
   getVmStates: vi.fn().mockResolvedValue([]),
 }))
@@ -421,6 +422,38 @@ describe('settings window', () => {
     expect(commands.updateVm.mock.calls[0]![0].shared_dirs).toEqual([
       { host_path: '/Users/me/Projects', tag: 'proj', read_only: true },
     ])
+  })
+
+  it('previews the QEMU command for the edited settings', async () => {
+    vi.useFakeTimers()
+    commands.qemuCommandPreview.mockImplementation(async (c) => ({
+      binary: '/opt/homebrew/bin/qemu-system-x86_64',
+      args: ['-smp', String(c.system.cores), '-name', c.name],
+      accel: { accel: 'tcg', native: false, reason: '' },
+    }))
+    try {
+      await mountWindow()
+      await openTab('Advanced')
+      await flushPromises()
+      expect(q('[data-test="preview"]').textContent).toBe(
+        '/opt/homebrew/bin/qemu-system-x86_64 \\\n  -smp 2 \\\n  -name Alpine',
+      )
+      useSettingsStore().draft!.system.cores = 4
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(400)
+      await flushPromises()
+      expect(q('[data-test="preview"]').textContent).toContain('-smp 4')
+
+      commands.qemuCommandPreview.mockRejectedValueOnce({
+        kind: 'NotFound',
+        message: 'The UEFI firmware was not found.',
+      })
+      q('[data-test="preview-refresh"]').click()
+      await flushPromises()
+      expect(q('[data-test="preview-error"]').textContent).toContain('UEFI firmware')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('is read-only while the VM runs', async () => {

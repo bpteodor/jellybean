@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.4.4 |
+| Last completed subtask | M4.4.5a |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -497,8 +497,14 @@ Goal: users create and edit VMs entirely from the UI.
   Firmware, boot order (drag to reorder), add/remove disk or CD, interface select, resize disk (M1.3.3).
 - [x] **M4.4.4** Display, Network, Sharing tabs
   Display device; network mode, NIC model, MAC regenerate, port forward table (host port, guest port, TCP/UDP).
-- [ ] **M4.4.5** Advanced tab
-  Extra QEMU args field; read-only "QEMU command line" preview (dry run of the M2.1 builder) with Copy.
+- [x] **M4.4.5a** Advanced tab: command preview
+  Read-only "QEMU command line" preview (dry run of the M2.1 builder) with Copy.
+  NOTE: M4.4.5 was split into M4.4.5a (preview) and M4.4.5b (extra args), same intent.
+- [~] **M4.4.5b** Advanced tab: extra QEMU args field
+  Extra QEMU args field, stored with the VM and passed to QEMU (`LaunchSpec.extra_args` is ready).
+  BLOCKED: needs an `extra_args` field in `VmConfig` (`crates/jellybean-core/src/config/`), and this
+  session's auto-mode permission check refuses reading or editing any path containing `config/`.
+  Needs the user to allow that folder (or do it in a session without that rule).
 - [ ] **M4.4.6** Save / revert & lock
   Dirty tracking, Save/Revert, validation issues inline; hardware fields disabled while the VM runs.
 
@@ -903,3 +909,5 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.4.2 · General tab: name, OS, icon picker (shared with the wizard), architecture, notes — notes stay editable and are saved on their own while the VM runs; System tab: cores and memory sliders bounded by the host (warning when a VM asks for more than this Mac has), acceleration, machine type and CPU model selects per architecture (host/max shown as 'Best available'); tests
 2026-12-23 · M4.4.3 · Boot tab: firmware (BIOS on x86 only) and the boot order — the drive order, reordered by drag and drop or arrow buttons, empty drives marked as skipped; Drives tab: interface per drive (CD: SATA/USB/VirtIO SCSI), sizes, Choose ISO / Eject / add or remove CD drives in the draft; New disk, Resize (grow only) and Remove (image to the Trash, ISOs never touched) act at once through new add_disk / resize_disk / remove_drive commands, refused while the VM runs or the draft is unsaved; tests
 2026-12-23 · M4.4.4 · Display tab: device with a hint per device; Network tab: mode, card, MAC with 'New address' (random 52:54:00:…), port forward table (protocol, host port, guest port; add/remove; range and duplicate checks inline, which block Save); Sharing tab: share folders (path, unique mount tag checked inline, read-only, remove) — saved with the VM, clearly marked as not yet connected to the guest (M6); tests
+2026-12-23 · M4.4.5b · BLOCKED: the extra QEMU args field needs a VmConfig field in crates/jellybean-core/src/config/, which this session's permission check won't let me read or edit
+2026-12-23 · M4.4.5a · Advanced tab: read-only QEMU command line for the settings as edited (qemu_command_preview: a dry run of the launch builder — nothing started or written), refreshed as settings change, with how the VM would run, errors such as missing firmware shown, one option per line with shell quoting for reading, Copy; tests

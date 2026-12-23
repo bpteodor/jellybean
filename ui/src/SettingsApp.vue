@@ -36,7 +36,7 @@
         <template #display><DisplayTab /></template>
         <template #network><NetworkTab /></template>
         <template #sharing><SharingTab /></template>
-        <template #advanced><PlannedTab text="Advanced settings come next." /></template>
+        <template #advanced><AdvancedTab /></template>
       </MTabs>
     </main>
 
@@ -67,12 +67,12 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState, mapWritableState } from 'pinia'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import OsIcon from './components/art/OsIcon.vue'
+import AdvancedTab from './components/settings/tabs/AdvancedTab.vue'
 import BootTab from './components/settings/tabs/BootTab.vue'
 import DisplayTab from './components/settings/tabs/DisplayTab.vue'
 import DrivesTab from './components/settings/tabs/DrivesTab.vue'
 import GeneralTab from './components/settings/tabs/GeneralTab.vue'
 import NetworkTab from './components/settings/tabs/NetworkTab.vue'
-import PlannedTab from './components/settings/tabs/PlannedTab.vue'
 import SharingTab from './components/settings/tabs/SharingTab.vue'
 import SystemTab from './components/settings/tabs/SystemTab.vue'
 import MBadge from './components/ui/MBadge.vue'
@@ -88,6 +88,7 @@ import { STATE_LABEL } from './vmState'
 export default defineComponent({
   name: 'SettingsApp',
   components: {
+    AdvancedTab,
     BootTab,
     DisplayTab,
     DrivesTab,
@@ -98,7 +99,6 @@ export default defineComponent({
     MToastStack,
     NetworkTab,
     OsIcon,
-    PlannedTab,
     SharingTab,
     SystemTab,
   },

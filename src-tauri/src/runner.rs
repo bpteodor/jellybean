@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
+use jellybean_core::config::VmConfig;
 use jellybean_core::host::HostInfo;
 use jellybean_core::library::Bundle;
-use jellybean_core::qemu::{pick_accel, AccelChoice};
+use jellybean_core::qemu::{build_args, pick_accel, AccelChoice, LaunchContext};
 use jellybean_core::runner::{
     lock, LaunchSpec, ShutdownOutcome, Supervisor, VmState, VmStateEvent, SHUTDOWN_TIMEOUT,
 };
@@ -157,6 +158,53 @@ pub async fn adopt_orphans(state: &AppState) -> Result<Vec<Uuid>> {
         .collect())
 }
 
+/// The QEMU command a VM would start with.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub struct CommandPreview {
+    /// The `qemu-system-*` binary.
+    pub binary: String,
+    /// Its arguments, exactly as they would be passed (no shell involved).
+    pub args: Vec<String>,
+    /// How the VM would run on this Mac.
+    pub accel: AccelChoice,
+}
+
+/// A dry run of the launch: the command `config` would start with — the settings as edited,
+/// unsaved changes included. Nothing is started or written.
+#[tauri::command]
+pub async fn qemu_command_preview(
+    state: State<'_, AppState>,
+    config: VmConfig,
+) -> Result<CommandPreview> {
+    let id = config.id;
+    let dir = state.run(move |lib| Ok(lib.find(id)?.dir)).await?;
+    let host = detect_host().await?;
+    preview(&config, &dir, &LaunchSpec::from_host(&host, config.arch)?)
+}
+
+fn preview(config: &VmConfig, dir: &std::path::Path, spec: &LaunchSpec) -> Result<CommandPreview> {
+    let accel = pick_accel(
+        config.arch,
+        spec.host_arch,
+        &spec.accelerators,
+        config.system.accel_pref,
+    )?;
+    let args = build_args(
+        config,
+        &LaunchContext {
+            bundle_dir: dir,
+            accel: accel.clone(),
+            firmware: &spec.firmware,
+            extra_args: &spec.extra_args,
+        },
+    )?;
+    Ok(CommandPreview {
+        binary: spec.binary.display().to_string(),
+        args,
+        accel,
+    })
+}
+
 /// How an adopted VM most likely runs: what the app would choose today.
 fn accel_guess(host: &HostInfo, bundle: &Bundle) -> Option<AccelChoice> {
     let vm = &bundle.config;
@@ -195,6 +243,22 @@ pub(crate) mod tests {
             extra_args: String::new(),
         };
         (bundle, spec)
+    }
+
+    #[test]
+    fn previews_the_command_without_starting() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (bundle, spec) = fake_launch(tmp.path(), "exit 0");
+        let mut edited = bundle.config.clone();
+        edited.system.cores = 3;
+        let p = preview(&edited, &bundle.dir, &spec).unwrap();
+        assert!(p.binary.ends_with("qemu-system-x86_64"));
+        let smp = p.args.iter().position(|a| a == "-smp").unwrap();
+        assert!(p.args[smp + 1].starts_with('3'), "{:?}", p.args);
+        assert!(!bundle.dir.join("logs").read_dir().unwrap().any(|_| true));
+        // A config that can't start says why.
+        edited.system.accel_pref = jellybean_core::config::AccelPref::Native;
+        assert!(preview(&edited, &bundle.dir, &spec).is_err());
     }
 
     #[test]

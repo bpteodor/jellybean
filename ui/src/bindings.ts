@@ -82,6 +82,11 @@ export const commands = {
 	 */
 	getVmStates: (options?: InvokeOptions) => __TAURI_INVOKE<VmStateChanged_Serialize[]>("get_vm_states", undefined, options),
 	/**
+	 * A dry run of the launch: the command `config` would start with — the settings as edited,
+	 * unsaved changes included. Nothing is started or written.
+	 */
+	qemuCommandPreview: (config: VmConfig_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CommandPreview>("qemu_command_preview", { config }, options),
+	/**
 	 * Streams the VM's `run/serial.log` as `vm-serial` events: first up to 64 KiB of what
 	 * is there, then new output as QEMU writes it, across reboots, until `serial_untail`.
 	 * Calling it again starts over with the backlog.
@@ -175,6 +180,16 @@ export type AppError = {
 
 /**  A guest (or host) CPU architecture. */
 export type Arch = "x86_64" | "aarch64";
+
+/**  The QEMU command a VM would start with. */
+export type CommandPreview = {
+	/**  The `qemu-system-*` binary. */
+	binary: string,
+	/**  Its arguments, exactly as they would be passed (no shell involved). */
+	args: string[],
+	/**  How the VM would run on this Mac. */
+	accel: AccelChoice,
+};
 
 /**
  *  What `qemu-img info` says about an image. Sizes are in bytes.
