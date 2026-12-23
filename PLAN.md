@@ -14,9 +14,9 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M3** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.6.1 |
-| Last updated | 2026-12-22 |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M3.fix.1 |
+| Last updated | 2026-12-23 |
 
 ### Milestone overview
 
@@ -401,6 +401,28 @@ Goal: the real main window — sidebar list and detail page — replacing the de
 ### M3.6 Docs
 - [x] **M3.6.1** README update
   README "The main window", "Starting, pausing and stopping a VM"; screenshot of the main window in `docs/img/`.
+
+### M3 review fixes
+User review comments (2026-12-23): "the VM configurations should be editable when not started" and
+"the icons & general theme should relate to the name 'Jellybean'".
+- [x] **M3.fix.1** Rename only when stopped
+  `rename_vm` is refused with `Busy` while the VM runs, like `update_vm` (settings are editable only
+  when the VM is not started); test.
+- [ ] **M3.fix.2** Edit Settings dialog
+  "Edit Settings…" (context menu, toolbar Settings, VM page) opens a dialog for a stopped VM:
+  General (name, OS), System (cores, memory, firmware, accelerator, machine, CPU model), Drives
+  (interface, eject CD), Display (device, VNC), Network (mode, NIC model). Saves via `update_vm`
+  (+ `rename_vm`), shows validation errors inline; disabled while the VM runs.
+  NOTE: the M4.4 settings window keeps its full scope (own window, icon, boot order, add/remove/resize
+  disks, port forwards, Advanced tab); this dialog is the stopped-VM editor until then.
+- [ ] **M3.fix.3** Jellybean palette & shapes
+  Candy palette in the tokens (berry accent, tangerine ARM, blueberry x86, lime/lemon/cherry states),
+  bean-shaped status dots, glossy OS tiles, a soft candy hero background.
+- [ ] **M3.fix.4** Jellybean art
+  New original app icon (`assets/app-icon.svg` → `src-tauri/icons/`), app mark and empty-state
+  illustration built from jellybeans (replacing the nested dolls); gallery updated.
+- [ ] **M3.fix.5** Docs & review
+  README (Changing VM settings for stopped VMs, screenshot), `docs/reviews/M3.md` updated.
 
 ### M3 REVIEW (user)
 Test: light and dark mode; `/gallery`; list search, context menu, keyboard nav; start an Alpine VM from
@@ -828,3 +850,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-22 · M3.5.5 · retired the /library and /host pages: host details open from "About this host" in the sidebar footer (HostDialog), New VM opens the create form (rebuilt with the base components) in a dialog and then the new VM, Attach ISO… and Import Disk… are in the VM context menu (file dialogs, success toasts) with import progress in the sidebar (OpsIndicator); dev-only gallery link kept; tests
 2026-12-22 · M3.6.1 · README: The main window (sidebar search/sort/context menu/keyboard, toolbar, VM page, speed badge, notes, empty states) with docs/img/main-window.png, Check your host via About this host, Creating a VM (New VM form until M4, Import Disk…), Starting, pausing and stopping a VM (markers removed), Trying it with a small Linux, Delete via the context menu; Library-page preview sections removed
 2026-12-22 · M3 COMPLETE · awaiting review — see docs/reviews/M3.md
+2026-12-23 · M3.fix.1 · rename_vm is refused with Busy while the VM runs (settings, name included, are editable only when the VM is not started); renaming to the same name stays fine; test

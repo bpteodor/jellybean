@@ -102,9 +102,32 @@ pub async fn set_vm_notes(state: State<'_, AppState>, id: Uuid, notes: String) -
     state.run(move |lib| lib.set_notes(id, &notes)).await
 }
 
+/// Renames the VM and its bundle folder. Refused while the VM runs.
 #[tauri::command]
 pub async fn rename_vm(state: State<'_, AppState>, id: Uuid, name: String) -> Result<VmEntry> {
-    state.run(move |lib| lib.rename_vm(id, &name)).await
+    let sup = state.supervisor.clone();
+    state
+        .run(move |lib| {
+            rename_allowed(&sup, lib, id, &name)?;
+            lib.rename_vm(id, &name)
+        })
+        .await
+}
+
+/// A running VM keeps its name and folder (QEMU holds files in it); renaming to the same
+/// name is fine.
+pub(crate) fn rename_allowed(sup: &Supervisor, lib: &Library, id: Uuid, name: &str) -> Result<()> {
+    if !sup.state(id).is_active() {
+        return Ok(());
+    }
+    match lib.get(id)?.config {
+        Some(c) if c.name == name => Ok(()),
+        Some(c) => Err(Error::Busy(format!(
+            "\"{}\" is running. Shut it down to rename it.",
+            c.name
+        ))),
+        None => Err(Error::Busy("This VM is running.".into())),
+    }
 }
 
 /// Moves the VM's bundle to the Trash.
@@ -290,6 +313,7 @@ mod tests {
         let sup = Supervisor::new();
         // Stopped: anything goes.
         edit_allowed(&sup, &lib, &changed).unwrap();
+        rename_allowed(&sup, &lib, bundle.config.id, "Other").unwrap();
         tauri::async_runtime::block_on(async {
             sup.start(&bundle, &spec).unwrap();
             assert!(matches!(
@@ -297,6 +321,11 @@ mod tests {
                 Err(Error::Busy(_))
             ));
             edit_allowed(&sup, &lib, &bundle.config).unwrap();
+            assert!(matches!(
+                rename_allowed(&sup, &lib, bundle.config.id, "Other"),
+                Err(Error::Busy(_))
+            ));
+            rename_allowed(&sup, &lib, bundle.config.id, &bundle.config.name).unwrap();
             sup.kill(bundle.config.id).await.ok();
         });
         assert!(!sup.state(bundle.config.id).is_active());
