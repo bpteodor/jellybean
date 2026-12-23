@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M7** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M7.3.2 |
+| Last completed subtask | M7.3.5 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -713,7 +713,7 @@ Goal: the main guests install and run well on both architectures; results are do
   BLOCKED: no Windows ISO on this machine and Microsoft's downloads can't be scripted; asked for in the M7 review. TPM, Secure Boot, presets and the drivers ISO are tested without Windows (tpm_real, args tests).
 - [x] **M7.3.4** Other
   FreeBSD aarch64 and a BIOS-only x86 guest (e.g. FreeDOS).
-- [ ] **M7.3.5** `docs/compat.md`
+- [x] **M7.3.5** `docs/compat.md`
   Table guest × arch × accel × status (works / issues / broken) + fixes applied to presets.
 
 ### M7.4 Docs
@@ -1013,3 +1013,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M7.3.3 · BLOCKED: needs user-supplied Windows 11 ISOs (ARM and x86)
 2026-12-23 · M7.3.4 · FreeBSD 15.2 aarch64 installs (pkgbase from the disc) and boots to a login with network under hvf; FreeDOS 1.4 installs and boots to C:\> under TCG with BIOS, the pc machine and the new IDE (legacy) drive interface (q35 AHCI makes its CD driver halt)
 2026-12-23 · M7.3.2 · Debian 13.8 amd64 (12 min) and Ubuntu Desktop 26.04.1 amd64 (85 min, half of it security updates; needs 4 GB+) install under TCG and boot to a login with network, Ubuntu to its graphical login screen; harness waits for the shell prompt on slow guests
+2026-12-23 · M7.3.5 · docs/compat.md: guest × arch × accel × status table with install/boot times, per-guest notes and the fixes made (USB CD PCI layout, IDE for DOS, faster x86 CPU)
