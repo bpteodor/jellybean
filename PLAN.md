@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M5** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.4.4 |
+| Last completed subtask | M5.5.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -577,8 +577,11 @@ Goal: see and use the guest screen in an app window.
   desktop with spice-vdagent running, which I could not drive from here. Left for the M5 review.
 
 ### M5.5 Serial console
-- [ ] **M5.5.1** Serial chardev
+- [x] **M5.5.1** Serial chardev
   Optional interactive serial on a unix socket (`run/serial.sock`) instead of the M2 log file, off by default.
+  NOTE: done without an on/off setting (that would need a `VmConfig` field, which is off-limits here). The
+  socket is always there and QEMU's chardev `logfile=` keeps writing `run/serial.log`, so nothing of
+  M2 changes when no terminal is attached. Raise at review if a toggle is still wanted.
 - [ ] **M5.5.2** Terminal tab
   xterm.js wrapped in `SerialTerminal.vue` as a console-window tab, bridged to the socket through the backend.
 
@@ -939,3 +942,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5.4.2 · resize research (docs/research/resize.md + probe script): QEMU's VNC server forwards SetDesktopSize to the display; Alpine on virtio-gpu-pci followed 1280×720, 1000×700, 640×480 (text console capped at its boot size: 1920×1080 → 1280×768); ramfb refuses (invalid layout); x86 virtio-vga expected to match, not tested
 2026-12-23 · M5.4.3 · resolution follow: in Fit mode noVNC's resizeSession asks the guest to take the window's size (VirtIO GPU follows, ramfb/VGA refuse and are scaled as before); the toolbar shows the guest's current resolution; tests
 2026-12-23 · M5.4.4 · clipboard: VMs with a screen get QEMU's qemu-vdagent (clipboard=on) on a virtio-serial com.redhat.spice.0 port; the console copies guest text to the Mac clipboard (noVNC clipboard event → Tauri clipboard plugin) and sends Mac text to the guest when connecting and on window focus, without echoing; real QEMU accepts it on every preset; guest-side check with spice-vdagent left for review
+2026-12-23 · M5.5.1 · interactive serial: the first serial port is a unix socket chardev (run/serial.sock, server, no wait) with logfile=run/serial.log, so the M2 log and Serial tab work unchanged and a terminal can attach any time; real-QEMU test logs in to Alpine on ARM and x86 by typing into the socket

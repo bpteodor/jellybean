@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use jellybean_core::config::{preset, AccelPref, DriveKind, NetworkMode, VmConfig};
 use jellybean_core::host::{HostInfo, SearchPaths};
 use jellybean_core::library::{fill_clone, fill_staged, Bundle, DiskSource, HostLimits, Tools};
-use jellybean_core::qemu::SERIAL_LOG;
+use jellybean_core::qemu::{SERIAL_LOG, SERIAL_SOCKET};
 use jellybean_core::runner::{lock, LaunchSpec, SerialTail, Supervisor, VmState};
 use jellybean_core::{Arch, Library, OsKind, QemuImg};
 
@@ -88,6 +88,24 @@ async fn boot_to_login(bundle: &Bundle, spec: &LaunchSpec, timeout: Duration) {
         started.accel.accel,
         begun.elapsed()
     );
+    // The serial port is interactive through run/serial.sock: log in as root.
+    let mut sock = tokio::net::UnixStream::connect(bundle.dir.join(SERIAL_SOCKET))
+        .await
+        .unwrap();
+    tokio::io::AsyncWriteExt::write_all(&mut sock, b"root\n")
+        .await
+        .unwrap();
+    let begun = Instant::now();
+    while !serial.contains("Welcome to Alpine") {
+        if let Some(c) = tail.read_new().unwrap() {
+            serial.push_str(&c.text);
+        }
+        assert!(
+            begun.elapsed() < Duration::from_secs(30),
+            "typing into the serial socket did not log in:\n{serial}"
+        );
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
     sup.kill(bundle.config.id).await.unwrap();
     assert_eq!(sup.state(bundle.config.id), VmState::Stopped);
 }

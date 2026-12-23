@@ -18,8 +18,10 @@ unix:run/qmp.sock,server=on,wait=off
 run/qemu.pid
 -display
 none
+-chardev
+socket,id=serial0,path=run/serial.sock,server=on,wait=off,logfile=run/serial.log,logappend=off
 -serial
-file:run/serial.log
+chardev:serial0
 -accel
 hvf
 -machine

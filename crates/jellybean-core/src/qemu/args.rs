@@ -20,6 +20,8 @@ pub const QMP_SOCKET: &str = "run/qmp.sock";
 pub const PIDFILE: &str = "run/qemu.pid";
 /// Guest serial output, relative to the bundle (truncated on every start).
 pub const SERIAL_LOG: &str = "run/serial.log";
+/// The guest's first serial port, for typing into it; relative to the bundle.
+pub const SERIAL_SOCKET: &str = "run/serial.sock";
 
 /// Host facts the command line depends on.
 #[derive(Debug, Clone)]
@@ -82,9 +84,17 @@ fn common(a: &mut Args, vm: &VmConfig) {
     a.opt("-qmp", format!("unix:{QMP_SOCKET},server=on,wait=off"));
     a.opt("-pidfile", PIDFILE);
     a.opt("-display", "none");
-    // The first serial port always goes to a file (QEMU truncates it on open), so a
-    // headless guest's console can be read and streamed to the UI.
-    a.opt("-serial", format!("file:{SERIAL_LOG}"));
+    // The first serial port is a unix socket the app connects to for an interactive
+    // terminal. QEMU also logs everything it outputs to a file (truncated on start), so
+    // the console can be read and streamed even when nobody is connected.
+    a.opt(
+        "-chardev",
+        format!(
+            "socket,id=serial0,path={SERIAL_SOCKET},server=on,wait=off,\
+             logfile={SERIAL_LOG},logappend=off"
+        ),
+    );
+    a.opt("-serial", "chardev:serial0");
 }
 
 /// The `-cpu` model: `host` and `max` mean "the best available", which is `host`
@@ -469,7 +479,12 @@ pub(crate) mod tests {
         assert_eq!(value(&args, "-qmp"), "unix:run/qmp.sock,server=on,wait=off");
         assert_eq!(value(&args, "-pidfile"), "run/qemu.pid");
         assert_eq!(value(&args, "-display"), "none");
-        assert_eq!(value(&args, "-serial"), "file:run/serial.log");
+        assert_eq!(value(&args, "-serial"), "chardev:serial0");
+        assert_eq!(
+            all(&args, "-chardev")[0],
+            "socket,id=serial0,path=run/serial.sock,server=on,wait=off,\
+             logfile=run/serial.log,logappend=off"
+        );
         assert_eq!(value(&args, "-accel"), "hvf");
         assert!(args.contains(&"-nodefaults".to_string()));
         assert!(args.contains(&"-no-user-config".to_string()));
@@ -805,7 +820,7 @@ pub(crate) mod tests {
         let v = vm(Arch::Aarch64, OsKind::Linux);
         let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
         assert_eq!(
-            value(&args, "-chardev"),
+            all(&args, "-chardev")[1],
             "qemu-vdagent,id=vdagent,name=vdagent,clipboard=on"
         );
         let devices = all(&args, "-device");
@@ -817,7 +832,7 @@ pub(crate) mod tests {
         let mut headless = v.clone();
         headless.display.vnc = false;
         let args = build_args(&headless, &ctx(Accel::Hvf)).unwrap();
-        assert!(!args.contains(&"-chardev".to_owned()));
+        assert_eq!(all(&args, "-chardev").len(), 1, "only the serial port");
     }
 
     #[test]
