@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M9** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M9.3.2 |
+| Last completed subtask | M9.4.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -811,7 +811,7 @@ Goal: an installable app.
   BLOCKED: no Windows host (WHPX) or MSVC toolchain; named-pipe QMP would be new, untestable code. Stretch goal, left for after v0.1.
 
 ### M9.4 Docs & release
-- [ ] **M9.4.1** README final pass
+- [x] **M9.4.1** README final pass
   Installation from the DMG first; check every usage section against the real app; refresh screenshots.
 - [ ] **M9.4.2** Architecture doc
   `docs/architecture.md`: crates, IPC, process model, file layout.
@@ -1049,3 +1049,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M9.2.4 · BLOCKED (no Developer ID): scripts/sign-notarize.sh written: Developer ID via tauri --config, DMG signed, notarytool submit with a keychain profile, staple, spctl/codesign check; the missing-credential paths were tested, the real signing never ran
 2026-12-23 · M9.3.1 · BLOCKED: no x86 Linux host or Linux toolchain (cross-check stops at zstd-sys)
 2026-12-23 · M9.3.2 · BLOCKED: no Windows host or MSVC toolchain
+2026-12-23 · M9.4.1 · README: Install from the DMG first (Homebrew QEMU, drag to Applications, Open Anyway, setup checklist, uninstall), status line, last 🚧 marker gone; usage sections checked against the code: shared folder works in the wizard, Open Console / Export… in menus, shutdown timeout from Preferences, console Disc button, ⌘W/⌘Q, tpm/ and swtpm files in the bundle; screenshots regenerated with `npm run screenshots` (Playwright WebKit, production UI build, fake backend, sample VMs) and the settings image shown again

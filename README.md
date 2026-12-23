@@ -4,8 +4,7 @@ A desktop virtual machine manager for macOS, built on top of [QEMU](https://www.
 Run **ARM (AArch64)** and **x86_64** guests side by side: on an Apple Silicon Mac, ARM guests run at
 near-native speed with Apple's Hypervisor framework, and x86 guests run under emulation.
 
-> **Status:** in development — see [`PLAN.md`](PLAN.md) for milestones and progress.
-> Sections marked 🚧 describe features that are planned but not built yet.
+> **Status:** version 0.1.0, macOS only. See [`PLAN.md`](PLAN.md) for milestones and progress.
 
 ---
 
@@ -52,7 +51,26 @@ near-native speed with Apple's Hypervisor framework, and x86 guests run under em
 
 ## Install
 
-> 🚧 Planned for M9 — a signed `.dmg` download. Until then, build from source.
+1. Install QEMU with Homebrew (see [Requirements](#requirements)).
+2. Open `Jellybean_0.1.0_aarch64.dmg` and drag **Jellybean** onto **Applications**. There is no
+   download page yet: you get the DMG from whoever built it, or make one yourself with
+   `scripts/build-dmg.sh` (see [Building the app and DMG](#building-the-app-and-dmg)). The DMG is
+   for Apple Silicon. On an Intel Mac, run the same script there to get an x86_64 DMG.
+3. Open Jellybean from Applications. The app is not signed with an Apple Developer ID yet, so
+   macOS blocks the first launch of a downloaded copy:
+   - Click **Done** (on macOS 13–14: **Cancel**) in the warning.
+   - Open **System Settings → Privacy & Security**, find "Jellybean was blocked…" and click
+     **Open Anyway**.
+   - Confirm with your password or Touch ID.
+
+   You only do this once.
+4. If QEMU or its firmware is missing, the home page shows a setup checklist with the command to
+   run. When everything is ticked, click **Create your first VM**.
+   [Trying it with a small Linux](#trying-it-with-a-small-linux) walks through a first VM.
+
+To uninstall, quit Jellybean and drag it from Applications to the Trash. Your VMs stay in
+`~/Library/Application Support/Jellybean/VMs` (see [Where VMs are stored](#where-vms-are-stored));
+delete that folder too if you don't need them.
 
 ## Build from source
 
@@ -87,7 +105,7 @@ same one, and a test checks that.
 The app is signed **ad hoc**, not with a Developer ID, so macOS does not recognise the developer.
 The first time you open a downloaded copy:
 
-1. Open it, and click **Done** when macOS says it can't verify it.
+1. Open it, and click **Done** (on macOS 13–14: **Cancel**) when macOS says it can't verify it.
 2. Open **System Settings → Privacy & Security**, find "Jellybean was blocked…" and click
    **Open Anyway**.
 
@@ -106,6 +124,7 @@ Other useful commands:
 | `npm run format` / `npm run format:rust` | Format UI / Rust code |
 | `npm run typecheck` | Type-check the UI with `vue-tsc` |
 | `npm test` | UI tests (Vitest) |
+| `npm run screenshots` | Regenerate the README screenshots in `docs/img/` (production UI build, fake backend, sample VMs) |
 | `npm run e2e` | UI end-to-end tests in WebKit (Playwright, with a fake backend); the first time run `npx playwright install webkit` |
 | `cargo test --workspace` | Rust tests |
 | `UPDATE_BINDINGS=1 cargo test -p jellybean bindings` | Regenerate `ui/src/bindings.ts` after changing IPC commands or types (a debug run of the app also does this) |
@@ -122,8 +141,8 @@ Project layout: `crates/jellybean-core` (VM model and host detection), `crates/j
 
 ![The Jellybean main window: VM list on the left, the selected VM's page on the right](docs/img/main-window.png)
 
-<sub>Screenshot with sample VMs. The sidebar is always dark; the rest follows your macOS light/dark
-setting.</sub>
+<sub>Screenshot with sample VMs (`npm run screenshots` regenerates it). The sidebar is always dark;
+the rest follows your macOS light/dark setting.</sub>
 
 - **Sidebar** — every VM in your library with its OS mark, a colour-coded architecture tag
   (**ARM** terracotta, **x86** brown), its state and a status dot (green running, ochre paused or
@@ -133,8 +152,8 @@ setting.</sub>
     (`arm`, `aarch64`, `x86`, `amd64`); every word must match. **Esc** clears the field.
   - **Sort** — the arrows button next to the search field: by **Name**, **Last used** (the last
     start, newest first) or **Status** (running first). Jellybean remembers your choice.
-  - **Right-click** a VM for **Start**, **Shut Down**, **Pause**/**Resume**, **Edit Settings…**,
-    **Clone…**, **Attach ISO…**, **Import Disk…**, **Export…**, **Show in Finder** and **Move to
+  - **Right-click** a VM for **Start**, **Shut Down**, **Pause**/**Resume**, **Open Console**,
+    **Edit Settings…**, **Clone…**, **Attach ISO…**, **Import Disk…**, **Export…**, **Show in Finder** and **Move to
     Trash…** (**Remove from Jellybean…** for a VM [added from another folder](#exporting-and-importing-vms)).
     Actions that don't fit the VM's state are greyed out.
   - **Keyboard** — click the list (or press **↓** in the search field), then **↑**/**↓** move the
@@ -149,7 +168,7 @@ setting.</sub>
   [Exporting and importing VMs](#exporting-and-importing-vms)), **Start** (▷), **Shut down** (□) and
   **Settings** (the sliders; only for a stopped VM, see
   [Changing VM settings](#changing-vm-settings)).
-- **Menu bar** — **File** (New VM, Import, Add Existing VM), **VM** (Start, Shut Down, Pause,
+- **Menu bar** — **File** (New VM…, Import Exported VM…, Add Existing VM…), **VM** (Start, Shut Down, Pause,
   Resume, Open Console, Settings — for the selected VM, or for the VM of the focused console
   window), **View** (Command Palette, Toggle Sidebar, full screen) and **Help** (Keyboard Shortcuts,
   About this Host). See [Keyboard shortcuts](#keyboard-shortcuts).
@@ -235,8 +254,8 @@ list on the left shows the steps; **Next** stays greyed out until the current st
 5. **Storage** — the size of the new disk (64 GB unless the OS asks for more; quick picks from 32 to
    256 GB). The disk only takes the space the guest writes, and Jellybean checks there is room for
    it. With an existing disk image this step just says no new disk is made.
-6. **Shared folder** (optional) — a folder on your Mac, read-only if you like. It is saved with the
-   VM, but the guest can't see it yet (that comes with a later update). **Next** skips the step.
+6. **Shared folder** (optional) — a folder on your Mac, read-only if you like. The guest mounts it by
+   the tag `share` (see [Shared folders](#shared-folders)). **Next** skips the step.
 7. **Summary** — the **Name** (suggested, e.g. *Linux ARM*), an **Icon**, and everything you chose,
    each with **Change** to go back to it. Click **Create**.
 
@@ -271,13 +290,13 @@ console in the **Serial** tab.
 - **Pause** / **Resume** — freezes the VM in memory and continues it.
 - **Reset** — restarts the VM at once, like a reset button (asks first).
 - **Shut down** — the round button (now a square), the toolbar's □, or right-click → **Shut Down**.
-  It presses the guest's virtual power button and waits up to 60 seconds. If the guest doesn't power
+  It presses the guest's virtual power button and waits up to the shutdown timeout (60 seconds unless changed in **Preferences → Behaviour**). If the guest doesn't power
   off in time, a message says so and **Force stop** turns red.
 - **Force stop** — ends QEMU at once, like pulling the plug (asks first). Unsaved data in the guest is
   lost.
 
 While a VM runs, its settings (name included) can't be changed, and **Edit Settings…**,
-**Clone…**, **Attach ISO…**, **Import Disk…** and **Move to Trash…** are greyed out. Notes can still
+**Clone…**, **Attach ISO…**, **Import Disk…**, **Export…** and **Move to Trash…** are greyed out. Notes can still
 be edited.
 
 If QEMU ends on its own with an error, or is killed (for example from Activity Monitor), the VM shows
@@ -288,7 +307,7 @@ excerpt. **Start** runs the VM again.
 **Quitting with VMs running** (⌘Q, or closing the window) warns you first:
 - **Keep Running** (the default) — quits and leaves the VMs running in the background. The next time
   Jellybean opens, it reconnects to them and shows them as running.
-- **Shut Down** — shuts every VM down as above (each is force-stopped if it isn't off after 60 s),
+- **Shut Down** — shuts every VM down as above (each is force-stopped if it isn't off within the shutdown timeout),
   then quits.
 - **Cancel** — stays open.
 
@@ -330,6 +349,7 @@ says so and has a **Start** button.
 | Pause / Resume | Freezes the VM and continues it. |
 | ⌃⌥⌦ | Sends Ctrl+Alt+Del. |
 | Keyboard | **Send keys**: combinations the Mac would catch itself, see below. |
+| Disc | **Choose Disc Image…** / **Eject** for each CD drive; the disc's name (or *No disc*) shows next to it. |
 | Camera | **Save screenshot…**: saves the screen as a PNG wherever you choose. |
 | Pointer | **Capture mouse**, see below. |
 | `1280×720` | The guest's current screen resolution. |
@@ -386,6 +406,8 @@ you look at the screen.
 - **Cancel** — keeps the window open.
 
 ### Changing VM settings
+
+![The Settings tab of a VM: sections on the left, the System section with CPU cores, memory, acceleration, machine type and CPU model on the right](docs/img/vm-settings.png)
 
 Each VM's settings are the **Settings** tab of its page, between **Overview** and **Snapshots**.
 **Settings** under the VM's name, the toolbar's **Settings** button and right-click → **Edit
@@ -690,6 +712,8 @@ Every change is saved at once (to `~/Library/Application Support/Jellybean/prefe
 | ↑ ↓, ↩, ⌫ | In the VM list: select, start, move to the Trash |
 | ⌃⌥ | Release the mouse and keyboard captured by a console |
 | ⌃⌘F | Full screen |
+| ⌘W | Close the window |
+| ⌘Q | Quit |
 
 Everything works from the keyboard: **Tab** moves between controls (the focused one has a red
 ring), arrow keys move within tabs, choice cards and menus, and **Esc** closes dialogs, menus and
@@ -710,7 +734,9 @@ My Debian.jellybean/
 ├── efi/vars.qcow2   # UEFI variables (boot entries) for UEFI VMs
 ├── logs/            # QEMU output, one qemu-<date>-<time>.log per start (newest 5 kept;
 │                    #   Preferences → Behaviour)
-└── run/             # while it runs: qemu.pid, qmp.sock, serial.sock, console.json (screen ports);
+├── tpm/             # software TPM state (VMs with TPM 2.0)
+└── run/             # while it runs: qemu.pid, qmp.sock, serial.sock, console.json (screen ports),
+                     #   swtpm.sock/.pid with a TPM;
                      # kept after it stops: serial.log of the last boot, thumb.png (last screen)
 ```
 

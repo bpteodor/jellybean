@@ -15,7 +15,8 @@
     "test": "vitest run",
     "lint:rust": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings",
     "format:rust": "cargo fmt --all",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "screenshots": "playwright test -c playwright.screenshots.config.ts"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",
