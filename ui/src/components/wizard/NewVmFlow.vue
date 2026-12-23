@@ -1,0 +1,38 @@
+<template>
+  <NewVmWizard
+    :open="open"
+    :steps="steps"
+    :model-value="step"
+    :dirty="dirty"
+    @update:model-value="onStep"
+    @update:open="(value: boolean) => (value ? null : close())"
+  >
+    <template #mode><ModeStep /></template>
+  </NewVmWizard>
+</template>
+
+<script lang="ts">
+import { defineComponent } from 'vue'
+import { mapActions, mapState } from 'pinia'
+import { useWizardStore, WIZARD_STEPS, type WizardStepId } from '../../stores/wizard'
+import NewVmWizard, { type WizardStep } from './NewVmWizard.vue'
+import ModeStep from './steps/ModeStep.vue'
+
+/** The New VM wizard wired to the `wizard` store. */
+export default defineComponent({
+  name: 'NewVmFlow',
+  components: { ModeStep, NewVmWizard },
+  computed: {
+    ...mapState(useWizardStore, ['open', 'step', 'dirty', 'valid']),
+    steps(): WizardStep[] {
+      return WIZARD_STEPS.map((s) => ({ ...s, valid: this.valid[s.id] }))
+    },
+  },
+  methods: {
+    ...mapActions(useWizardStore, ['goTo', 'close']),
+    onStep(id: string) {
+      this.goTo(id as WizardStepId)
+    },
+  },
+})
+</script>

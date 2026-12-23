@@ -1,0 +1,37 @@
+/* Shared layout of wizard steps. */
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.step__title {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+.step__lead {
+  margin: calc(var(--space-2) * -1) 0 0;
+  color: var(--text-muted);
+}
+.step__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.step__note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--sand);
+  color: var(--on-sand);
+  font-size: var(--text-base);
+}
+.step__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+}
+.step__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-base);
+}
