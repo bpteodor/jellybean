@@ -16,7 +16,6 @@
         :detail="speedDetail"
         :busy="busy"
         :force-stop-suggested="shutdownTimedOut"
-        :thumb="thumbs[config.id] ?? null"
         @start="act('start')"
         @stop="act('stop')"
         @pause="act('pause')"
@@ -24,7 +23,6 @@
         @reset="confirming = 'reset'"
         @force-stop="confirming = 'force-stop'"
         @settings="tab = 'settings'"
-        @console="openConsole(config.id)"
       />
       <VmCrashPanel
         v-if="crash"
@@ -59,6 +57,15 @@
         </template>
         <template #serial>
           <SerialPanel :vm-id="id" :closable="false" height="420px" />
+        </template>
+        <template #screen>
+          <VmScreen
+            :name="config.name"
+            :state="state"
+            :thumb="thumbs[config.id] ?? null"
+            :vnc="config.display.vnc"
+            @console="openConsole(config.id)"
+          />
         </template>
       </MTabs>
     </template>
@@ -119,6 +126,7 @@ import VmHero from '../components/detail/VmHero.vue'
 import MTabs from '../components/ui/MTabs.vue'
 import VmLiveStats from '../components/detail/VmLiveStats.vue'
 import VmNotes from '../components/detail/VmNotes.vue'
+import VmScreen from '../components/detail/VmScreen.vue'
 import VmSnapshots from '../components/detail/VmSnapshots.vue'
 import VmSpecGrid from '../components/detail/VmSpecGrid.vue'
 import { vmSpeed, type Speed } from '../components/detail/speed'
@@ -146,6 +154,7 @@ export default defineComponent({
     VmHero,
     VmLiveStats,
     VmNotes,
+    VmScreen,
     VmSnapshots,
     VmSettingsPanel,
     VmSpecGrid,

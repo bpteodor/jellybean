@@ -29,6 +29,7 @@ vi.mock('../bindings', () => ({
 }))
 
 import VmHero from '../components/detail/VmHero.vue'
+import VmScreen from '../components/detail/VmScreen.vue'
 import VmListItem, { PREVIEW_DELAY } from '../components/sidebar/VmListItem.vue'
 import { useVmsStore } from '../stores/vms'
 
@@ -69,18 +70,27 @@ describe('screen thumbnails', () => {
     store.unsubscribe()
   })
 
-  it('shows the picture in the detail hero and opens the console from it', async () => {
-    const props = { name: 'Alpine', arch: 'aarch64', state: 'running' } as const
-    const plain = mount(VmHero, { props })
-    expect(plain.find('[data-test="hero-thumb"]').exists()).toBe(true)
-    expect(plain.find('[data-test="hero-screen"]').exists()).toBe(false)
-    const w = mount(VmHero, { props: { ...props, thumb: PNG } })
-    expect(w.find('[data-test="hero-screen"] img').attributes('src')).toBe(PNG)
-    await w.find('[data-test="hero-screen"]').trigger('click')
-    expect(w.emitted('console')).toHaveLength(1)
+  it('shows the picture on the Screen tab and opens the console from it', async () => {
+    const props = { name: 'Alpine', state: 'running' } as const
+    // The hero no longer shows the screen, only its band art.
+    const hero = mount(VmHero, { props: { ...props, arch: 'aarch64' } })
+    expect(hero.find('[data-test="hero-thumb"]').exists()).toBe(true)
+    expect(hero.find('img').exists()).toBe(false)
+
+    const empty = mount(VmScreen, { props })
+    expect(empty.find('[data-test="screen-empty"]').text()).toContain('Waiting for the screen')
+    const headless = mount(VmScreen, { props: { ...props, vnc: false } })
+    expect(headless.text()).toContain('runs headless')
+    expect(headless.find('[data-test="screen-open-console"]').exists()).toBe(false)
+
+    const w = mount(VmScreen, { props: { ...props, thumb: PNG } })
+    expect(w.find('[data-test="screen-picture"] img').attributes('src')).toBe(PNG)
+    await w.find('[data-test="screen-picture"]').trigger('click')
+    await w.find('[data-test="screen-open-console"]').trigger('click')
+    expect(w.emitted('console')).toHaveLength(2)
     await w.setProps({ state: 'stopped' })
-    expect(w.find('img').classes()).toContain('hero__screen-img--old')
-    expect(w.find('[data-test="hero-screen"]').attributes('title')).toBe('Last screen of Alpine')
+    expect(w.find('img').classes()).toContain('vm-screen__img--old')
+    expect(w.find('[data-test="screen-picture"]').attributes('title')).toBe('Last screen of Alpine')
   })
 
   it('previews the picture when hovering a sidebar row', async () => {

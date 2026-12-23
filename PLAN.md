@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M6** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.fix.3 |
+| Last completed subtask | M6.fix.4 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -667,7 +667,7 @@ the hero, into its own tab after Serial.
   The settings editor moves from its own window into a "Settings" tab between Overview and Snapshots;
   every "Edit Settings…" (sidebar, toolbar, hero, console window) opens that tab; unsaved changes are
   asked about before switching VM; the settings window is removed; tests.
-- [ ] **M6.fix.4** Screen tab
+- [x] **M6.fix.4** Screen tab
   The hero no longer shows the screen; a "Screen" tab after Serial shows the latest thumbnail (click
   opens the console) or an empty state; tests.
 - [ ] **M6.fix.5** Docs & review
@@ -997,3 +997,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.fix.1 · vmnet modes: `NetworkMode::VmnetShared` / `VmnetBridged` + `bridge_interface`; `host::vmnet` finds socket_vmnet's sockets (Homebrew run dirs, shared + `socket_vmnet.bridged.<if>`), in `HostInfo.vmnet` and looked up again per start; start connects to the socket first and fails with the setup commands when it's missing or dead; args `-netdev stream,server=off,addr.type=unix,addr.path=…` (no port forwards); bridged needs a valid interface (validation); real QEMU 11.2 connects to a listening unix socket with these args; tests
 2026-12-23 · M6.fix.2 · Settings → Network: "Experimental: vmnet networking" switch (remembered) adds vmnet shared / bridged; bridged asks for the interface (default en0 or the first bridged socket found); a socket_vmnet panel says Ready with the socket, or shows the one-time setup commands with Copy and "Check again"; port forwards hidden for vmnet; spec grid names the mode; tests
 2026-12-23 · M6.fix.3 · settings editor is now `VmSettingsPanel.vue`, the "Settings" tab of the VM page (Overview · Settings · Snapshots · Serial); hero Settings, toolbar, sidebar menu open it via the layout store (App routes to the VM); a console window's Settings raises the main window (`open_vm_settings` → `show-vm-settings` event); the draft survives tab switches (tab marked while unsaved); going to another page with unsaved changes asks Save / Don't Save / Cancel; settings window, its label and capability removed; tests
+2026-12-23 · M6.fix.4 · the hero always shows its band art (no screen above the name); new `VmScreen.vue` as the "Screen" tab after Serial: latest thumbnail (faded when stopped, Paused badge), click or "Open Console" opens the console; empty states for waiting / never started / headless; tests
