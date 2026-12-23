@@ -203,11 +203,11 @@ If QEMU ends on its own with an error, or is killed (for example from Activity M
 lines of the QEMU log. **Open full log** opens the whole log in your text viewer; **Copy** copies the
 excerpt. **Start** runs the VM again.
 
-**Quitting with VMs running** asks what to do:
+**Quitting with VMs running** (⌘Q, or closing the window) warns you first:
+- **Keep Running** (the default) — quits and leaves the VMs running in the background. The next time
+  Jellybean opens, it reconnects to them and shows them as running.
 - **Shut Down** — shuts every VM down as above (each is force-stopped if it isn't off after 60 s),
   then quits.
-- **Keep Running** — quits and leaves the VMs running in the background. The next time Jellybean
-  opens, it reconnects to them and shows them as running.
 - **Cancel** — stays open.
 
 ### Trying it with a small Linux

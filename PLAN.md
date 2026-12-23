@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.fix.6 |
+| Last completed subtask | M3.fix.7 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -431,7 +431,7 @@ user agrees, leaves them running in the background; restyle with the user's **Br
 (PDF outside the repo, replacing the candy theme of M3.fix.3/4).
 - [x] **M3.fix.6** Delete only when stopped
   `delete_vm` is refused with `Busy` while the VM runs; test.
-- [ ] **M3.fix.7** Quit warning keeps VMs running
+- [x] **M3.fix.7** Quit warning keeps VMs running
   The quit/close warning's default answer is "Keep Running" (quit, VMs stay up in the background); Shut Down
   and Cancel remain; test.
 - [ ] **M3.fix.8** Bran.Tech tokens, fonts & base components
@@ -881,3 +881,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M3.fix.5 · README: Changing VM settings documents the stopped-VM Settings dialog (screenshot docs/img/vm-settings.png; full M4.4 window still marked planned), main window text for Edit Settings…/toolbar Settings and the candy colours, new main-window screenshot; docs/reviews/M3.md gets a review-round-1 section with how to test the fixes
 2026-12-23 · M3 COMPLETE · review fixes M3.fix.1–5 done, awaiting review — see docs/reviews/M3.md
 2026-12-23 · M3.fix.6 · delete_vm is refused with Busy while the VM runs (QEMU holds its disks); the UI already greys Move to Trash out; test
+2026-12-23 · M3.fix.7 · quit/close warning with running VMs now defaults to Keep Running (quit, VMs stay up in the background, reconnected on the next launch); Shut Down and Cancel remain; message reworded; README; test

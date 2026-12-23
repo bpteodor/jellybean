@@ -1,4 +1,5 @@
-//! Quitting while VMs run: ask whether to shut them down, keep them running, or cancel.
+//! Quitting while VMs run: warn, and by default leave them running in the background.
+//! Shutting them all down and cancelling are the other answers.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -34,11 +35,11 @@ pub enum Choice {
 
 impl Choice {
     /// Reads the dialog result. Platforms report custom buttons either by label or
-    /// as Yes / No / Cancel.
+    /// as Yes / No / Cancel; Yes is the default button (Keep Running).
     pub fn from_result(r: &MessageDialogResult) -> Choice {
         match r {
-            MessageDialogResult::Yes | MessageDialogResult::Ok => Choice::ShutDown,
-            MessageDialogResult::No => Choice::KeepRunning,
+            MessageDialogResult::Yes | MessageDialogResult::Ok => Choice::KeepRunning,
+            MessageDialogResult::No => Choice::ShutDown,
             MessageDialogResult::Custom(label) if label == SHUT_DOWN => Choice::ShutDown,
             MessageDialogResult::Custom(label) if label == KEEP_RUNNING => Choice::KeepRunning,
             _ => Choice::Cancel,
@@ -54,9 +55,9 @@ pub fn message(running: usize) -> String {
         format!("{running} virtual machines are still running.")
     };
     format!(
-        "{what}\n\nShut Down asks each guest to power off (forcing it after {} s). \
-         Keep Running leaves them running in the background; Jellybean reconnects \
-         to them when it opens again.",
+        "{what}\n\nKeep Running quits Jellybean and leaves them running in the background; \
+         Jellybean reconnects to them when it opens again. Shut Down asks each guest to \
+         power off first (forcing it after {} s).",
         SHUTDOWN_TIMEOUT.as_secs()
     )
 }
@@ -82,9 +83,10 @@ pub fn on_exit_requested(app: &AppHandle, api: &ExitRequestApi) {
         .message(message(running))
         .title("Quit Jellybean?")
         .kind(MessageDialogKind::Warning)
+        // The first button is the default: keep the VMs running.
         .buttons(MessageDialogButtons::YesNoCancelCustom(
-            SHUT_DOWN.into(),
             KEEP_RUNNING.into(),
+            SHUT_DOWN.into(),
             CANCEL.into(),
         ))
         .show_with_result(move |r| match Choice::from_result(&r) {
@@ -111,8 +113,10 @@ mod tests {
     #[test]
     fn dialog_results_map_to_choices() {
         use MessageDialogResult as R;
-        assert_eq!(Choice::from_result(&R::Yes), Choice::ShutDown);
-        assert_eq!(Choice::from_result(&R::No), Choice::KeepRunning);
+        // Yes = the default button = Keep Running.
+        assert_eq!(Choice::from_result(&R::Yes), Choice::KeepRunning);
+        assert_eq!(Choice::from_result(&R::Ok), Choice::KeepRunning);
+        assert_eq!(Choice::from_result(&R::No), Choice::ShutDown);
         assert_eq!(Choice::from_result(&R::Cancel), Choice::Cancel);
         assert_eq!(
             Choice::from_result(&R::Custom(SHUT_DOWN.into())),
@@ -133,5 +137,6 @@ mod tests {
         assert!(message(1).starts_with("A virtual machine is still running."));
         assert!(message(3).starts_with("3 virtual machines are still running."));
         assert!(message(2).contains("60 s"));
+        assert!(message(1).contains("Keep Running quits Jellybean and leaves them running"));
     }
 }
