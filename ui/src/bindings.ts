@@ -69,7 +69,10 @@ export const commands = {
 	showVmInFinder: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("show_vm_in_finder", { id }, options),
 	/** Opens the VM's newest QEMU log in the default text viewer. */
 	openVmLog: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_vm_log", { id }, options),
-	/** Starts the VM's QEMU. It is Starting until QMP answers; later states arrive as events. */
+	/**
+	 * Starts the VM's QEMU. It is Starting until QMP answers; later states arrive as events.
+	 * A VM with a screen gets its console window opened (or brought to the front).
+	 */
 	startVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("start_vm", { id }, options),
 	/** Force-stops the VM: QMP `quit`, then SIGKILL after 5 s. */
 	killVm: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("kill_vm", { id }, options),

@@ -274,7 +274,7 @@ pub async fn delete_vm(app: AppHandle, state: State<'_, AppState>, id: Uuid) -> 
             lib.delete_vm(id)
         })
         .await?;
-    crate::windows::close_vm_settings(&app, id);
+    crate::windows::close_vm_windows(&app, id);
     Ok(())
 }
 

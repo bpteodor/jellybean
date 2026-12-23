@@ -7,10 +7,16 @@ const commands = vi.hoisted(() => ({
   vmDrives: vi.fn().mockResolvedValue([]),
   getVmStates: vi.fn().mockResolvedValue([]),
   startVm: vi.fn().mockResolvedValue(null),
+  shutdownVm: vi.fn().mockResolvedValue('stopped'),
   consoleAccess: vi.fn().mockResolvedValue(null),
 }))
 const noop = vi.hoisted(() => ({ listen: vi.fn().mockResolvedValue(() => {}) }))
-const win = vi.hoisted(() => ({ setTitle: vi.fn().mockResolvedValue(undefined) }))
+const win = vi.hoisted(() => ({
+  setTitle: vi.fn().mockResolvedValue(undefined),
+  destroy: vi.fn().mockResolvedValue(undefined),
+  close: null as null | ((e: { preventDefault: () => void }) => void),
+  onCloseRequested: vi.fn(),
+}))
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => win }))
 const rfbUrls = vi.hoisted(() => [] as string[])
 vi.mock('@novnc/novnc', () => ({
@@ -79,6 +85,12 @@ describe('console window', () => {
     commands.listVms.mockResolvedValue([entry()])
     commands.startVm.mockClear()
     win.setTitle.mockClear()
+    win.destroy.mockClear()
+    commands.shutdownVm.mockClear()
+    win.onCloseRequested.mockImplementation(async (h) => {
+      win.close = h
+      return () => {}
+    })
   })
 
   it('reads its VM from the window label', () => {
@@ -137,6 +149,39 @@ describe('console window', () => {
     expect(w.find('[data-test="vnc"]').exists()).toBe(false)
     expect(w.find('[data-test="console-stopped"]').exists()).toBe(true)
     vi.useRealTimers()
+  })
+
+  it("closes a stopped VM's console without asking", async () => {
+    await mountConsole()
+    const event = { preventDefault: vi.fn() }
+    win.close!(event)
+    expect(event.preventDefault).not.toHaveBeenCalled()
+  })
+
+  it('asks before closing the console of a running VM', async () => {
+    const w = mount(ConsoleApp, { props: { vmId: 'a' }, attachTo: document.body })
+    await flushPromises()
+    useVmsStore().applyState({ id: 'a', state: { state: 'running' }, accel: null })
+    await flushPromises()
+    const event = { preventDefault: vi.fn() }
+    win.close!(event)
+    await flushPromises()
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(document.body.textContent).toContain('Keep Alpine running?')
+    ;(document.querySelector('[data-test="close-keep"]') as HTMLElement).click()
+    await flushPromises()
+    expect(win.destroy).toHaveBeenCalledTimes(1)
+    expect(commands.shutdownVm).not.toHaveBeenCalled()
+    // Asked again (the window is still there in the test): Shut Down this time.
+    win.close!({ preventDefault: vi.fn() })
+    w.vm.$data.closing = false
+    win.close!({ preventDefault: vi.fn() })
+    await flushPromises()
+    ;(document.querySelector('[data-test="close-shutdown"]') as HTMLElement).click()
+    await flushPromises()
+    expect(commands.shutdownVm).toHaveBeenCalledWith('a', null)
+    expect(win.destroy).toHaveBeenCalledTimes(2)
+    w.unmount()
   })
 
   it('shows a missing VM', async () => {

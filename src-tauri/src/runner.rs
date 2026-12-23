@@ -73,9 +73,15 @@ pub async fn forward_states(
 }
 
 /// Starts the VM's QEMU. It is Starting until QMP answers; later states arrive as events.
+/// A VM with a screen gets its console window opened (or brought to the front).
 #[tauri::command]
-pub async fn start_vm(state: State<'_, AppState>, id: Uuid) -> Result<()> {
-    start(&state, id).await
+pub async fn start_vm(app: tauri::AppHandle, state: State<'_, AppState>, id: Uuid) -> Result<()> {
+    if start(&state, id).await? {
+        if let Err(e) = crate::windows::open_console(&app, &state, id).await {
+            eprintln!("Could not open the console of {id}: {e}");
+        }
+    }
+    Ok(())
 }
 
 /// Force-stops the VM: QMP `quit`, then SIGKILL after 5 s.
@@ -126,12 +132,13 @@ pub async fn screenshot_vm(state: State<'_, AppState>, id: Uuid, path: String) -
     state.supervisor.screenshot(id, &path).await
 }
 
-async fn start(state: &AppState, id: Uuid) -> Result<()> {
+/// Starts the VM; true when it serves a screen.
+async fn start(state: &AppState, id: Uuid) -> Result<bool> {
     let bundle = state.run(move |lib| lib.find(id)).await?;
     let host = detect_host().await?;
     let spec = LaunchSpec::from_host(&host, bundle.config.arch)?;
     state.supervisor.start(&bundle, &spec)?;
-    Ok(())
+    Ok(state.supervisor.console(id).is_some())
 }
 
 async fn detect_host() -> Result<HostInfo> {

@@ -130,10 +130,12 @@ pub async fn open_vm_settings(
         .map_err(|e| Error::Busy(format!("Could not open the settings window: {e}")))
 }
 
-/// Closes the settings window of VM `id`, if open (e.g. after the VM was deleted).
-pub fn close_vm_settings(app: &AppHandle, id: Uuid) {
-    if let Some(window) = app.get_webview_window(&settings_label(id)) {
-        let _ = window.destroy();
+/// Closes the settings and console windows of VM `id`, if open (after it was deleted).
+pub fn close_vm_windows(app: &AppHandle, id: Uuid) {
+    for label in [settings_label(id), console_label(id)] {
+        if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.destroy();
+        }
     }
 }
 

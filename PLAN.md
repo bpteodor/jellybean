@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M5** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M5.2.4 |
+| Last completed subtask | M5.2.5 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -548,7 +548,7 @@ Goal: see and use the guest screen in an app window.
   Modes: Fit to window, 1:1, Fullscreen; remembered per VM.
 - [x] **M5.2.4** Toolbar
   Power menu (shutdown/force/reset), pause/resume, Ctrl+Alt+Del, screenshot to file, settings; auto-hides in fullscreen.
-- [ ] **M5.2.5** Open behaviour
+- [x] **M5.2.5** Open behaviour
   Starting a VM opens its console; closing the console asks "Keep running in background / Shut down".
 
 ### M5.3 Input
@@ -924,3 +924,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M5.2.2 · noVNC view: VncConsole.vue (Options API) wraps noVNC 1.7 RFB — connects in mounted with this boot's password, disconnects in beforeUnmount, reconnects after drops with back-off (0.5→5 s) behind a Connecting…/Reconnecting… overlay, stops and asks for a fresh password on an auth failure; the console window polls console_access until the screen is ready; build target safari15 (noVNC uses top-level await); tests + real-QEMU check of password auth over the WebSocket
 2026-12-23 · M5.2.3 · scaling: Fit to window (noVNC scaleViewport), 1:1 (native size, scrolls when larger) and Full screen (Tauri window full screen, kept in sync when left with Esc / the green button) as toggles on the console title bar; remembered per VM in localStorage (console store); tests
 2026-12-23 · M5.2.4 · console toolbar on the title bar: Power menu (Shut Down, Reset, Force Stop… with confirmation), Pause/Resume, Send Ctrl+Alt+Del, Save screenshot… (save dialog → QMP screendump PNG via new screenshot_vm command), scaling toggles, Settings…; in full screen the bar hides and slides in when the pointer touches the top edge; tests incl. real-QEMU screenshot
+2026-12-23 · M5.2.5 · open behaviour: start_vm opens (or raises) the console window of a VM with a screen, from any start button or menu; closing the console of a running VM asks Keep Running (default) / Shut Down / Cancel; deleting a VM also closes its console; tests

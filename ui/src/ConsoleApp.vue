@@ -59,6 +59,28 @@
       <p v-else class="console__message" data-test="console-waiting">Waiting for the screen…</p>
     </main>
     <MToastStack />
+
+    <MDialog
+      :open="askingClose"
+      :title="`Keep ${config?.name ?? 'the VM'} running?`"
+      size="sm"
+      @update:open="askingClose = $event"
+    >
+      <p class="console__ask">
+        Closing the console doesn't stop the VM. It can keep running in the background; open its
+        console again from the VM menu.
+      </p>
+      <template #footer>
+        <MButton variant="ghost" data-test="close-cancel" @click="askingClose = false">
+          Cancel
+        </MButton>
+        <span class="console__spacer" />
+        <MButton data-test="close-shutdown" @click="shutDownAndClose">Shut Down</MButton>
+        <MButton variant="primary" data-autofocus data-test="close-keep" @click="closeWindow">
+          Keep Running
+        </MButton>
+      </template>
+    </MDialog>
   </div>
 </template>
 
@@ -70,6 +92,7 @@ import OsIcon from './components/art/OsIcon.vue'
 import ConsoleToolbar from './components/console/ConsoleToolbar.vue'
 import VncConsole, { type VncStatus } from './components/console/VncConsole.vue'
 import MButton from './components/ui/MButton.vue'
+import MDialog from './components/ui/MDialog.vue'
 import MToastStack from './components/ui/MToastStack.vue'
 import { call } from './api'
 import { commands, type ConsoleAccess } from './bindings'
@@ -82,7 +105,7 @@ import { STATE_LABEL } from './vmState'
 /** A VM's console window: its screen under a title bar tinted with the architecture colour. */
 export default defineComponent({
   name: 'ConsoleApp',
-  components: { ConsoleToolbar, OsIcon, MButton, MToastStack, VncConsole },
+  components: { ConsoleToolbar, OsIcon, MButton, MDialog, MToastStack, VncConsole },
   props: {
     vmId: { type: String, required: true },
   },
@@ -98,6 +121,9 @@ export default defineComponent({
       vncStatus: 'connecting' as VncStatus,
       /** In full screen the title bar shows only while the pointer is at the top. */
       barShown: false,
+      askingClose: false,
+      closing: false,
+      unlistenClose: null as null | (() => void),
     }
   },
   computed: {
@@ -158,12 +184,14 @@ export default defineComponent({
   async mounted() {
     if (this.fullscreen) void this.applyFullscreen(true)
     await this.followFullscreen()
+    await this.guardClose()
     const vms = useVmsStore()
     void vms.subscribe()
     await vms.ensureLoaded()
   },
   beforeUnmount() {
     this.unlistenResize?.()
+    this.unlistenClose?.()
     clearTimeout(this.accessTimer)
     useVmsStore().unsubscribe()
   },
@@ -181,6 +209,34 @@ export default defineComponent({
       if (!this.wantsScreen) return
       if (access) this.access = access
       else this.accessTimer = setTimeout(() => void this.fetchAccess(), 500)
+    },
+    /** Closing the window of a running VM asks whether to keep it running. */
+    async guardClose() {
+      try {
+        this.unlistenClose = await getCurrentWindow().onCloseRequested((event) => {
+          if (this.closing || !this.active) return
+          event.preventDefault()
+          this.askingClose = true
+        })
+      } catch {
+        // Not in Tauri (browser preview, tests).
+      }
+    },
+    closeWindow() {
+      this.askingClose = false
+      this.closing = true
+      try {
+        void getCurrentWindow()
+          .destroy()
+          .catch(() => {})
+      } catch {
+        // Not in Tauri.
+      }
+    },
+    /** Asks the guest to power off (the main window follows it), then closes. */
+    shutDownAndClose() {
+      if (this.config) void runVmAction('stop', this.vmId, this.config.name)
+      this.closeWindow()
     },
     sendCtrlAltDel() {
       ;(this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.sendCtrlAltDel()
@@ -314,6 +370,9 @@ export default defineComponent({
   max-width: 420px;
   color: #c9c9cf;
   text-align: center;
+}
+.console__ask {
+  margin: 0;
 }
 .console__message p {
   margin: 0;
