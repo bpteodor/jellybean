@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
 
+use super::create::{discard_staged, fill_staged, DiskSource};
 use super::{Bundle, Library, VmEntry};
 use crate::config::{validate_with, DriveKind, Severity, VmConfig};
 use crate::disk::QemuImg;
@@ -60,7 +61,7 @@ impl Library {
         Ok(entry(self.find(id)?))
     }
 
-    /// Creates a VM bundle from `config`.
+    /// Creates a VM bundle from `config` in one go (see [`super::create`] for the phases).
     ///
     /// Disk drives that point into the bundle but have no file yet get a new qcow2 image
     /// of `new_disk.size_gib`; without `new_disk` such drives are dropped. UEFI VMs get
@@ -72,19 +73,19 @@ impl Library {
         tools: &Tools,
         limits: HostLimits,
     ) -> Result<VmEntry> {
-        let mut config = config.clone();
-        config.id = Uuid::new_v4();
-        config.schema_version = crate::config::SCHEMA_VERSION;
-        check(&config, limits)?;
-
-        let mut bundle = Bundle::create(&self.root, &config)?;
-        match fill_bundle(&mut bundle, new_disk, tools) {
-            Ok(()) => Ok(entry(bundle)),
-            Err(e) => {
-                let _ = std::fs::remove_dir_all(&bundle.dir);
-                Err(e)
-            }
+        let source = match new_disk {
+            Some(spec) => DiskSource::New {
+                size_gib: spec.size_gib,
+            },
+            None => DiskSource::None,
+        };
+        let mut staged = self.stage_vm(config, limits)?;
+        let done = fill_staged(&mut staged, &source, tools, &mut |_| {})
+            .and_then(|()| self.publish_staged(staged.clone()));
+        if done.is_err() {
+            discard_staged(&staged);
         }
+        done
     }
 
     /// Saves changed settings. The name is kept (use [`Library::rename_vm`]) and the
@@ -170,45 +171,8 @@ impl Library {
     }
 }
 
-fn fill_bundle(bundle: &mut Bundle, new_disk: Option<NewDiskSpec>, tools: &Tools) -> Result<()> {
-    let dir = bundle.dir.clone();
-    let missing = |d: &crate::config::Drive| {
-        d.kind == DriveKind::Disk
-            && d.path.as_ref().is_some_and(|p| p.is_relative())
-            && d.resolve(&dir).is_some_and(|p| !p.exists())
-    };
-    match new_disk {
-        Some(spec) => {
-            let to_create: Vec<_> = bundle
-                .config
-                .drives
-                .iter()
-                .filter(|d| missing(d))
-                .cloned()
-                .collect();
-            if !to_create.is_empty() {
-                let img = tools.qemu_img.as_ref().ok_or_else(|| {
-                    Error::NotFound("qemu-img was not found: install QEMU to create disks.".into())
-                })?;
-                for d in to_create {
-                    img.create_qcow2(&d.resolve(&dir).expect("has a path"), spec.size_gib)?;
-                }
-            }
-        }
-        None => bundle.config.drives.retain(|d| !missing(d)),
-    }
-    if let Some(img) = &tools.qemu_img {
-        bundle.create_efi_vars(img, &tools.firmware)?;
-    } else if bundle.config.system.firmware == crate::config::Firmware::Uefi {
-        return Err(Error::NotFound(
-            "qemu-img was not found: install QEMU to create UEFI VMs.".into(),
-        ));
-    }
-    bundle.save()
-}
-
 /// Turns validation errors into one [`Error::InvalidConfig`].
-fn check(config: &VmConfig, limits: HostLimits) -> Result<()> {
+pub(super) fn check(config: &VmConfig, limits: HostLimits) -> Result<()> {
     let errors: Vec<String> = validate_with(config, limits.cpus, limits.memory_mib)
         .into_iter()
         .filter(|i| i.severity == Severity::Error)
@@ -221,7 +185,7 @@ fn check(config: &VmConfig, limits: HostLimits) -> Result<()> {
     }
 }
 
-fn entry(bundle: Bundle) -> VmEntry {
+pub(super) fn entry(bundle: Bundle) -> VmEntry {
     let folder_name = bundle
         .dir
         .file_stem()

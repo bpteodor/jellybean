@@ -9,6 +9,7 @@ use crate::config::VmConfig;
 use crate::Result;
 
 mod bundle;
+mod create;
 mod migrate;
 mod ops;
 
@@ -16,6 +17,7 @@ pub use bundle::{
     bundle_dir, from_toml, sanitize_name, to_toml, Bundle, BUNDLE_EXT, CONFIG_FILE, EFI_VARS_FILE,
     SUBDIRS,
 };
+pub use create::{discard_staged, fill_staged, DiskSource, STAGING_PREFIX};
 pub use migrate::migrate;
 pub use ops::{DriveStatus, HostLimits, NewDiskSpec, Tools};
 
@@ -45,7 +47,10 @@ impl Library {
     pub fn open(root: impl Into<PathBuf>) -> Result<Library> {
         let root = root.into();
         std::fs::create_dir_all(&root)?;
-        Ok(Library { root })
+        let lib = Library { root };
+        // Folders of creates that never finished (the app was killed meanwhile).
+        lib.clean_staging();
+        Ok(lib)
     }
 
     /// Opens the default library (see [`crate::paths::default_library_dir`]).

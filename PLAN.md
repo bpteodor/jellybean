@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M4.2.7 |
+| Last completed subtask | M4.3.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -483,7 +483,7 @@ Goal: users create and edit VMs entirely from the UI.
   Name (auto-suggested), icon, full summary; Create button.
 
 ### M4.3 Creation flow
-- [ ] **M4.3.1** Backend create
+- [x] **M4.3.1** Backend create
   `create_vm` builds bundle, disk or import, UEFI vars, in one op with progress; rolls back on failure.
 - [ ] **M4.3.2** Progress & finish
   Progress bar in the wizard; on success select the new VM and offer "Start now".
@@ -897,3 +897,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M4.2.5 · wizard step 5: new disk size (default 64 GB, quick sizes 32–256 GB) checked against the free space where VMs are stored; with an imported disk the step only explains that no new disk is made; tests
 2026-12-23 · M4.2.6 · wizard step 6 (optional): choose a host folder to share (mount tag 'share'), read-only switch, Don't share; Next skips it; tests
 2026-12-23 · M4.2.7 · wizard step 7: name (auto-suggested, editable, required), icon picker over the built-in OS marks (the OS default stays null), full summary of every answer with a Change link back to its step; Create in the wizard footer; tests
+2026-12-23 · M4.3.1 · create_vm_from: builds the VM in a hidden staging folder (.creating-<uuid>, never listed): stage (validate, under the lock) → fill without the lock (new qcow2 disk, or import an existing image into it with progress, UEFI vars) → move into <name>.jellybean under a free name; op-progress events throughout; any failure removes the staging folder; leftovers cleaned when the library opens; create_vm reuses the same phases; tests incl. real qemu-img import

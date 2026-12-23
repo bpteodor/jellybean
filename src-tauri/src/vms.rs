@@ -6,7 +6,9 @@ use jellybean_core::config::{default_disk_gib, preset, DriveInterface, OsKind, V
 use jellybean_core::host::firmware::{locate_firmware, share_dirs_for};
 use jellybean_core::host::resources::host_resources;
 use jellybean_core::host::QemuBinaries;
-use jellybean_core::library::{DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry};
+use jellybean_core::library::{
+    discard_staged, fill_staged, DiskSource, DriveStatus, HostLimits, NewDiskSpec, Tools, VmEntry,
+};
 use jellybean_core::runner::Supervisor;
 use jellybean_core::{Arch, Error, Library, QemuImg, Result};
 use serde::{Deserialize, Serialize};
@@ -65,6 +67,76 @@ pub async fn create_vm(
     state
         .run(move |lib| lib.create_vm(&config, new_disk, &tools(), limits(lib)))
         .await
+}
+
+/// Creates a VM from the wizard: validates `config`, then creates or imports its disk
+/// and its UEFI variables, emitting `op-progress` for `op_id` as it goes.
+///
+/// The VM is built in a hidden staging folder; the library lock is held only to stage
+/// it and to move it into place, so a long import doesn't block other commands. On any
+/// failure the staging folder is removed and nothing appears in the library.
+#[tauri::command]
+pub async fn create_vm_from(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    op_id: String,
+    config: VmConfig,
+    disk: DiskSource,
+) -> Result<VmEntry> {
+    let emit = {
+        let app = app.clone();
+        let op_id = op_id.clone();
+        move |percent: f32| {
+            let _ = OpProgress {
+                op_id: op_id.clone(),
+                percent,
+            }
+            .emit(&app);
+        }
+    };
+    let staged = state
+        .run(move |lib| lib.stage_vm(&config, limits(lib)))
+        .await?;
+
+    let fill = {
+        let mut staged = staged.clone();
+        let emit = emit.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            // Every whole percent at most (phase 1 is the first 5 %).
+            let mut last = -1.0_f32;
+            let mut on_progress = |p: f32| {
+                let overall = 5.0 + p * 0.9;
+                if overall >= last + 1.0 || p >= 100.0 {
+                    last = overall;
+                    emit(overall);
+                }
+            };
+            fill_staged(&mut staged, &disk, &tools(), &mut on_progress).map(|()| staged)
+        })
+    };
+    let filled = match fill.await {
+        Ok(Ok(filled)) => filled,
+        Ok(Err(e)) => {
+            discard_staged(&staged);
+            return Err(e);
+        }
+        Err(e) => {
+            discard_staged(&staged);
+            return Err(Error::Busy(format!("The create task failed: {e}")));
+        }
+    };
+
+    let entry = state
+        .run(move |lib| {
+            let result = lib.publish_staged(filled.clone());
+            if result.is_err() {
+                discard_staged(&filled);
+            }
+            result
+        })
+        .await?;
+    emit(100.0);
+    Ok(entry)
 }
 
 /// Saves edited settings (not the name: see `rename_vm`). Refused while the VM runs.

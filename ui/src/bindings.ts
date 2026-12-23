@@ -20,6 +20,15 @@ export const commands = {
 	vmPreset: (arch: Arch, os: OsKind, options?: InvokeOptions) => __TAURI_INVOKE<VmPreset_Serialize>("vm_preset", { arch, os }, options),
 	/** Creates a VM; `new_disk` creates the images for its new disk drives. */
 	createVm: (config: VmConfig_Deserialize, newDisk: NewDiskSpec | null, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("create_vm", { config, newDisk }, options),
+	/**
+	 * Creates a VM from the wizard: validates `config`, then creates or imports its disk
+	 * and its UEFI variables, emitting `op-progress` for `op_id` as it goes.
+	 * 
+	 * The VM is built in a hidden staging folder; the library lock is held only to stage
+	 * it and to move it into place, so a long import doesn't block other commands. On any
+	 * failure the staging folder is removed and nothing appears in the library.
+	 */
+	createVmFrom: (opId: string, config: VmConfig_Deserialize, disk: DiskSource, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("create_vm_from", { opId, config, disk }, options),
 	/** Saves edited settings (not the name: see `rename_vm`). Refused while the VM runs. */
 	updateVm: (config: VmConfig_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<VmEntry_Serialize>("update_vm", { config }, options),
 	/** Saves the VM's notes. Allowed while it runs: notes don't change the hardware. */
@@ -205,6 +214,18 @@ export type DiskInfo_Serialize = {
 	/**  The backing file as written in the image, if it has one. */
 	backing_file: string | null,
 };
+
+/**  Where a new VM's main disk comes from. */
+export type DiskSource = 
+/**  A new empty qcow2 disk of this size. */
+{ kind: "new"; size_gib: number } | 
+/**
+ *  A copy of an existing image (raw, qcow2, vmdk, vdi, vhdx…), converted to qcow2.
+ *  The original is left untouched.
+ */
+{ kind: "import"; path: string } | 
+/**  No disk yet: disk drives without an image are dropped. */
+{ kind: "none" };
 
 /**  The `[display]` section. */
 export type DisplayConfig = {
