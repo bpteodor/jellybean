@@ -1,58 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Jellybean app icon (original artwork): three glossy jellybeans, tangerine (ARM),
-       blueberry (x86) and raspberry with a ">_" prompt: candy that runs machines. -->
+  <!-- Jellybean app icon (original artwork, Bran.Tech Design System v1 style): the panel's
+       key node — a glow disc ringed in signal red on the near-black dotted panel — holding a
+       line-art jellybean with the terminal chevron >_ . -->
   <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0.4" y2="1">
-      <stop offset="0" stop-color="#fffaf3"/>
-      <stop offset="1" stop-color="#ffe1ea"/>
-    </linearGradient>
-    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#000" stop-opacity="0"/>
-      <stop offset="1" stop-color="#000" stop-opacity="0.18"/>
-    </linearGradient>
-    <radialGradient id="drop" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#7a1f3d" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#7a1f3d" stop-opacity="0"/>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#d92d3a" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#d92d3a" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="tangerine-body" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0" stop-color="#ffa94d"/>
-      <stop offset="0.55" stop-color="#f76707"/>
-      <stop offset="1" stop-color="#d9480f"/>
-    </linearGradient>
-    <linearGradient id="blueberry-body" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0" stop-color="#91a7ff"/>
-      <stop offset="0.55" stop-color="#4c6ef5"/>
-      <stop offset="1" stop-color="#364fc7"/>
-    </linearGradient>
-    <linearGradient id="berry-body" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0" stop-color="#f783ac"/>
-      <stop offset="0.55" stop-color="#d6336c"/>
-      <stop offset="1" stop-color="#a61e4d"/>
-    </linearGradient>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
   </defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
-  <rect x="100.5" y="100.5" width="823" height="823" rx="184.5" fill="none" stroke="#000" stroke-opacity="0.06"/>
-  <ellipse cx="520" cy="826" rx="300" ry="44" fill="url(#drop)"/>
-  <g transform="translate(352 372) rotate(32) scale(9.6) translate(-20 -13)">
-    <path d="M8.5 3.6C14.2-.6 21.3 2.9 27.2 1.9 34.6.6 40.2 5.6 39.3 12.9 38.4 20.6 31.4 25.3 23 23.4 17.8 22.2 13.6 25.9 7.6 23.6 1.2 21.1.4 9.6 8.5 3.6Z" fill="url(#tangerine-body)"/>
-    <path d="M8.5 3.6C14.2-.6 21.3 2.9 27.2 1.9 34.6.6 40.2 5.6 39.3 12.9 38.4 20.6 31.4 25.3 23 23.4 17.8 22.2 13.6 25.9 7.6 23.6 1.2 21.1.4 9.6 8.5 3.6Z" fill="url(#shade)"/>
-    <ellipse cx="13.5" cy="7.4" rx="6.6" ry="2.5" transform="rotate(-16 13.5 7.4)" fill="#fff" opacity="0.7"/>
-    <circle cx="22" cy="5.3" r="1.1" fill="#fff" opacity="0.6"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#0f0e11"/>
+  <g clip-path="url(#tile)">
+    <g fill="#4a3a40"><circle cx="138" cy="138" r="5"/><circle cx="138" cy="206" r="5"/><circle cx="138" cy="274" r="5"/><circle cx="138" cy="342" r="5"/><circle cx="138" cy="410" r="5"/><circle cx="138" cy="478" r="5"/><circle cx="138" cy="546" r="5"/><circle cx="138" cy="614" r="5"/><circle cx="138" cy="682" r="5"/><circle cx="138" cy="750" r="5"/><circle cx="138" cy="818" r="5"/><circle cx="138" cy="886" r="5"/><circle cx="206" cy="138" r="5"/><circle cx="206" cy="206" r="5"/><circle cx="206" cy="274" r="5"/><circle cx="206" cy="342" r="5"/><circle cx="206" cy="410" r="5"/><circle cx="206" cy="478" r="5"/><circle cx="206" cy="546" r="5"/><circle cx="206" cy="614" r="5"/><circle cx="206" cy="682" r="5"/><circle cx="206" cy="750" r="5"/><circle cx="206" cy="818" r="5"/><circle cx="206" cy="886" r="5"/><circle cx="274" cy="138" r="5"/><circle cx="274" cy="206" r="5"/><circle cx="274" cy="274" r="5"/><circle cx="274" cy="342" r="5"/><circle cx="274" cy="410" r="5"/><circle cx="274" cy="478" r="5"/><circle cx="274" cy="546" r="5"/><circle cx="274" cy="614" r="5"/><circle cx="274" cy="682" r="5"/><circle cx="274" cy="750" r="5"/><circle cx="274" cy="818" r="5"/><circle cx="274" cy="886" r="5"/><circle cx="342" cy="138" r="5"/><circle cx="342" cy="206" r="5"/><circle cx="342" cy="274" r="5"/><circle cx="342" cy="342" r="5"/><circle cx="342" cy="410" r="5"/><circle cx="342" cy="478" r="5"/><circle cx="342" cy="546" r="5"/><circle cx="342" cy="614" r="5"/><circle cx="342" cy="682" r="5"/><circle cx="342" cy="750" r="5"/><circle cx="342" cy="818" r="5"/><circle cx="342" cy="886" r="5"/><circle cx="410" cy="138" r="5"/><circle cx="410" cy="206" r="5"/><circle cx="410" cy="274" r="5"/><circle cx="410" cy="342" r="5"/><circle cx="410" cy="410" r="5"/><circle cx="410" cy="478" r="5"/><circle cx="410" cy="546" r="5"/><circle cx="410" cy="614" r="5"/><circle cx="410" cy="682" r="5"/><circle cx="410" cy="750" r="5"/><circle cx="410" cy="818" r="5"/><circle cx="410" cy="886" r="5"/><circle cx="478" cy="138" r="5"/><circle cx="478" cy="206" r="5"/><circle cx="478" cy="274" r="5"/><circle cx="478" cy="342" r="5"/><circle cx="478" cy="410" r="5"/><circle cx="478" cy="478" r="5"/><circle cx="478" cy="546" r="5"/><circle cx="478" cy="614" r="5"/><circle cx="478" cy="682" r="5"/><circle cx="478" cy="750" r="5"/><circle cx="478" cy="818" r="5"/><circle cx="478" cy="886" r="5"/><circle cx="546" cy="138" r="5"/><circle cx="546" cy="206" r="5"/><circle cx="546" cy="274" r="5"/><circle cx="546" cy="342" r="5"/><circle cx="546" cy="410" r="5"/><circle cx="546" cy="478" r="5"/><circle cx="546" cy="546" r="5"/><circle cx="546" cy="614" r="5"/><circle cx="546" cy="682" r="5"/><circle cx="546" cy="750" r="5"/><circle cx="546" cy="818" r="5"/><circle cx="546" cy="886" r="5"/><circle cx="614" cy="138" r="5"/><circle cx="614" cy="206" r="5"/><circle cx="614" cy="274" r="5"/><circle cx="614" cy="342" r="5"/><circle cx="614" cy="410" r="5"/><circle cx="614" cy="478" r="5"/><circle cx="614" cy="546" r="5"/><circle cx="614" cy="614" r="5"/><circle cx="614" cy="682" r="5"/><circle cx="614" cy="750" r="5"/><circle cx="614" cy="818" r="5"/><circle cx="614" cy="886" r="5"/><circle cx="682" cy="138" r="5"/><circle cx="682" cy="206" r="5"/><circle cx="682" cy="274" r="5"/><circle cx="682" cy="342" r="5"/><circle cx="682" cy="410" r="5"/><circle cx="682" cy="478" r="5"/><circle cx="682" cy="546" r="5"/><circle cx="682" cy="614" r="5"/><circle cx="682" cy="682" r="5"/><circle cx="682" cy="750" r="5"/><circle cx="682" cy="818" r="5"/><circle cx="682" cy="886" r="5"/><circle cx="750" cy="138" r="5"/><circle cx="750" cy="206" r="5"/><circle cx="750" cy="274" r="5"/><circle cx="750" cy="342" r="5"/><circle cx="750" cy="410" r="5"/><circle cx="750" cy="478" r="5"/><circle cx="750" cy="546" r="5"/><circle cx="750" cy="614" r="5"/><circle cx="750" cy="682" r="5"/><circle cx="750" cy="750" r="5"/><circle cx="750" cy="818" r="5"/><circle cx="750" cy="886" r="5"/><circle cx="818" cy="138" r="5"/><circle cx="818" cy="206" r="5"/><circle cx="818" cy="274" r="5"/><circle cx="818" cy="342" r="5"/><circle cx="818" cy="410" r="5"/><circle cx="818" cy="478" r="5"/><circle cx="818" cy="546" r="5"/><circle cx="818" cy="614" r="5"/><circle cx="818" cy="682" r="5"/><circle cx="818" cy="750" r="5"/><circle cx="818" cy="818" r="5"/><circle cx="818" cy="886" r="5"/><circle cx="886" cy="138" r="5"/><circle cx="886" cy="206" r="5"/><circle cx="886" cy="274" r="5"/><circle cx="886" cy="342" r="5"/><circle cx="886" cy="410" r="5"/><circle cx="886" cy="478" r="5"/><circle cx="886" cy="546" r="5"/><circle cx="886" cy="614" r="5"/><circle cx="886" cy="682" r="5"/><circle cx="886" cy="750" r="5"/><circle cx="886" cy="818" r="5"/><circle cx="886" cy="886" r="5"/></g>
+    <circle cx="512" cy="512" r="400" fill="url(#glow)"/>
   </g>
-  <g transform="translate(690 352) rotate(-34) scale(9.2) translate(-20 -13)">
-    <path d="M8.5 3.6C14.2-.6 21.3 2.9 27.2 1.9 34.6.6 40.2 5.6 39.3 12.9 38.4 20.6 31.4 25.3 23 23.4 17.8 22.2 13.6 25.9 7.6 23.6 1.2 21.1.4 9.6 8.5 3.6Z" fill="url(#blueberry-body)"/>
-    <path d="M8.5 3.6C14.2-.6 21.3 2.9 27.2 1.9 34.6.6 40.2 5.6 39.3 12.9 38.4 20.6 31.4 25.3 23 23.4 17.8 22.2 13.6 25.9 7.6 23.6 1.2 21.1.4 9.6 8.5 3.6Z" fill="url(#shade)"/>
-    <ellipse cx="13.5" cy="7.4" rx="6.6" ry="2.5" transform="rotate(-16 13.5 7.4)" fill="#fff" opacity="0.7"/>
-    <circle cx="22" cy="5.3" r="1.1" fill="#fff" opacity="0.6"/>
-  </g>
-  <g transform="translate(520 604) rotate(-8) scale(14.8) translate(-20 -13)">
-    <path d="M8.5 3.6C14.2-.6 21.3 2.9 27.2 1.9 34.6.6 40.2 5.6 39.3 12.9 38.4 20.6 31.4 25.3 23 23.4 17.8 22.2 13.6 25.9 7.6 23.6 1.2 21.1.4 9.6 8.5 3.6Z" fill="url(#berry-body)"/>
-    <path d="M8.5 3.6C14.2-.6 21.3 2.9 27.2 1.9 34.6.6 40.2 5.6 39.3 12.9 38.4 20.6 31.4 25.3 23 23.4 17.8 22.2 13.6 25.9 7.6 23.6 1.2 21.1.4 9.6 8.5 3.6Z" fill="url(#shade)"/>
-    <ellipse cx="13.5" cy="7.4" rx="6.6" ry="2.5" transform="rotate(-16 13.5 7.4)" fill="#fff" opacity="0.7"/>
-    <circle cx="22" cy="5.3" r="1.1" fill="#fff" opacity="0.6"/>
-    <g fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
-      <path d="M14.5 11.2l4.2 3.3-4.2 3.3"/>
-      <path d="M21.6 18.6h5.6"/>
-    </g>
+  <circle cx="512" cy="512" r="330" fill="none" stroke="#d92d3a" stroke-width="10" opacity="0.15"/>
+  <circle cx="512" cy="512" r="290" fill="none" stroke="#d92d3a" stroke-width="10" opacity="0.35"/>
+  <circle cx="512" cy="512" r="250" fill="#241114" stroke="#d92d3a" stroke-width="14"/>
+  <g fill="none" stroke="#f2eced" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8.5 3.6C14.2-.6 21.3 2.9 27.2 1.9 34.6.6 40.2 5.6 39.3 12.9 38.4 20.6 31.4 25.3 23 23.4 17.8 22.2 13.6 25.9 7.6 23.6 1.2 21.1.4 9.6 8.5 3.6Z" transform="translate(340.0 400.2) scale(8.6)" stroke-width="3.49"/>
+    <path d="M430 478l52 40-52 40" stroke-width="30" stroke="#ff8a7a"/>
+    <path d="M512 562h72" stroke-width="30" stroke="#ff8a7a"/>
   </g>
 </svg>
