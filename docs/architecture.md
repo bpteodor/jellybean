@@ -1,0 +1,140 @@
+# Jellybean architecture
+
+This is how the pieces fit together. For using the app, see the [README](../README.md); for
+the plan and decisions, see [PLAN.md](../PLAN.md) and [docs/decisions](decisions/).
+
+## Overview
+
+```
+┌──────────────── Jellybean.app (one process) ────────────────┐
+│  WebView: Vue 3 UI (ui/)                                    │
+│    views · components · Pinia stores                        │
+│         │  invoke(command)        ▲  events                 │
+│         ▼                         │                         │
+│  Tauri shell (src-tauri/): IPC commands, menus, windows     │
+│         │                                                   │
+│  jellybean-core (crates/jellybean-core): no GUI             │
+│    library · config · qemu args · runner · host · snapshots │
+│         │ QMP (jellybean-qmp)                               │
+└─────────┼───────────────────────────────────────────────────┘
+          │ unix sockets, pid files, log files in each bundle
+   ┌──────┴───────┐   ┌──────────────┐
+   │ qemu-system-*│ … │ qemu-system-*│   one process per running VM
+   │  (+ swtpm)   │   │              │   (Homebrew QEMU, own process group)
+   └──────────────┘   └──────────────┘
+```
+
+QEMU always runs as a separate program, started with an argument vector. A shell string is never
+used. Jellybean does not link QEMU, and it does not ship QEMU: see
+[qemu-distribution.md](decisions/qemu-distribution.md).
+
+## Crates
+
+| Crate | Path | What it holds |
+|---|---|---|
+| `jellybean-core` | `crates/jellybean-core` | Everything testable without a window. `config` (the `VmConfig` model, `vm.toml`, presets, validation), `library` (bundles: create, clone, rename, delete, export/import archives, move the library), `qemu` (config + host facts → QEMU argument vector; pure functions), `runner` (supervisor, run states, pid lock, logs, serial tail, ports, stats, swtpm, CD media), `host` (finding QEMU, version, accelerators, firmware, CPU and memory, swtpm, socket_vmnet), `disk` (`qemu-img`), `snapshot`, `prefs`, `paths`, `diagnostics` |
+| `jellybean-qmp` | `crates/jellybean-qmp` | Async QMP client on a unix socket: greeting and capabilities, commands with ids, a broadcast of events, typed helpers (`query-status`, `stop`, `cont`, `system_powerdown`, …) |
+| `jellybean` | `src-tauri` | The Tauri app. IPC commands grouped by area (`commands`, `vms`, `prefs`, `snapshots`, `runner`, `serial`, `terminal`, `windows`), the native menu bar (`menu`), quitting with running VMs (`quit`), shared state (`state`) |
+
+The UI is in `ui/`, written in Vue 3 with the Options API, Pinia stores and TypeScript:
+- `views/`: home, VM page.
+- `components/`:
+  - `shell` (sidebar, toolbar, palette, setup checklist);
+  - `detail` (VM page tabs);
+  - `settings` (settings tabs);
+  - `wizard` (New VM);
+  - `console` (screen and terminal);
+  - `prefs`;
+  - `ui` (the design-system components);
+  - `art`.
+- `stores/`: `vms`, `wizard`, `settings`, `console`, `snapshots`, `stats`, `ops`, `prefs`,
+  `toasts`, `layout`, `app`.
+- `theme/tokens.css`: the Bran.Tech design tokens.
+
+## IPC
+
+- **Commands.** The UI calls Rust through Tauri commands. `tauri-specta` turns the Rust signatures
+  and types into `ui/src/bindings.ts`, so both sides share one typed API. Regenerate it with
+  `UPDATE_BINDINGS=1 cargo test -p jellybean bindings`; a debug run of the app also does it.
+  Errors reach the UI as an `ErrorPayload` `{ kind, message }`. `ui/src/notify.ts` turns them into
+  toasts.
+- **Events.** Rust pushes changes to the UI:
+
+  | Event | When |
+  |---|---|
+  | `VmStateChanged` | run state, and how the VM runs |
+  | `VmStats` | CPU/memory every 2 s |
+  | `VmSerial` | serial text |
+  | `VmTerminal` | interactive serial |
+  | `VmThumbnail` | last screen |
+  | `VmMedia` | CD tray |
+  | `OpProgress` | long copies: clone, export, import, library move |
+  | `LibraryChanged`, `PreferencesChanged` | sent so every window updates |
+  | `MenuAction` | a menu-bar click, sent to the window that should handle it |
+  | `ShowVmSettings` | a console window asks the main window to show a VM's Settings tab |
+
+  The `vms` store subscribes once in `App` and keeps per-VM state for every view.
+
+## Process model
+
+- **Supervisor** (`runner::supervisor`). Each start goes through these steps:
+  1. Take the bundle's pid lock: `run/qemu.pid` (one QEMU per bundle).
+  2. Pick the accelerator: HVF when the guest arch matches the host, otherwise TCG.
+  3. Reserve the console ports, and start `swtpm` if the VM has a TPM.
+  4. Build the arguments, then spawn `qemu-system-<arch>` in its own process group. Its stdout and
+     stderr go to `logs/qemu-<timestamp>.log`.
+  5. Connect QMP on `run/qmp.sock`. QMP events and replies drive the run state (`starting →
+     running ⇄ paused → stopping → stopped`, or `crashed` with the log's last lines).
+- **Adoption.** VMs keep running when the app quits; the default can be changed on quit. On the
+  next launch the app finds live pid files, checks that the process really is QEMU, and reconnects
+  QMP. The screen ports come back from `run/console.json`.
+- **Console.**
+  - **Screen:** QEMU serves VNC with a WebSocket on 127.0.0.1, using a random password per boot
+    that is set over QMP. Each VM's console window runs noVNC against it.
+  - **Serial:** QEMU writes `run/serial.log`, which the app tails. The interactive Terminal tab is
+    a bridge to `run/serial.sock`.
+- **Snapshots.** While a VM runs, they are QMP `snapshot-save/load/delete` jobs and include
+  memory. While it is stopped, `qemu-img snapshot` runs on each qcow2 image.
+- **Long operations** (clone, export, import, library move) run on background tasks and report
+  through `OpProgress`.
+
+## Files
+
+- **App data:** `~/Library/Application Support/Jellybean/`, holding `preferences.toml` and the
+  default library `VMs/`.
+- **A VM** is a bundle folder `<name>.jellybean/`:
+  - `vm.toml`: configuration, schema-versioned and migrated on load; drive paths are relative.
+  - `disks/`
+  - `efi/vars.qcow2`
+  - `tpm/`
+  - `logs/`
+  - `run/`: pid, sockets and console ports while the VM runs; the last serial log and thumbnail
+    after it stops.
+
+  The README has the full layout.
+- **Exports** are one `.jellybean.tar.zst` file: the bundle without `run/` and `logs/`. A linked
+  clone's disks are flattened into it. Import unpacks it as a new VM.
+
+## Testing
+
+`scripts/check.sh` runs these; tests that need real QEMU and ISOs are `#[ignore]`d:
+- `cargo fmt`, `clippy -D warnings` and `cargo test`. These include golden QEMU command lines
+  (`insta`), and real-QEMU tests that need QEMU on the machine.
+- ESLint/Prettier, `vue-tsc`, Vitest with axe checks, and Playwright in WebKit against a fake
+  backend (`e2e/`).
+
+The ignored tests:
+- boot Alpine to the login prompt (`boot_alpine`);
+- benchmarks (`bench_*`);
+- the guest compatibility matrix (`compat`).
+
+Run them with `--ignored` after `scripts/fetch-test-images.sh`. Images live in
+`~/.cache/jellybean-test`.
+
+## Building and releasing
+
+- `scripts/build-dmg.sh`: release app and DMG, signed ad hoc.
+- `scripts/sign-notarize.sh`: Developer ID signing and notarisation (not used yet).
+- `npm run screenshots`: the README images.
+
+The version lives in `Cargo.toml` (`[workspace.package]`), with `package.json` kept equal.
