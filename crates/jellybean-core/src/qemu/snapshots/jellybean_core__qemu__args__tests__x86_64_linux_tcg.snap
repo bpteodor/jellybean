@@ -34,8 +34,10 @@ if=pflash,unit=0,format=raw,readonly=on,file=/qemu/share/edk2-x86_64-code.fd
 if=pflash,unit=1,format=qcow2,file=efi/vars.qcow2
 -blockdev
 driver=qcow2,node-name=disk0,file.driver=file,file.filename=disks/disk0.qcow2
+-object
+iothread,id=io-disk0
 -device
-virtio-blk-pci,id=dev-disk0,drive=disk0,bootindex=0
+virtio-blk-pci,iothread=io-disk0,id=dev-disk0,drive=disk0,bootindex=0
 -device
 ide-cd,bus=ide.0,id=dev-cd0
 -device

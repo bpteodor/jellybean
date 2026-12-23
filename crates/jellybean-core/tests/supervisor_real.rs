@@ -361,6 +361,8 @@ async fn snapshots_of_a_running_and_a_stopped_vm() {
     config
         .drives
         .retain(|d| d.kind == jellybean_core::config::DriveKind::Disk);
+    // A VirtIO disk, which runs in its own iothread: snapshots must work with it.
+    config.drives[0].interface = jellybean_core::config::DriveInterface::Virtio;
     config.network.mode = NetworkMode::None;
     config.display.vnc = false;
     config.system.memory_mib = 256;

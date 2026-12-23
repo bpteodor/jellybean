@@ -282,12 +282,21 @@ pub fn device_id(drive_id: &str) -> String {
     format!("dev-{drive_id}")
 }
 
+/// The iothread of VirtIO disk `drive_id`, e.g. `io-disk0`.
+fn iothread_id(drive_id: &str) -> String {
+    format!("io-{drive_id}")
+}
+
 /// Every drive as a `-blockdev` (the image) plus a `-device` (the controller the
 /// guest sees). Disks boot before CD-ROMs, each in config order, so an empty new
 /// disk falls through to the installer ISO and an installed disk wins afterwards.
 ///
 /// The block node is named after the drive id; the device is `dev-<id>`. Disks
 /// without an image are skipped. Empty CD-ROMs get a device with no medium.
+///
+/// Images use QEMU's default cache mode (writeback through the host page cache; guest
+/// flushes are honoured) and its thread-pool AIO, the only kind macOS has: both
+/// measured best (docs/performance.md).
 fn drives(a: &mut Args, vm: &VmConfig, buses: &mut Buses) -> Result<()> {
     let ordered = vm
         .drives
@@ -317,7 +326,12 @@ fn drives(a: &mut Args, vm: &VmConfig, buses: &mut Buses) -> Result<()> {
         }
         let has_medium = d.path.is_some();
         let device = match (d.kind, d.interface) {
-            (DriveKind::Disk, DriveInterface::Virtio) => "virtio-blk-pci".to_owned(),
+            // Its own iothread: block I/O no longer waits for the main loop (random
+            // 4k I/O is 40–65 % faster; see docs/performance.md).
+            (DriveKind::Disk, DriveInterface::Virtio) => {
+                a.opt("-object", format!("iothread,id={}", iothread_id(&d.id)));
+                format!("virtio-blk-pci,iothread={}", iothread_id(&d.id))
+            }
             (DriveKind::Disk, DriveInterface::Nvme) => format!("nvme,serial={}", d.id),
             (DriveKind::Disk, DriveInterface::Sata) => {
                 format!("ide-hd,bus={}", buses.ahci(a, d)?)
@@ -780,10 +794,11 @@ pub(crate) mod tests {
                  file.filename=/Users/me/Down,,loads/alpine.iso",
             ]
         );
+        assert_eq!(all(&args, "-object"), ["iothread,id=io-disk0"]);
         assert_eq!(
             all(&args, "-device"),
             [
-                "virtio-blk-pci,id=dev-disk0,drive=disk0,bootindex=0",
+                "virtio-blk-pci,iothread=io-disk0,id=dev-disk0,drive=disk0,bootindex=0",
                 "ide-cd,bus=ide.0,id=dev-cd0,drive=cd0,bootindex=1",
             ]
         );

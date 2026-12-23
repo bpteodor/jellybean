@@ -45,3 +45,40 @@ What this means for the defaults:
 - `max` remains a choice ("Every feature (max)") for software that needs AVX and
   newer instructions. The Windows presets use it, for compatibility.
 - More cores barely shorten a boot (it is mostly serial), but they help a busy guest.
+
+## Disk I/O
+
+**Benchmark:** fio 3.x inside the Alpine 3.25.1 aarch64 live system (hvf, 4 cores,
+2 GiB), against the raw VirtIO disk (`/dev/vda`, a fresh 4 GiB qcow2 in the bundle on
+the Mac's internal SSD), `--direct=1 --ioengine=libaio`, 15 s per job, one run each.
+Reproduce with (needs internet in the guest to install fio):
+
+```sh
+scripts/fetch-test-images.sh
+cargo test --release -p jellybean-core --test bench_disk -- --ignored --nocapture
+```
+
+| Variant | seq write 1M (QD 8) | seq read 1M (QD 8) | rand read 4k (QD 32) | rand write 4k (QD 32) |
+|---|---|---|---|---|
+| writeback (QEMU default, **before**) | 45.0 GiB/s | 34.9 GiB/s | 146k IOPS | 139k IOPS |
+| `cache=none` (`cache.direct=on`) | 12.0 GiB/s | 24.3 GiB/s | 145k IOPS | 70k IOPS |
+| writeback + iothread (**after**) | 44.3 GiB/s | 36.7 GiB/s | **240k IOPS** | **198k IOPS** |
+| `cache=none` + iothread | 12.0 GiB/s | 31.4 GiB/s | 228k IOPS | 75k IOPS |
+
+The sequential numbers are far above what the SSD can do: with writeback, they measure
+the Mac's page cache, and a fresh qcow2 reads its unwritten clusters as zeros. They are
+useful only to compare the variants.
+
+What this means for the defaults:
+
+- **Cache mode** stays QEMU's default, **writeback** through the host page cache. Guest
+  flushes are still honoured (data the guest syncs reaches the disk), and it is about
+  2× faster for writes than `cache=none`, which on macOS means `F_NOCACHE`.
+- **AIO**: QEMU's thread pool (`aio=threads`) is the only engine on macOS (there is no
+  Linux AIO or io_uring), so it stays.
+- **iothread per VirtIO disk**: each `virtio-blk-pci` disk now gets its own
+  `-object iothread`. Random 4k I/O is **65 % faster for reads and 43 % for writes**,
+  because it no longer waits for QEMU's main loop. Snapshots, cloning and booting were
+  re-checked with it (`supervisor_real`, `m4_flow` tests). NVMe and SATA disks cannot
+  use iothreads in QEMU, so the Windows presets don't benefit until their disk is
+  switched to VirtIO (which needs the virtio-win drivers).

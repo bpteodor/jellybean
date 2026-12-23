@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M7** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M7.2.1 |
+| Last completed subtask | M7.2.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -698,7 +698,7 @@ Goal: the main guests install and run well on both architectures; results are do
 ### M7.2 Performance
 - [x] **M7.2.1** TCG tuning
   `thread=multi`, `tb-size`, sensible CPU model for x86-on-ARM; measure Alpine boot time before/after.
-- [ ] **M7.2.2** Disk & I/O tuning
+- [x] **M7.2.2** Disk & I/O tuning
   `cache=writeback` vs `none`, `aio=threads`, iothread per virtio disk; measure with `fio` in a guest.
 - [ ] **M7.2.3** Results doc
   Numbers in `docs/performance.md`.
@@ -1006,3 +1006,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M7.1.3 · Windows presets get TPM 2.0 + Secure Boot; `fit_to_firmware` turns Secure Boot off where QEMU lacks the firmware (ARM on Homebrew), used by the preset command; ARM Windows keeps ramfb, NVMe disk, USB CD; wizard Boot step offers an optional virtio-win drivers ISO (second CD drive), summary lists it and the security features; tests
 2026-12-23 · M7.1.4 · x86 Windows preset: q35, AHCI (SATA) disk and CD, e1000e, VGA, TPM + Secure Boot (setup mode with Homebrew firmware); ARM keeps NVMe; QEMU accepts the preset with swtpm running; tests
 2026-12-23 · M7.2.1 · TCG benchmark (tests/bench_tcg.rs, Alpine x86 boot to login): multi-thread 12 % faster than single; tb-size no effect; "Best available" x86 CPU under TCG is now qemu64 + x86-64-v2 + PrefetchW (9.5 s vs 10.8–11.3 s with max); `max` kept as its own choice and for the Windows presets; new VMs store cpu_model = host; numbers in docs/performance.md
+2026-12-23 · M7.2.2 · fio benchmark in an ARM guest (tests/bench_disk.rs): writeback beats cache=none ~2× on writes, aio=threads is macOS's only engine; each VirtIO disk now gets its own iothread (+65 % rand read, +43 % rand write); snapshot test switched to a VirtIO disk, m4 flow re-run; numbers in docs/performance.md
