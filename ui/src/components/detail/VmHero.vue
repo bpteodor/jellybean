@@ -1,11 +1,18 @@
 <template>
   <MCard class="hero" padding="none" :class="`hero--${arch === 'aarch64' ? 'arm' : 'x86'}`">
-    <div class="hero__thumb" data-test="hero-thumb">
-      <!-- Placeholder art until the live screen thumbnail arrives with the console (M5). -->
-      <BeanScatter :offset="beanOffset" />
-      <OsIcon :os="os" :icon="icon" :size="88" />
-      <span v-if="state === 'paused'" class="hero__thumb-badge">Paused</span>
-    </div>
+    <!-- The panel band: placeholder until the live screen thumbnail arrives with the console (M5). -->
+    <NetworkGraph class="hero__thumb" :live="state === 'running'" data-test="hero-thumb">
+      <OsIcon :os="os" :icon="icon" :size="40" bare />
+    </NetworkGraph>
+    <MTerminalLine
+      class="hero__terminal"
+      panel
+      live
+      :comment="binary"
+      :text="terminalText"
+      data-test="hero-terminal"
+    />
+    <span v-if="state === 'paused'" class="hero__thumb-badge">Paused</span>
     <div class="hero__body">
       <div class="hero__text">
         <h1 class="hero__name">{{ name }}</h1>
@@ -92,19 +99,21 @@
 import { defineComponent, type PropType } from 'vue'
 import { Pause, Play, RotateCcw, SlidersHorizontal, Square, Zap } from 'lucide-vue-next'
 import type { Arch, OsKind } from '../../bindings'
-import BeanScatter from '../art/BeanScatter.vue'
+import NetworkGraph from '../art/NetworkGraph.vue'
 import OsIcon from '../art/OsIcon.vue'
 import { STATE_LABEL } from '../../vmState'
 import MButton from '../ui/MButton.vue'
 import MCard from '../ui/MCard.vue'
 import MStatusDot, { type DotState } from '../ui/MStatusDot.vue'
+import MTerminalLine from '../ui/MTerminalLine.vue'
 
 /** Top card of the VM page: screen area (OS art for now), name, state and the big power button. */
 export default defineComponent({
   name: 'VmHero',
   components: {
-    BeanScatter,
     MButton,
+    MTerminalLine,
+    NetworkGraph,
     MCard,
     MStatusDot,
     OsIcon,
@@ -130,11 +139,14 @@ export default defineComponent({
   },
   emits: ['start', 'stop', 'pause', 'resume', 'reset', 'force-stop', 'settings'],
   computed: {
-    /** Each VM gets its own mix of bean colours, derived from its name. */
-    beanOffset(): number {
-      let h = 0
-      for (const ch of this.name) h = (h * 31 + ch.charCodeAt(0)) % 997
-      return h
+    binary(): string {
+      return this.arch === 'aarch64' ? 'qemu-system-aarch64' : 'qemu-system-x86_64'
+    },
+    /** e.g. "running · native · hvf" (lowercase, as the terminal voice asks). */
+    terminalText(): string {
+      const parts = [STATE_LABEL[this.state].replace('…', '')]
+      if (this.detail) parts.push(this.detail)
+      return parts.join(' · ').toLowerCase()
     },
     stateLabel(): string {
       return STATE_LABEL[this.state]
@@ -159,42 +171,36 @@ export default defineComponent({
 
 <style scoped>
 .hero {
-  --hero-accent: var(--accent-x86);
-  --hero-soft: var(--accent-x86-soft);
+  position: relative;
   overflow: hidden;
 }
-.hero--arm {
-  --hero-accent: var(--accent-arm);
-  --hero-soft: var(--accent-arm-soft);
-}
 .hero__thumb {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   aspect-ratio: 16 / 5;
-  min-height: 150px;
+  min-height: 160px;
   max-height: 220px;
   width: 100%;
-  background:
-    radial-gradient(circle at 30% 20%, var(--hero-soft), transparent 60%),
-    linear-gradient(160deg, var(--surface-sunken), var(--surface));
-  border-bottom: 1px solid var(--border);
 }
-.hero__thumb :deep(.os-icon) {
-  position: relative;
-  box-shadow: var(--shadow-md);
+.hero__terminal {
+  position: absolute;
+  left: var(--space-5);
+  top: var(--space-4);
+  pointer-events: none;
+}
+.hero__terminal :deep(.m-terminal__line) {
+  font-size: var(--text-md);
+  line-height: 20px;
 }
 .hero__thumb-badge {
   position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  padding: 2px var(--space-2);
+  top: var(--space-4);
+  right: var(--space-4);
+  padding: 3px 10px;
   border-radius: var(--radius-full);
-  background: var(--warning-soft);
-  color: var(--warning);
+  background: var(--ochre);
+  color: var(--on-ochre);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .hero__body {
   display: flex;
@@ -240,23 +246,20 @@ export default defineComponent({
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 64px;
-  height: 64px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   border: none;
-  background-color: var(--hero-accent);
-  /* A round candy: a shine at the top left and a darker bottom. */
-  background-image:
-    radial-gradient(ellipse 38% 24% at 36% 24%, rgb(255 255 255 / 45%), rgb(255 255 255 / 0%)),
-    linear-gradient(to bottom, rgb(255 255 255 / 0%) 55%, rgb(0 0 0 / 14%));
-  color: #fff;
-  box-shadow:
-    inset 0 -2px 4px rgb(0 0 0 / 12%),
-    var(--shadow-md);
+  /* The view's one main action: signal red. */
+  background-color: var(--primary);
+  color: var(--on-primary);
   cursor: pointer;
   transition:
     transform var(--duration-fast) var(--ease),
     background-color var(--duration) var(--ease);
+}
+.hero__power:not(:disabled, .hero__power--stop):hover {
+  background-color: var(--primary-hover);
 }
 .hero__power:not(:disabled):hover {
   transform: scale(1.05);
@@ -269,8 +272,9 @@ export default defineComponent({
   box-shadow: var(--focus-ring);
 }
 .hero__power--stop {
-  background-color: var(--n-800);
-  color: var(--n-0);
+  /* Stopping is the second solid action: inverse. */
+  background-color: var(--inverse);
+  color: var(--on-inverse);
 }
 .hero__power:disabled {
   cursor: default;

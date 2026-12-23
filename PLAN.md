@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M3** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.fix.8 |
+| Last completed subtask | M3.fix.9 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -438,7 +438,7 @@ user agrees, leaves them running in the background; restyle with the user's **Br
   tokens.css from the design system (surface/panel/ink/primary red/earth tones, light + dark), bundled
   Space Grotesk / Open Sans / JetBrains Mono, borders instead of shadows, 2px offset focus ring, radius
   10/12/pill, mono tags in earth tones, round status dots; base components restyled.
-- [ ] **M3.fix.9** Panel sidebar, network-graph imagery & terminal line
+- [x] **M3.fix.9** Panel sidebar, network-graph imagery & terminal line
   Sidebar on the near-black panel ground; VM page header and empty states use the design system's
   network-graph image (dot grid, nodes, live path while running) with the OS mark as the central node;
   one `TerminalLine` (mono, blinking block cursor) per view; candy art removed.
@@ -883,3 +883,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M3.fix.6 · delete_vm is refused with Busy while the VM runs (QEMU holds its disks); the UI already greys Move to Trash out; test
 2026-12-23 · M3.fix.7 · quit/close warning with running VMs now defaults to Keep Running (quit, VMs stay up in the background, reconnected on the next launch); Shut Down and Cancel remain; message reworded; README; test
 2026-12-23 · M3.fix.8 · Bran.Tech Design System v1 tokens (surface/panel/ink/primary red/link/inverse/earth tones, light + dark, generated), bundled Space Grotesk / Open Sans / JetBrains Mono (@fontsource, Latin only, OFL), no shadows (borders), 2px offset focus ring, radius 10/12/pill; base components: buttons radius 12 + inverse variant + red danger, mono earth-tone tags (errors as red outline), round status dots, 34 px inputs, neutral info toasts, earth OS tiles
+2026-12-23 · M3.fix.9 · Bran.Tech imagery: sidebar on the near-black panel (dark tokens inside, red active bar), NetworkGraph panel image (28 px dot grid, idle nodes, dashed coral live path while the VM runs, glow disc ringed in red) with the OS mark as the centre node in the VM page header, MTerminalLine (JetBrains Mono, blinking block cursor, reduced-motion aware) once per view (header status, empty states), red Start / inverse Stop button, AppMark as red logo tile with a line-art jellybean and >_; candy art removed; tests

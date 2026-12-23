@@ -5,7 +5,7 @@
     description="Run Linux, Windows or BSD side by side with your Mac. Pick an operating system and Jellybean sets up the rest."
     data-test="empty-no-vms"
   >
-    <template #art><CandyJar :width="220" /></template>
+    <template #art><EmptyArt terminal="no machines yet" /></template>
     <template #actions>
       <MButton variant="primary" size="lg" data-test="create-first" @click="$emit('create')">
         <template #icon><Plus /></template>
@@ -19,7 +19,7 @@
     :title="kind === 'no-qemu' ? 'QEMU is not installed' : 'QEMU needs an update'"
     data-test="empty-qemu"
   >
-    <template #art><CandyJar :width="180" :open="false" /></template>
+    <template #art><EmptyArt mark="terminal" :terminal="qemuTerminal" /></template>
     Jellybean runs virtual machines with QEMU {{ minVersion }} or later.
     {{ kind === 'no-qemu' ? 'Install it' : `Your version is ${currentVersion}; upgrade it` }}
     in three steps:
@@ -60,7 +60,7 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 import { Check, Copy, Plus, RefreshCw } from 'lucide-vue-next'
-import CandyJar from '../art/CandyJar.vue'
+import EmptyArt from './EmptyArt.vue'
 import MButton from '../ui/MButton.vue'
 import MEmptyState from '../ui/MEmptyState.vue'
 import { copyText } from '../../format'
@@ -69,7 +69,7 @@ import type { EmptyKind } from './emptyKind'
 /** Main-pane empty states: no VMs yet, or QEMU missing/too old with install steps. */
 export default defineComponent({
   name: 'LibraryEmptyState',
-  components: { CandyJar, Check, Copy, MButton, MEmptyState, Plus, RefreshCw },
+  components: { Check, Copy, EmptyArt, MButton, MEmptyState, Plus, RefreshCw },
   props: {
     kind: { type: String as PropType<EmptyKind>, required: true },
     installHint: { type: String as PropType<string | null>, default: null },
@@ -83,6 +83,10 @@ export default defineComponent({
     return { copied: false }
   },
   computed: {
+    qemuTerminal(): string {
+      if (this.kind === 'no-qemu') return 'qemu not found'
+      return this.currentVersion ? `qemu ${this.currentVersion} is too old` : 'qemu is too old'
+    },
     isMacHost(): boolean {
       return this.hostOs === 'macos'
     },

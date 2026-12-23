@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import AppMark from '../components/art/AppMark.vue'
-import CandyJar from '../components/art/CandyJar.vue'
+import NetworkGraph from '../components/art/NetworkGraph.vue'
+import MTerminalLine from '../components/ui/MTerminalLine.vue'
 import OsIcon from '../components/art/OsIcon.vue'
 import { osIconName } from '../components/art/osIcons'
 
@@ -26,28 +27,40 @@ describe('art components', () => {
     expect(w.find('svg').exists()).toBe(true)
   })
 
-  it('AppMark draws three beans, with an optional tile', () => {
-    const plain = mount(AppMark, { props: { size: 32 } })
-    expect(plain.findAll('g')).toHaveLength(3)
-    expect(plain.get('[data-test="mark-front"] path').attributes('fill')).toBe('var(--candy-berry)')
-    expect(plain.find('rect').exists()).toBe(false)
-    expect(
-      mount(AppMark, { props: { tile: true } })
-        .find('rect')
-        .exists(),
-    ).toBe(true)
+  it('OsIcon can drop its tile', () => {
+    const w = mount(OsIcon, { props: { os: 'linux', bare: true } })
+    expect(w.classes()).toContain('os-icon--bare')
   })
 
-  it('CandyJar keeps its aspect ratio and shows the lid on or off', () => {
-    const open = mount(CandyJar, { props: { width: 240 } })
-    expect(open.attributes('height')).toBe('200')
-    // 12 beans inside + 1 dropping in when open.
-    expect(open.findAll('ellipse').length - 1).toBe(13)
-    const closed = mount(CandyJar, { props: { width: 120, open: false } })
-    expect(closed.attributes('height')).toBe('100')
-    expect(closed.findAll('ellipse').length - 1).toBe(12)
-    expect(open.find('clipPath').attributes('id')).not.toBe(
-      closed.find('clipPath').attributes('id'),
-    )
+  it('AppMark is a red tile with a line-art bean, or just the lines', () => {
+    const tile = mount(AppMark, { props: { size: 32 } })
+    expect(tile.find('rect.app-mark__tile').exists()).toBe(true)
+    expect(tile.findAll('[data-test="mark-bean"] path')).toHaveLength(3)
+    const line = mount(AppMark, { props: { line: true } })
+    expect(line.find('rect').exists()).toBe(false)
+    expect(line.classes()).toContain('app-mark--line')
+  })
+
+  it('NetworkGraph shows the dashed live path only while live, around its centre slot', () => {
+    const idle = mount(NetworkGraph, { slots: { default: '<b class="centre">x</b>' } })
+    expect(idle.find('[data-test="live-path"]').exists()).toBe(false)
+    expect(idle.find('.network__node--live').exists()).toBe(false)
+    expect(idle.find('.network__center .centre').exists()).toBe(true)
+    const live = mount(NetworkGraph, { props: { live: true } })
+    expect(live.find('[data-test="live-path"]').exists()).toBe(true)
+    expect(live.findAll('.network__node--live').length).toBeGreaterThan(2)
+    // Unique pattern ids per instance.
+    expect(idle.find('pattern').attributes('id')).not.toBe(live.find('pattern').attributes('id'))
+  })
+
+  it('MTerminalLine renders an optional comment, the prompt and a cursor', () => {
+    const w = mount(MTerminalLine, {
+      props: { text: 'waiting for qemu', comment: 'boot', panel: true, live: true },
+    })
+    expect(w.get('.m-terminal__comment').text()).toBe('// boot')
+    expect(w.get('.m-terminal__line').text()).toBe('> waiting for qemu')
+    expect(w.get('.m-terminal__line').attributes('aria-live')).toBe('polite')
+    expect(w.classes()).toContain('m-terminal--panel')
+    expect(w.find('.m-terminal__cursor').exists()).toBe(true)
   })
 })

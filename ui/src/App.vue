@@ -11,6 +11,7 @@
       class="sidebar"
       :class="{ 'sidebar--overlay': narrow }"
       :style="{ width: `${sidebarWidth}px` }"
+      data-theme="dark"
       data-test="sidebar"
     >
       <div class="sidebar__titlebar" data-tauri-drag-region>
@@ -213,8 +214,10 @@ export default defineComponent({
   display: flex;
   flex-direction: column;
   flex: none;
-  border-right: 1px solid var(--border);
-  background: var(--surface-sunken);
+  /* The design system's brand panel: near-black in both themes (dark tokens inside). */
+  border-right: 1px solid var(--panel-edge);
+  background: var(--panel);
+  color: var(--panel-text);
   user-select: none;
   -webkit-user-select: none;
 }

@@ -1,41 +1,45 @@
 <template>
   <svg
     class="app-mark"
-    viewBox="0 0 48 48"
+    :class="{ 'app-mark--line': line }"
+    viewBox="0 0 24 24"
     :width="size"
     :height="size"
     role="img"
     aria-label="Jellybean"
   >
-    <!-- Three jellybeans (same artwork as assets/app-icon.svg). -->
-    <rect v-if="tile" x="2" y="2" width="44" height="44" rx="10" fill="#fff4f0" />
-    <JellyBean :x="16" :y="17" :rotate="32" :scale="0.44" color="var(--candy-tangerine)" />
-    <JellyBean :x="32.5" :y="16" :rotate="-34" :scale="0.42" color="var(--candy-blueberry)" />
-    <JellyBean
-      data-test="mark-front"
-      :x="24.5"
-      :y="29"
-      :rotate="-8"
-      :scale="0.7"
-      color="var(--candy-berry)"
-    />
+    <!-- Same artwork as assets/app-icon.svg: a line-art jellybean holding the >_ chevron. -->
+    <rect v-if="!line" width="24" height="24" rx="5.5" class="app-mark__tile" />
+    <g
+      fill="none"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      data-test="mark-bean"
+    >
+      <path :d="bean" transform="translate(2.6 6.3) scale(0.47)" stroke-width="3.4" />
+      <path d="M7.9 10.5l2.5 2-2.5 2" stroke-width="1.6" />
+      <path d="M12 14.6h3.4" stroke-width="1.6" />
+    </g>
   </svg>
 </template>
 
 <script lang="ts">
 import { defineComponent } from 'vue'
-import JellyBean from './JellyBean.vue'
+import { BEAN_PATH } from './bean'
 
 /**
- * The Jellybean mark: tangerine (ARM), blueberry (x86) and raspberry beans.
- * `tile` draws it on the app icon's light square.
+ * The Jellybean mark in the design system's style: a signal-red logo tile with a white line-art
+ * jellybean around the terminal chevron `>_`. `line` draws only the strokes in the current colour.
  */
 export default defineComponent({
   name: 'AppMark',
-  components: { JellyBean },
   props: {
     size: { type: Number, default: 24 },
-    tile: { type: Boolean, default: false },
+    line: { type: Boolean, default: false },
+  },
+  data() {
+    return { bean: BEAN_PATH }
   },
 })
 </script>
@@ -44,5 +48,12 @@ export default defineComponent({
 .app-mark {
   display: inline-block;
   flex: none;
+  color: var(--on-primary);
+}
+.app-mark--line {
+  color: inherit;
+}
+.app-mark__tile {
+  fill: var(--primary);
 }
 </style>

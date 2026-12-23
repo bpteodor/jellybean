@@ -1,7 +1,7 @@
 <template>
   <span
     class="os-icon"
-    :class="`os-icon--${name}`"
+    :class="[`os-icon--${name}`, { 'os-icon--bare': bare }]"
     :style="{ width: `${size}px`, height: `${size}px` }"
     role="img"
     :aria-label="label"
@@ -71,6 +71,8 @@ export default defineComponent({
     os: { type: String as PropType<OsKind>, default: 'other' },
     icon: { type: String as PropType<string | null>, default: null },
     size: { type: Number, default: 32 },
+    /** Just the mark in the current colour, without the tile (e.g. on the panel's key node). */
+    bare: { type: Boolean, default: false },
   },
   computed: {
     name(): OsIconName {
@@ -114,5 +116,14 @@ export default defineComponent({
   --os-icon-belly: var(--os-bsd-detail);
   background: var(--os-bsd-bg);
   color: var(--os-bsd-fg);
+}
+.os-icon--bare {
+  --os-icon-belly: var(--panel-glow);
+  background: none;
+  color: inherit;
+}
+.os-icon--bare svg {
+  width: 100%;
+  height: 100%;
 }
 </style>

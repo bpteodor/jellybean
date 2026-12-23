@@ -82,7 +82,9 @@ export default defineComponent({
 }
 .vm-item--selected,
 .vm-item--selected:hover {
-  background: var(--surface-active);
+  background: var(--panel-active);
+  /* Active accent in signal red. */
+  box-shadow: inset 2px 0 0 var(--primary);
 }
 .vm-item--broken {
   opacity: 0.75;

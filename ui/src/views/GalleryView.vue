@@ -117,22 +117,13 @@
           <div class="gallery__row">
             <OsIcon v-for="os in osIcons" :key="os" :icon="os" :size="40" />
             <AppMark :size="40" />
-            <AppMark :size="40" tile />
+            <AppMark :size="40" line />
           </div>
+          <NetworkGraph class="gallery__panel" live>
+            <OsIcon icon="linux" :size="40" bare />
+          </NetworkGraph>
           <div class="gallery__row">
-            <CandyJar :width="200" />
-            <CandyJar :width="160" :open="false" />
-            <svg viewBox="0 0 640 200" width="320" height="100" class="gallery__scatter">
-              <JellyBean
-                v-for="(color, i) in candy"
-                :key="color"
-                :x="60 + i * 86"
-                :y="100"
-                :rotate="i * 25 - 60"
-                :scale="1.6"
-                :color="color"
-              />
-            </svg>
+            <MTerminalLine text="waiting for qemu" comment="terminal line" />
           </div>
         </div>
 
@@ -178,9 +169,8 @@ import { mapActions } from 'pinia'
 import { Pause, PanelLeft, Play, Plus, Settings, Square } from 'lucide-vue-next'
 import { useToastsStore, type ToastKind } from '../stores/toasts'
 import AppMark from '../components/art/AppMark.vue'
-import CandyJar from '../components/art/CandyJar.vue'
-import JellyBean from '../components/art/JellyBean.vue'
-import { CANDY } from '../components/art/bean'
+import NetworkGraph from '../components/art/NetworkGraph.vue'
+import MTerminalLine from '../components/ui/MTerminalLine.vue'
 import OsIcon from '../components/art/OsIcon.vue'
 import { OS_ICONS } from '../components/art/osIcons'
 import MBadge from '../components/ui/MBadge.vue'
@@ -205,8 +195,8 @@ export default defineComponent({
   name: 'GalleryView',
   components: {
     AppMark,
-    CandyJar,
-    JellyBean,
+    MTerminalLine,
+    NetworkGraph,
     OsIcon,
     PanelLeft,
     Pause,
@@ -235,7 +225,6 @@ export default defineComponent({
     return {
       themes: ['light', 'dark'] as const,
       osIcons: OS_ICONS,
-      candy: CANDY,
       states: ['stopped', 'starting', 'running', 'paused', 'stopping', 'crashed'] as DotState[],
       text: 'Alpine',
       empty: '',
@@ -334,5 +323,9 @@ export default defineComponent({
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.gallery__panel {
+  height: 150px;
+  border-radius: var(--radius-md);
 }
 </style>
