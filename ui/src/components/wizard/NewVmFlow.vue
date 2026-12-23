@@ -26,7 +26,6 @@
     :message="startMessage"
     confirm-label="Start now"
     cancel-label="Not now"
-    data-test="start-offer"
     @confirm="startCreated"
     @update:open="createdVm = null"
   />
