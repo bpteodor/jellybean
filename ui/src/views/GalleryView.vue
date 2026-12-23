@@ -119,7 +119,21 @@
             <AppMark :size="40" />
             <AppMark :size="40" tile />
           </div>
-          <DollsIllustration :width="200" />
+          <div class="gallery__row">
+            <CandyJar :width="200" />
+            <CandyJar :width="160" :open="false" />
+            <svg viewBox="0 0 640 200" width="320" height="100" class="gallery__scatter">
+              <JellyBean
+                v-for="(color, i) in candy"
+                :key="color"
+                :x="60 + i * 86"
+                :y="100"
+                :rotate="i * 25 - 60"
+                :scale="1.6"
+                :color="color"
+              />
+            </svg>
+          </div>
         </div>
 
         <div class="gallery__group">
@@ -164,7 +178,9 @@ import { mapActions } from 'pinia'
 import { Pause, PanelLeft, Play, Plus, Settings, Square } from 'lucide-vue-next'
 import { useToastsStore, type ToastKind } from '../stores/toasts'
 import AppMark from '../components/art/AppMark.vue'
-import DollsIllustration from '../components/art/DollsIllustration.vue'
+import CandyJar from '../components/art/CandyJar.vue'
+import JellyBean from '../components/art/JellyBean.vue'
+import { CANDY } from '../components/art/bean'
 import OsIcon from '../components/art/OsIcon.vue'
 import { OS_ICONS } from '../components/art/osIcons'
 import MBadge from '../components/ui/MBadge.vue'
@@ -189,7 +205,8 @@ export default defineComponent({
   name: 'GalleryView',
   components: {
     AppMark,
-    DollsIllustration,
+    CandyJar,
+    JellyBean,
     OsIcon,
     PanelLeft,
     Pause,
@@ -218,6 +235,7 @@ export default defineComponent({
     return {
       themes: ['light', 'dark'] as const,
       osIcons: OS_ICONS,
+      candy: CANDY,
       states: ['stopped', 'starting', 'running', 'paused', 'stopping', 'crashed'] as DotState[],
       text: 'Alpine',
       empty: '',

@@ -60,11 +60,11 @@ describe('emptyKind', () => {
 })
 
 describe('HomeView', () => {
-  it('shows "Create your first VM" with the dolls when the library is empty', async () => {
+  it('shows "Create your first VM" with the candy jar when the library is empty', async () => {
     commands.listVms.mockResolvedValue([])
     commands.hostInfo.mockResolvedValue(host({}))
     const { w, router } = await mountHome()
-    expect(w.find('[data-test="empty-no-vms"] svg.dolls').exists()).toBe(true)
+    expect(w.find('[data-test="empty-no-vms"] svg.candy-jar').exists()).toBe(true)
     await w.get('[data-test="create-first"]').trigger('click')
     expect(useLayoutStore().newVmOpen).toBe(true)
     expect(router.currentRoute.value.path).toBe('/')

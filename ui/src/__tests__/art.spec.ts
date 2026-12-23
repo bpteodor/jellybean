@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import AppMark from '../components/art/AppMark.vue'
-import DollsIllustration from '../components/art/DollsIllustration.vue'
+import CandyJar from '../components/art/CandyJar.vue'
 import OsIcon from '../components/art/OsIcon.vue'
 import { osIconName } from '../components/art/osIcons'
 
@@ -26,9 +26,10 @@ describe('art components', () => {
     expect(w.find('svg').exists()).toBe(true)
   })
 
-  it('AppMark draws three dolls, with an optional tile', () => {
+  it('AppMark draws three beans, with an optional tile', () => {
     const plain = mount(AppMark, { props: { size: 32 } })
-    expect(plain.findAll('path')).toHaveLength(3)
+    expect(plain.findAll('g')).toHaveLength(3)
+    expect(plain.get('[data-test="mark-front"] path').attributes('fill')).toBe('var(--candy-berry)')
     expect(plain.find('rect').exists()).toBe(false)
     expect(
       mount(AppMark, { props: { tile: true } })
@@ -37,8 +38,16 @@ describe('art components', () => {
     ).toBe(true)
   })
 
-  it('DollsIllustration keeps its aspect ratio', () => {
-    const w = mount(DollsIllustration, { props: { width: 240 } })
-    expect(w.attributes('height')).toBe('150')
+  it('CandyJar keeps its aspect ratio and shows the lid on or off', () => {
+    const open = mount(CandyJar, { props: { width: 240 } })
+    expect(open.attributes('height')).toBe('200')
+    // 12 beans inside + 1 dropping in when open.
+    expect(open.findAll('ellipse').length - 1).toBe(13)
+    const closed = mount(CandyJar, { props: { width: 120, open: false } })
+    expect(closed.attributes('height')).toBe('100')
+    expect(closed.findAll('ellipse').length - 1).toBe(12)
+    expect(open.find('clipPath').attributes('id')).not.toBe(
+      closed.find('clipPath').attributes('id'),
+    )
   })
 })

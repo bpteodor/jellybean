@@ -59,20 +59,20 @@
   --accent-x86-soft: #eaeeff;
   --accent-x86-text: #3049c8;
 
-  /* App accent (focus rings, primary buttons, selection): raspberry. */
-  --accent: #c2255c;
-  --accent-hover: #a61e4d;
-  --accent-soft: #fde8ef;
+  /* App accent (focus rings, primary buttons, selection): bubblegum pink, kept apart from the cherry-red danger. */
+  --accent: #d6336c;
+  --accent-hover: #c2255c;
+  --accent-soft: #ffe8f1;
   --accent-contrast: #ffffff;
-  --focus-ring: 0 0 0 3px rgb(214 51 108 / 32%);
+  --focus-ring: 0 0 0 3px rgb(230 73 128 / 32%);
 
   /* Status: lime, lemon, cherry. */
   --success: #2b8a3e;
   --success-soft: #e6f7e9;
   --warning: #c27c00;
   --warning-soft: #fff5d6;
-  --danger: #c92a2a;
-  --danger-hover: #a51f1f;
+  --danger: #c41e1e;
+  --danger-hover: #a31515;
   --danger-contrast: #ffffff;
   --danger-soft: #ffe7e7;
   --ok: var(--success);
@@ -147,18 +147,18 @@
     --accent-x86-soft: rgb(116 143 252 / 18%);
     --accent-x86-text: #a5b6ff;
 
-    --accent: #f06595;
-    --accent-hover: #f783ac;
+    --accent: #f783ac;
+    --accent-hover: #faa2c1;
     --accent-soft: rgb(240 101 149 / 16%);
     --accent-contrast: #2d0a18;
-    --focus-ring: 0 0 0 3px rgb(240 101 149 / 40%);
+    --focus-ring: 0 0 0 3px rgb(247 131 172 / 40%);
 
     --success: #69db7c;
     --success-soft: rgb(105 219 124 / 14%);
     --warning: #ffd43b;
     --warning-soft: rgb(255 212 59 / 14%);
-    --danger: #ff6b6b;
-    --danger-hover: #ff8787;
+    --danger: #fa5252;
+    --danger-hover: #ff6b6b;
     --danger-contrast: #2b0a0a;
     --danger-soft: rgb(255 107 107 / 15%);
     --ok: var(--success);
@@ -233,18 +233,18 @@
   --accent-x86-soft: rgb(116 143 252 / 18%);
   --accent-x86-text: #a5b6ff;
 
-  --accent: #f06595;
-  --accent-hover: #f783ac;
+  --accent: #f783ac;
+  --accent-hover: #faa2c1;
   --accent-soft: rgb(240 101 149 / 16%);
   --accent-contrast: #2d0a18;
-  --focus-ring: 0 0 0 3px rgb(240 101 149 / 40%);
+  --focus-ring: 0 0 0 3px rgb(247 131 172 / 40%);
 
   --success: #69db7c;
   --success-soft: rgb(105 219 124 / 14%);
   --warning: #ffd43b;
   --warning-soft: rgb(255 212 59 / 14%);
-  --danger: #ff6b6b;
-  --danger-hover: #ff8787;
+  --danger: #fa5252;
+  --danger-hover: #ff6b6b;
   --danger-contrast: #2b0a0a;
   --danger-soft: rgb(255 107 107 / 15%);
   --ok: var(--success);

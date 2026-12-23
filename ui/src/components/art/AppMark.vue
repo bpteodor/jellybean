@@ -1,41 +1,41 @@
 <template>
   <svg
     class="app-mark"
-    viewBox="0 0 1024 1024"
+    viewBox="0 0 48 48"
     :width="size"
     :height="size"
     role="img"
     aria-label="Jellybean"
   >
-    <!-- Three nested doll outlines (same artwork as assets/app-icon.svg). -->
-    <rect v-if="tile" x="64" y="64" width="896" height="896" rx="200" fill="#1f2430" />
-    <g fill="none" stroke-linecap="round">
-      <path :d="outer" stroke="var(--accent-arm)" stroke-width="40" />
-      <path :d="middle" stroke="var(--accent-x86)" stroke-width="32" />
-      <path :d="inner" :stroke="tile ? '#f2f2f2' : 'currentColor'" stroke-width="24" />
-    </g>
+    <!-- Three jellybeans (same artwork as assets/app-icon.svg). -->
+    <rect v-if="tile" x="2" y="2" width="44" height="44" rx="10" fill="#fff4f0" />
+    <JellyBean :x="16" :y="17" :rotate="32" :scale="0.44" color="var(--candy-tangerine)" />
+    <JellyBean :x="32.5" :y="16" :rotate="-34" :scale="0.42" color="var(--candy-blueberry)" />
+    <JellyBean
+      data-test="mark-front"
+      :x="24.5"
+      :y="29"
+      :rotate="-8"
+      :scale="0.7"
+      color="var(--candy-berry)"
+    />
   </svg>
 </template>
 
 <script lang="ts">
 import { defineComponent } from 'vue'
+import JellyBean from './JellyBean.vue'
 
-/** The Jellybean mark: three nested dolls. `tile` draws it on the dark app-icon square. */
+/**
+ * The Jellybean mark: tangerine (ARM), blueberry (x86) and raspberry beans.
+ * `tile` draws it on the app icon's light square.
+ */
 export default defineComponent({
   name: 'AppMark',
+  components: { JellyBean },
   props: {
     size: { type: Number, default: 24 },
     tile: { type: Boolean, default: false },
-  },
-  data() {
-    return {
-      outer:
-        'M512 150c-95 0-160 70-160 160 0 40 12 72 30 98-70 48-118 130-118 230 0 150 110 236 248 236s248-86 248-236c0-100-48-182-118-230 18-26 30-58 30-98 0-90-65-160-160-160z',
-      middle:
-        'M512 330c-60 0-100 44-100 100 0 25 8 45 18 62-44 30-74 82-74 145 0 94 70 150 156 150s156-56 156-150c0-63-30-115-74-145 10-17 18-37 18-62 0-56-40-100-100-100z',
-      inner:
-        'M512 520c-32 0-54 24-54 54 0 13 4 24 10 33-24 16-40 44-40 78 0 50 38 82 84 82s84-32 84-82c0-34-16-62-40-78 6-9 10-20 10-33 0-30-22-54-54-54z',
-    }
   },
 })
 </script>
@@ -44,6 +44,5 @@ export default defineComponent({
 .app-mark {
   display: inline-block;
   flex: none;
-  color: var(--text);
 }
 </style>
