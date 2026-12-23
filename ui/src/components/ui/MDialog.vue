@@ -44,6 +44,8 @@ export default defineComponent({
   emits: {
     'update:open': (value: boolean) => typeof value === 'boolean',
     close: () => true,
+    /** Esc or a backdrop click on a persistent dialog. */
+    dismiss: () => true,
   },
   data() {
     return { titleId: uid('dialog-title'), returnFocus: null as HTMLElement | null }
@@ -92,7 +94,11 @@ export default defineComponent({
       this.requestClose()
     },
     requestClose() {
-      if (this.persistent) return
+      // A persistent dialog stays open; its owner may ask first (e.g. "Discard changes?").
+      if (this.persistent) {
+        this.$emit('dismiss')
+        return
+      }
       this.$emit('update:open', false)
       this.$emit('close')
     },

@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M4** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M3.fix.11 |
+| Last completed subtask | M4.1.1 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -461,7 +461,7 @@ Goal: users create and edit VMs entirely from the UI.
 🧪 **Testable result:** create an ARM and an x86 Linux VM with the wizard only; change settings in the settings window and see the QEMU command-line preview update; clone and delete.
 
 ### M4.1 Wizard frame
-- [ ] **M4.1.1** Stepper dialog
+- [x] **M4.1.1** Stepper dialog
   `NewVmWizard.vue`: step list, Back/Next/Create, per-step validation blocking Next, Esc asks before discarding.
 - [ ] **M4.1.2** Wizard state
   Pinia `wizard` store holds one draft `VmConfig`, seeded from a preset when the OS is picked.
@@ -888,3 +888,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M3.fix.11 · README: colours, screen area and delete-while-running wording, quit default; new main-window and settings screenshots in the Bran.Tech style; docs/reviews/M3.md round 2 (answers, design-system mapping, adaptations, how to test)
 2026-12-23 · M3 COMPLETE · review round 2 fixes M3.fix.6–11 done, awaiting review — see docs/reviews/M3.md
 2026-12-23 · M4 START · M3 approved by the user in chat (PLAN boxes for M2/M3 left for the user to tick)
+2026-12-23 · M4.1.1 · NewVmWizard.vue stepper: step list (numbers, done checks, optional marker, jump back), one pane per step slot, Back / Next / Create with Next blocked until the step is valid, Esc / backdrop / Cancel ask "Discard this VM?" when something was chosen (MDialog persistent dialogs now emit dismiss), navigation locked while creating; tests
