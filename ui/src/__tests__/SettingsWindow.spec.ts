@@ -426,7 +426,7 @@ describe('settings window', () => {
     commands.updateVm.mockImplementation(async (c) => entry(c))
     await mountWindow()
     await openTab('Sharing')
-    expect(q('[data-test="sharing-note"]').textContent).toContain("can't see them yet")
+    expect(document.querySelector('[data-test="mount-help"]')).toBeNull()
     dialogOpen.mockResolvedValueOnce('/Users/me/Projects')
     q('[data-test="add-share"]').click()
     await flushPromises()
@@ -434,9 +434,23 @@ describe('settings window', () => {
     setValue('[data-test="share-0"]', 'bad tag!')
     await flushPromises()
     expect(q('[data-test="share-0"]').textContent).toContain('Use 1–31 letters')
+    expect(q('[data-test="mount-0"]').textContent).toContain('valid tag first')
     setValue('[data-test="share-0"]', 'proj')
     ;(q('[data-test="share-0"] [role="switch"]') as HTMLButtonElement).click()
     await flushPromises()
+    // How to mount it, for this tag, read-only.
+    const mount =
+      'sudo mkdir -p /mnt/proj && sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=524288,ro proj /mnt/proj'
+    expect(q('[data-test="mount-0"]').textContent).toContain(mount)
+    expect(q('[data-test="mount-0"]').textContent).toContain(
+      'proj /mnt/proj 9p trans=virtio,version=9p2000.L,msize=524288,nofail,ro 0 0',
+    )
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    q('[data-test="copy-mount-0"]').click()
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith(mount)
+    expect(q('[data-test="copy-mount-0"]').textContent).toContain('Copied')
     q('[data-test="settings-save"]').click()
     await flushPromises()
     expect(commands.updateVm.mock.calls[0]![0].shared_dirs).toEqual([

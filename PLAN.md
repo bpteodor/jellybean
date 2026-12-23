@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M6** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M6.3.1 |
+| Last completed subtask | M6.3.2 |
 | Last updated | 2026-12-23 |
 
 ### Milestone overview
@@ -627,7 +627,7 @@ Goal: change media, network and sharing; take snapshots; see live stats.
 ### M6.3 Shared folders
 - [x] **M6.3.1** virtio-9p
   `-fsdev local,security_model=mapped-xattr` + `virtio-9p-pci` per `SharedDir`; read-only respected.
-- [ ] **M6.3.2** Guest instructions
+- [x] **M6.3.2** Guest instructions
   "How to mount" panel with the exact `mount -t 9p` line for this tag, with Copy.
 - [ ] **M6.3.3** Test
   Verify read/write on ARM and x86 Linux guests; note results in the review file.
@@ -962,3 +962,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M6.2.3 · vmnet research in docs/research/vmnet.md: native vmnet-shared/bridged fail without root (tested), com.apple.vm.networking is restricted; socket_vmnet (root daemon, set up once by the user) + `-netdev stream,addr.type=unix` keeps QEMU unprivileged (QEMU connects, tested; not verified end to end without the daemon)
 2026-12-23 · M6.2.4 · BLOCKED: needs a NetworkMode change in core config/, which this session may not read or edit
 2026-12-23 · M6.3.1 · virtio-9p: each shared folder becomes `-fsdev local,id=fsdev<n>,path=…,security_model=mapped-xattr[,readonly=on]` + `-device virtio-9p-pci,fsdev=fsdev<n>,mount_tag=<tag>`; real QEMU accepts a writable and a read-only share on every preset (ARM and x86); tests
+2026-12-23 · M6.3.2 · Settings → Sharing: "How to mount in the guest" with the exact mount line (`sudo mkdir -p /mnt/<tag> && sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=524288[,ro] <tag> /mnt/<tag>`) and the /etc/fstab line per share, each with Copy; Windows/Other caveats; the old "can't see them yet" note is gone; tests
