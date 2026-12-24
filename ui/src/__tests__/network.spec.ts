@@ -24,6 +24,7 @@ describe('network options', () => {
   it('labels a card in one line', () => {
     expect(cardLabel(net({}))).toBe('NAT')
     expect(cardLabel(net({ mode: 'vmnet_shared' }))).toBe('Shared (vmnet)')
+    expect(cardLabel(net({ mode: 'vmnet_shared', shared_network: 'lab' }))).toBe('Shared (lab)')
     expect(cardLabel(net({ mode: 'vmnet_bridged', bridge_interface: 'en0' }))).toBe('Bridged (en0)')
     expect(defaultNicModel('x86_64', 'windows')).toBe('e1000e')
     expect(defaultNicModel('aarch64', 'windows')).toBe('virtio-net-pci')
@@ -31,20 +32,34 @@ describe('network options', () => {
 
   it('reports whether the network a vmnet card needs is set up', () => {
     expect(vmnetStatus(net({}), null)).toBeNull()
-    const missing = vmnetStatus(net({ mode: 'vmnet_shared' }), { shared: null, bridged: [] })!
+    const missing = vmnetStatus(net({ mode: 'vmnet_shared' }), { shared: [], bridged: [] })!
     expect(missing).toEqual({
       ready: false,
-      socket: '/var/run/dev.jellybean.vmnet.shared',
-      key: 'shared',
+      socket: '/var/run/dev.jellybean.vmnet.shared.default',
+      key: 'shared:default',
       name: 'Shared network',
     })
-    const ready = vmnetStatus(net({ mode: 'vmnet_shared' }), {
-      shared: '/usr/local/var/run/socket_vmnet',
+    const sockets = {
+      shared: [
+        { name: 'default', socket: '/usr/local/var/run/socket_vmnet' },
+        { name: 'lab', socket: '/var/run/dev.jellybean.vmnet.shared.lab' },
+      ],
       bridged: [],
-    })!
+    }
+    const ready = vmnetStatus(net({ mode: 'vmnet_shared' }), sockets)!
     expect(ready.ready).toBe(true)
     expect(ready.socket).toBe('/usr/local/var/run/socket_vmnet')
-    const info = { shared: null, bridged: [{ interface: 'en0', socket: '/x/en0' }] }
+    const lab = vmnetStatus(net({ mode: 'vmnet_shared', shared_network: 'lab' }), sockets)!
+    expect(lab).toEqual({
+      ready: true,
+      socket: '/var/run/dev.jellybean.vmnet.shared.lab',
+      key: 'shared:lab',
+      name: 'Shared network lab',
+    })
+    expect(vmnetStatus(net({ mode: 'vmnet_shared', shared_network: 'x' }), sockets)!.ready).toBe(
+      false,
+    )
+    const info = { shared: [], bridged: [{ interface: 'en0', socket: '/x/en0' }] }
     const en1 = vmnetStatus(net({ mode: 'vmnet_bridged', bridge_interface: 'en1' }), info)!
     expect(en1).toEqual({
       ready: false,

@@ -185,6 +185,16 @@ fn networks(vm: &VmConfig, issues: &mut Vec<Issue>) {
                 )),
             }
         }
+        if net.mode == NetworkMode::VmnetShared {
+            if let Some(name) = net.shared_network.as_deref() {
+                if !crate::host::vmnet_service::valid_shared_name(name) {
+                    issues.push(Issue::error(
+                        &format!("networks.{i}.shared_network"),
+                        format!("Card {n}: \"{name}\" is not a shared network name."),
+                    ));
+                }
+            }
+        }
         if net.mode == NetworkMode::User {
             for f in &net.port_forwards {
                 if !ports.insert((f.protocol, f.host_port)) {

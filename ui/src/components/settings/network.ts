@@ -4,8 +4,10 @@ import type {
   NetworkConfig_Serialize,
   NetworkMode,
   OsKind,
-  VmnetInfo_Serialize,
+  VmnetInfo,
 } from '../../bindings'
+import { DEFAULT_SHARED } from '../../sharedNetworks'
+import { sharedKey, sharedTitle } from '../../stores/network'
 import type { Option } from './options'
 
 /** The most network cards a VM can have (`MAX_NETWORKS` in jellybean-core). */
@@ -26,9 +28,11 @@ export function defaultNicModel(arch: Arch, os: OsKind): string {
 /** One card in a line, as the VM page lists it: `Bridged (en0)`, `NAT`. */
 export function cardLabel(net: NetworkConfig_Serialize): string {
   const label = NETWORK_LABELS[net.mode]
-  return net.mode === 'vmnet_bridged' && net.bridge_interface
-    ? `${label} (${net.bridge_interface})`
-    : label
+  if (net.mode === 'vmnet_bridged' && net.bridge_interface)
+    return `${label} (${net.bridge_interface})`
+  if (net.mode === 'vmnet_shared' && net.shared_network && net.shared_network !== DEFAULT_SHARED)
+    return `Shared (${net.shared_network})`
+  return label
 }
 
 export function isVmnet(mode: NetworkMode): boolean {
@@ -47,7 +51,7 @@ export function networkHint(mode: NetworkMode): string {
     case 'user':
       return 'The guest reaches the internet through your Mac. Use port forwards to reach it.'
     case 'vmnet_shared':
-      return 'The guest gets its own address on a private network your Mac can reach (192.168.105.x).'
+      return 'The guest gets its own address on a private network your Mac can reach (set up in Preferences → Network).'
     case 'vmnet_bridged':
       return 'The guest joins your Mac’s network like another computer and gets an address from your router.'
   }
@@ -67,15 +71,16 @@ export interface VmnetStatus {
 /** null for NAT cards. */
 export function vmnetStatus(
   net: NetworkConfig_Serialize,
-  info: VmnetInfo_Serialize | null,
+  info: VmnetInfo | null,
 ): VmnetStatus | null {
   if (net.mode === 'vmnet_shared') {
-    const socket = info?.shared ?? null
+    const name = net.shared_network || DEFAULT_SHARED
+    const found = info?.shared.find((s) => s.name === name)
     return {
-      ready: socket !== null,
-      socket: socket ?? '/var/run/dev.jellybean.vmnet.shared',
-      key: 'shared',
-      name: 'Shared network',
+      ready: !!found,
+      socket: found?.socket ?? `/var/run/dev.jellybean.vmnet.shared.${name}`,
+      key: sharedKey(name),
+      name: sharedTitle(name),
     }
   }
   if (net.mode === 'vmnet_bridged') {
@@ -103,5 +108,17 @@ export function interfaceOptions(
   const out = interfaces.map((i) => ({ value: i.device, label: label(i) }))
   if (current && !out.some((o) => o.value === current))
     out.push({ value: current, label: `${current} — not on this Mac now` })
+  return out
+}
+
+/** The shared-network menu of a Shared card: `default`, the installed ones, and its choice. */
+export function sharedOptions(installed: string[], current: string | null): Option[] {
+  const names = [DEFAULT_SHARED, ...installed.filter((n) => n !== DEFAULT_SHARED).sort()]
+  const cur = current || DEFAULT_SHARED
+  const out = names.map((n) => ({
+    value: n,
+    label: installed.includes(n) || n !== DEFAULT_SHARED ? n : `${n} — not set up yet`,
+  }))
+  if (!names.includes(cur)) out.push({ value: cur, label: `${cur} — not set up on this Mac` })
   return out
 }

@@ -34,7 +34,17 @@
       />
     </div>
     <MSelect
-      v-if="net.mode === 'vmnet_bridged' && interfaces.length"
+      v-if="net.mode === 'vmnet_shared'"
+      :model-value="net.shared_network || 'default'"
+      label="Shared network"
+      :options="sharedNetworks"
+      :disabled="locked"
+      hint="Add networks with their own subnet in Preferences → Network."
+      data-test="set-shared-network"
+      @update:model-value="setShared"
+    />
+    <MSelect
+      v-else-if="net.mode === 'vmnet_bridged' && interfaces.length"
       :model-value="net.bridge_interface ?? ''"
       label="Bridge to"
       :options="interfaces"
@@ -191,6 +201,7 @@ import {
   interfaceOptions,
   networkHint,
   networkOptions,
+  sharedOptions,
   vmnetStatus,
   type VmnetStatus,
 } from '../network'
@@ -229,6 +240,7 @@ export default defineComponent({
       busy: 'busy',
       netError: 'error',
       netNotice: 'notice',
+      sharedNames: 'sharedNames',
     }),
     net(): NetworkConfig_Serialize | null {
       return this.draft?.networks[this.index] ?? null
@@ -249,6 +261,9 @@ export default defineComponent({
     interfaces(): Option[] {
       const list = this.netStatus?.interfaces ?? []
       return list.length ? interfaceOptions(list, this.net?.bridge_interface ?? null) : []
+    },
+    sharedNetworks(): Option[] {
+      return sharedOptions(this.sharedNames, this.net?.shared_network ?? null)
     },
     nics(): Option[] {
       return this.net ? nicOptions(this.net.nic_model) : []
@@ -276,6 +291,12 @@ export default defineComponent({
       'removeNetwork',
     ]),
     ...mapActions(useNetworkStore, { loadNetworks: 'load', enable: 'enable' }),
+    /** `default` is stored as no name, so older files and new cards read the same. */
+    setShared(value: string | number) {
+      if (!this.net) return
+      const name = String(value)
+      this.net.shared_network = name === 'default' ? undefined : name
+    },
     setInterface(value: string | number) {
       if (this.net) this.net.bridge_interface = String(value).trim()
     },

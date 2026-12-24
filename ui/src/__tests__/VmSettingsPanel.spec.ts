@@ -314,7 +314,7 @@ describe('settings panel', () => {
   it('turns on Secure Boot and the TPM, with hints from the host', async () => {
     commands.hostInfo.mockResolvedValue({
       resources: { cpu_count: 8, memory_mib: 16384 },
-      vmnet: { shared: null, bridged: [] },
+      vmnet: { shared: [], bridged: [] },
       swtpm: null,
       firmware: {
         share_dir: '/q',
@@ -359,7 +359,7 @@ describe('settings panel', () => {
   it('offers no Secure Boot where the firmware lacks it', async () => {
     commands.hostInfo.mockResolvedValue({
       resources: { cpu_count: 8, memory_mib: 16384 },
-      vmnet: { shared: null, bridged: [] },
+      vmnet: { shared: [], bridged: [] },
       swtpm: '/opt/homebrew/bin/swtpm',
       firmware: { share_dir: '/q', files: [] },
     })
@@ -523,8 +523,14 @@ describe('settings panel', () => {
   })
 
   it('offers vmnet without a switch, and sets a missing network up in place', async () => {
+    const DEF = {
+      name: 'default',
+      gateway: '192.168.107.1',
+      mask: '255.255.255.0',
+      dhcp_end: '192.168.107.254',
+    }
     const vmnet = (shared: string | null) => ({
-      shared,
+      shared: shared ? [{ name: 'default', socket: shared }] : [],
       bridged: [{ interface: 'en0', socket: '/var/run/dev.jellybean.vmnet.bridged.en0' }],
     })
     commands.hostInfo.mockResolvedValue({
@@ -535,9 +541,23 @@ describe('settings panel', () => {
       supported: true,
       daemons: [
         ...(shared
-          ? [{ label: 'dev.jellybean.vmnet.shared', interface: null, socket: '/s', running: true }]
+          ? [
+              {
+                label: 'dev.jellybean.vmnet.shared.default',
+                interface: null,
+                shared: DEF,
+                socket: '/s',
+                running: true,
+              },
+            ]
           : []),
-        { label: 'dev.jellybean.vmnet.bridged.en0', interface: 'en0', socket: '/b', running: true },
+        {
+          label: 'dev.jellybean.vmnet.bridged.en0',
+          interface: 'en0',
+          shared: null,
+          socket: '/b',
+          running: true,
+        },
       ],
       installed_version: '1.2.2',
       homebrew_binary: '/opt/homebrew/bin/socket_vmnet',
@@ -552,7 +572,7 @@ describe('settings panel', () => {
     commands.vmnetApply.mockImplementation(async () => {
       commands.hostInfo.mockResolvedValue({
         resources: { cpu_count: 8, memory_mib: 16384 },
-        vmnet: vmnet('/var/run/dev.jellybean.vmnet.shared'),
+        vmnet: vmnet('/var/run/dev.jellybean.vmnet.shared.default'),
       })
       return { cancelled: false, status: status(true) }
     })
@@ -575,8 +595,11 @@ describe('settings panel', () => {
     q('[data-test="vmnet-enable"]').click()
     await flushPromises()
     // The bridged network stays; Shared is added.
-    expect(commands.vmnetApply).toHaveBeenCalledWith({ shared: true, bridged: ['en0'] })
+    expect(commands.vmnetApply).toHaveBeenCalledWith({ shared: [DEF], bridged: ['en0'] })
     expect(q('[data-test="vmnet-status"]').textContent).toContain('Shared network is set up')
+    // The card picks its shared network: default (stored as none) or an installed one.
+    const shared = [...field('[data-test="set-shared-network"]').querySelectorAll('option')]
+    expect(shared.map((o) => o.textContent!.trim())).toEqual(['default'])
 
     setValue('[data-test="set-net-mode"]', '2')
     await flushPromises()

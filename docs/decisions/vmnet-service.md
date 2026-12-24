@@ -23,16 +23,24 @@ no Terminal step: networks are managed in the app, in **Preferences → Network*
 | What | Path | Owner, mode |
 |---|---|---|
 | Binary copy | `/Library/Application Support/Jellybean/vmnet/socket_vmnet` | root:wheel 0755 (folder too) |
-| Shared daemon | `/Library/LaunchDaemons/dev.jellybean.vmnet.shared.plist` | root:wheel 0644 |
+| Shared daemon, one per shared network | `/Library/LaunchDaemons/dev.jellybean.vmnet.shared.<name>.plist` | root:wheel 0644 |
 | Bridged daemon, one per interface | `/Library/LaunchDaemons/dev.jellybean.vmnet.bridged.<if>.plist` | root:wheel 0644 |
-| Sockets | `/var/run/dev.jellybean.vmnet.shared`, `/var/run/dev.jellybean.vmnet.bridged.<if>` | root:staff 0770 (set by socket_vmnet, `--socket-group=staff`) |
+| Sockets | `/var/run/dev.jellybean.vmnet.shared.<name>`, `/var/run/dev.jellybean.vmnet.bridged.<if>` | root:staff 0770 (set by socket_vmnet, `--socket-group=staff`) |
 | Logs | `/var/log/dev.jellybean.vmnet.<name>.log` | root |
 
 The launchd label is also the socket's file name and the plist's name, so status needs no extra state.
 `/var/run` is cleared at boot, and socket_vmnet creates its socket again when launchd starts it.
 
-Shared mode uses gateway **192.168.107.1** (`--vmnet-gateway`). That is a different subnet from
-Homebrew's and Lima's 192.168.105.1, so both can run side by side. Bridged mode joins the LAN.
+Each shared network is one socket_vmnet in shared mode with `--vmnet-gateway`, `--vmnet-mask` and
+`--vmnet-dhcp-end` (socket_vmnet starts DHCP at gateway + 1). Names are 1–20 of `a-z0-9-`, so they
+fit in a label. The settings live only in the plist's `ProgramArguments`; status reads them back, so
+there is still no extra state file. Both sides check the subnets before the password dialog: private
+range, mask /8–/30, gateway and DHCP end inside the subnet, no two networks overlapping.
+
+The first network, `default`, uses gateway **192.168.107.1**. That is a different subnet from
+Homebrew's and Lima's 192.168.105.1, so both can run side by side. A Homebrew shared socket counts as
+`default` when Jellybean has none. A card names its network in `shared_network` (none = `default`).
+Bridged mode joins the LAN.
 
 ## The privileged step
 

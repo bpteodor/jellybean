@@ -91,6 +91,10 @@ pub struct NetworkConfig {
     /// Host interface for [`NetworkMode::VmnetBridged`], e.g. `en0`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bridge_interface: Option<String>,
+    /// The shared network for [`NetworkMode::VmnetShared`], by name (Preferences → Network);
+    /// `None` is `default`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared_network: Option<String>,
 }
 
 impl Default for NetworkConfig {
@@ -101,6 +105,7 @@ impl Default for NetworkConfig {
             mac: random_mac(),
             port_forwards: Vec::new(),
             bridge_interface: None,
+            shared_network: None,
         }
     }
 }

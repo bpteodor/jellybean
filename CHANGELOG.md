@@ -14,7 +14,15 @@ All notable changes to Jellybean. Versions follow [Semantic Versioning](https://
   **Remove all…** uninstalls them.
 - Starting a VM whose network isn't set up offers to set it up, then starts the VM. Settings →
   Network has the same **Set up …** button and a menu of the Mac's interfaces.
+- **Several shared networks**, each with its own subnet: name, gateway, mask and DHCP range end, set
+  in Preferences → Network. A Shared card picks one (`default` unless set).
+- Preferences → Network explains NAT, Shared and Bridged behind a **?** icon.
 - Mode names: **NAT**, **Shared (vmnet)**, **Bridged**. "No network" is now a VM without cards.
+
+### Look
+
+- The jellybeans art above Preferences is 20 % smaller. The VM page header is 10 % lower and no
+  longer repeats the state under the name (the terminal line shows it).
 
 ## 0.1.0 — 2026-12-23
 

@@ -116,7 +116,7 @@
     },
     "version_supported": true,
     "vmnet": {
-      "shared": null,
+      "shared": [],
       "bridged": []
     },
     "warnings": []

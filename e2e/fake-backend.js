@@ -52,9 +52,15 @@
       supported: true,
       daemons: [
         {
-          label: 'dev.jellybean.vmnet.shared',
+          label: 'dev.jellybean.vmnet.shared.default',
           interface: null,
-          socket: '/var/run/dev.jellybean.vmnet.shared',
+          shared: {
+            name: 'default',
+            gateway: '192.168.107.1',
+            mask: '255.255.255.0',
+            dhcp_end: '192.168.107.254',
+          },
+          socket: '/var/run/dev.jellybean.vmnet.shared.default',
           running: true,
         },
       ],

@@ -4,21 +4,36 @@ import {
   commands,
   type HostInterface_Serialize,
   type NetworkConfig_Serialize,
+  type SharedNetworkSpec,
   type VmnetDesired,
-  type VmnetInfo_Serialize,
+  type VmnetInfo,
   type VmnetServiceStatus_Serialize,
 } from '../bindings'
+import { DEFAULT_SHARED, nextShared, sameShared, subnetText } from '../sharedNetworks'
 import { useVmsStore } from './vms'
 
-/** A network a VM's card needs: `shared` or a bridged interface (`en0`). */
+/** A network a VM's card needs: `shared:<name>` or a bridged interface (`en0`). */
 export interface NetworkNeed {
   key: string
   title: string
 }
 
+/** `shared:lab`: the key of a shared network. */
+export function sharedKey(name: string): string {
+  return `shared:${name}`
+}
+
+/** `Shared network` for `default`, else `Shared network lab`. */
+export function sharedTitle(name: string): string {
+  return name === DEFAULT_SHARED ? 'Shared network' : `Shared network ${name}`
+}
+
 /** The network a card needs, or null for a NAT card. */
 export function needOf(net: NetworkConfig_Serialize): NetworkNeed | null {
-  if (net.mode === 'vmnet_shared') return { key: 'shared', title: 'Shared network' }
+  if (net.mode === 'vmnet_shared') {
+    const name = net.shared_network || DEFAULT_SHARED
+    return { key: sharedKey(name), title: sharedTitle(name) }
+  }
   if (net.mode === 'vmnet_bridged') {
     const iface = net.bridge_interface || 'en0'
     return { key: iface, title: `Bridged to ${iface}` }
@@ -27,16 +42,14 @@ export function needOf(net: NetworkConfig_Serialize): NetworkNeed | null {
 }
 
 /** The networks `nets` need that have no socket in `info`, without repeats. */
-export function missingNetworks(
-  nets: NetworkConfig_Serialize[],
-  info: VmnetInfo_Serialize,
-): NetworkNeed[] {
+export function missingNetworks(nets: NetworkConfig_Serialize[], info: VmnetInfo): NetworkNeed[] {
   const out: NetworkNeed[] = []
   for (const net of nets) {
     const need = needOf(net)
     if (!need || out.some((n) => n.key === need.key)) continue
-    const ready =
-      need.key === 'shared' ? !!info.shared : info.bridged.some((b) => b.interface === need.key)
+    const ready = need.key.startsWith('shared:')
+      ? info.shared.some((s) => sharedKey(s.name) === need.key)
+      : info.bridged.some((b) => b.interface === need.key)
     if (!ready) out.push(need)
   }
   return out
@@ -47,9 +60,9 @@ let settleSetup: ((go: boolean) => void) | null = null
 
 export type VmnetStatus = VmnetServiceStatus_Serialize
 
-/** One row of Preferences → Network: the shared network or a bridged interface. */
+/** One bridged row of Preferences → Network. */
 export interface NetworkRow {
-  /** `shared` or the interface, e.g. `en0`. */
+  /** The interface, e.g. `en0`. */
   key: string
   title: string
   detail: string
@@ -64,13 +77,31 @@ export interface NetworkRow {
 /** What is installed now, as a wish (`VmnetServiceStatus::desired` in jellybean-core). */
 export function installedDesired(status: VmnetStatus): VmnetDesired {
   return {
-    shared: status.daemons.some((d) => !d.interface),
+    shared: status.daemons.flatMap((d) => (d.shared ? [{ ...d.shared }] : [])),
     bridged: status.daemons.flatMap((d) => (d.interface ? [d.interface] : [])).sort(),
   }
 }
 
 export function sameDesired(a: VmnetDesired, b: VmnetDesired): boolean {
-  return a.shared === b.shared && [...a.bridged].sort().join() === [...b.bridged].sort().join()
+  return (
+    sameShared(a.shared, b.shared) && [...a.bridged].sort().join() === [...b.bridged].sort().join()
+  )
+}
+
+/** A copy that can be edited without touching `d`. */
+export function copyDesired(d: VmnetDesired): VmnetDesired {
+  return { shared: d.shared.map((s) => ({ ...s })), bridged: [...d.bridged] }
+}
+
+/** The installed shared network called `name`, with whether its daemon answers. */
+export function sharedDaemon(status: VmnetStatus | null, name: string) {
+  return status?.daemons.find((d) => d.shared?.name === name) ?? null
+}
+
+/** `192.168.107.0/24, DHCP up to .254`. */
+export function sharedDetail(spec: SharedNetworkSpec): string {
+  const subnet = subnetText(spec)
+  return subnet ? `${subnet}, DHCP up to ${spec.dhcp_end}` : ''
 }
 
 function interfaceTitle(i: HostInterface_Serialize): string {
@@ -78,22 +109,10 @@ function interfaceTitle(i: HostInterface_Serialize): string {
   return i.name.includes(i.device) ? i.name : `${i.name} (${i.device})`
 }
 
-/** The rows to show: Shared, then every interface offered or already bridged. */
+/** The bridged rows to show: every interface offered or already bridged. */
 export function networkRows(status: VmnetStatus): NetworkRow[] {
-  const daemon = (iface: string | null) =>
-    status.daemons.find((d) => (d.interface ?? null) === iface)
-  const shared = daemon(null)
-  const rows: NetworkRow[] = [
-    {
-      key: 'shared',
-      title: 'Shared network',
-      detail:
-        'A private network (192.168.107.x) with internet access; your Mac can reach the guest.',
-      installed: !!shared,
-      running: !!shared?.running,
-      available: true,
-    },
-  ]
+  const daemon = (iface: string) => status.daemons.find((d) => d.interface === iface)
+  const rows: NetworkRow[] = []
   for (const i of status.interfaces) {
     const d = daemon(i.device)
     rows.push({
@@ -142,7 +161,10 @@ export const useNetworkStore = defineStore('network', {
   }),
   getters: {
     installed: (state): VmnetDesired =>
-      state.status ? installedDesired(state.status) : { shared: false, bridged: [] },
+      state.status ? installedDesired(state.status) : { shared: [], bridged: [] },
+    /** Names of the installed shared networks. */
+    sharedNames: (state): string[] =>
+      state.status?.daemons.flatMap((d) => (d.shared ? [d.shared.name] : [])) ?? [],
     /** socket_vmnet is available to install from (Homebrew) or already installed. */
     binaryReady: (state): boolean =>
       !!state.status && (!!state.status.homebrew_binary || !!state.status.installed_version),
@@ -189,8 +211,9 @@ export const useNetworkStore = defineStore('network', {
       }
     },
     /**
-     * Turns networks on (`shared` or interfaces), keeping the others: installs socket_vmnet with
-     * Homebrew first if needed, then one password dialog. True when they are set up.
+     * Turns networks on (`shared:<name>` or interfaces), keeping the others: installs
+     * socket_vmnet with Homebrew first if needed, then one password dialog. True when they are
+     * set up. Only `default` can be made here; other shared networks come from Preferences.
      */
     async enable(keys: string[]): Promise<boolean> {
       await this.load()
@@ -204,10 +227,17 @@ export const useNetworkStore = defineStore('network', {
         await this.installBinary()
         if (!this.binaryReady) return false
       }
-      const want = { shared: this.installed.shared, bridged: [...this.installed.bridged] }
+      const want = copyDesired(this.installed)
       for (const key of keys) {
-        if (key === 'shared') want.shared = true
-        else if (!want.bridged.includes(key)) want.bridged.push(key)
+        if (key.startsWith('shared:')) {
+          const name = key.slice('shared:'.length)
+          if (want.shared.some((s) => s.name === name)) continue
+          if (name !== DEFAULT_SHARED) {
+            this.error = `There is no shared network called "${name}". Create it in Preferences → Network, or pick another one for the card.`
+            return false
+          }
+          want.shared.push(nextShared(want.shared))
+        } else if (!want.bridged.includes(key)) want.bridged.push(key)
       }
       if (sameDesired(want, this.installed)) return true
       return this.apply(want)
@@ -249,7 +279,7 @@ export const useNetworkStore = defineStore('network', {
       settleSetup = null
     },
     async removeAll(): Promise<boolean> {
-      return this.apply({ shared: false, bridged: [] })
+      return this.apply({ shared: [], bridged: [] })
     },
     async installBinary() {
       if (this.busy) return

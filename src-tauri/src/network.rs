@@ -207,7 +207,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let bin = fake(dir.path(), "exit 0");
         let desired = VmnetDesired {
-            shared: false,
+            shared: vec![],
             bridged: vec!["en0;id".into()],
         };
         assert!(apply_using(&bin, &desired, Duration::ZERO).is_err());

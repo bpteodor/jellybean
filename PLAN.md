@@ -14,8 +14,8 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M10** |
-| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M10.fix.4 |
+| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M10.fix.2 |
 | Last updated | 2026-12-24 |
 
 ### Milestone overview
@@ -891,7 +891,7 @@ another device on the LAN can ping. Restart the Mac: the networks are still ther
 ### M10 review fixes
 - [x] **M10.fix.1** Help in Preferences → Network
   A question-mark icon whose tooltip explains NAT vs Shared vs Bridged.
-- [ ] **M10.fix.2** Several shared networks
+- [x] **M10.fix.2** Several shared networks
   Add, edit and remove shared networks, each with a name, gateway (subnet), mask and DHCP range end;
   one daemon each; a Shared card picks which one.
 - [x] **M10.fix.3** Smaller sidebar artwork
@@ -1154,3 +1154,5 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-24 · M10.fix.1 · Preferences → Network: question-mark icon next to "Virtual networks" with a wide tooltip on NAT / Shared / Bridged and which to pick (MTooltip gains `wide` and `align="start"`)
 2026-12-24 · M10.fix.3 · sidebar jellybeans art max-width 220 → 176 px (−20 %)
 2026-12-24 · M10.fix.4 · VM header band 210–240 → 189–216 px (−10 %); the "● Stopped · detail" line under the name removed (the terminal line shows the same)
+2026-12-24 · M10.fix.2 · several shared networks (name, gateway, mask, DHCP end; one daemon `dev.jellybean.vmnet.shared.<name>` each, settings read back from the plist, subnets checked in Rust and the UI); a Shared card picks its network (`shared_network`, none = default)
+2026-12-24 · M10 COMPLETE · review fixes done, back to review

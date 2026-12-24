@@ -482,7 +482,7 @@ the order of the list. New VMs get one NAT card. Each card uses one of three net
 | Network | What the guest gets | Setup |
 |---|---|---|
 | **NAT** | Internet and your Mac, but nothing can connect in except through port forwards | None |
-| **Shared (vmnet)** | Its own address on a private network your Mac can reach (`192.168.107.x`) | Once, in Preferences → Network |
+| **Shared (vmnet)** | Its own address on a private network your Mac can reach (`192.168.107.x`, or a subnet you choose) | Once per network, in Preferences → Network |
 | **Bridged** | An address from your router, like any other computer on your Wi-Fi or Ethernet | Once per interface, in Preferences → Network |
 
 For example, a NAT card plus a Bridged card gives a guest that is reachable on your LAN and also
@@ -512,35 +512,48 @@ macOS lets only root (or apps with a special Apple entitlement) use its VM netwo
 networks go through **socket_vmnet**, a small open-source helper (from the Lima project) that runs
 as root. Jellybean sets it up for you, without Terminal:
 
+The **?** next to *Virtual networks* explains NAT, Shared and Bridged when you hover it.
+
 1. Open **Preferences → Network**. If socket_vmnet isn't there yet, click **Install socket_vmnet**.
    Jellybean runs `brew install socket_vmnet` for you, which takes about a minute and needs no
    password.
-2. Switch on **Shared network** and/or **Bridged to Wi-Fi (en0)** (one switch per Mac interface;
-   interfaces that aren't connected are greyed out).
-3. Click **Apply changes** and type your password in the macOS dialog, once for all of them.
+2. Under **Shared networks**, click **Add shared network**. The first one is called `default`:
+   gateway `192.168.107.1`, mask `255.255.255.0`, DHCP up to `192.168.107.254`. Change any of them,
+   or add more (`net2` on `192.168.108.x`, …). Each one is its own private network: guests on
+   different shared networks don't see each other.
+   - **Gateway** is your Mac's address on that network; guests get addresses from the next one up
+     to **DHCP range ends at**.
+   - The subnet must be private (`10.x`, `172.16–31.x`, `192.168.x`), the mask from /8 to /30, and
+     networks must not overlap. A red line under the network says what's wrong.
+3. Under **Bridged networks**, switch on **Bridged to Wi-Fi (en0)** if you want it (one switch per
+   Mac interface; interfaces that aren't connected are greyed out).
+4. Click **Apply changes** and type your password in the macOS dialog, once for all of them.
 
-Each network then shows **Running**. The networks stay on, also after a restart, until you turn them
-off (**Apply changes** again) or click **Remove all…**.
+Each network then shows **Running**. The networks stay on, also after a restart, until you remove
+them (bin icon or switch, then **Apply changes**) or click **Remove all…**.
 
-Then pick **Shared (vmnet)** or **Bridged** for a card in Settings → Network. For Bridged, choose the
-Mac interface in **Bridge to** (usually *Wi-Fi (en0)*). Port forwards don't apply: the guest has its
+Then pick **Shared (vmnet)** or **Bridged** for a card in Settings → Network. For Shared, choose the
+network in **Shared network** (`default` unless you pick another). For Bridged, choose the Mac
+interface in **Bridge to** (usually *Wi-Fi (en0)*). Port forwards don't apply: the guest has its
 own address. Find it with `ip addr` in the guest, and SSH to it directly.
 
-You can also skip step 1–3: a card whose network isn't set up shows **Set up …** in Settings →
-Network. Starting a VM that needs a missing network asks **Set up networking?**. Either way it's the
-same password dialog, then the VM starts.
+You can also skip steps 1–4 for `default` and bridged networks: a card whose network isn't set up
+shows **Set up …** in Settings → Network. Starting a VM that needs a missing network asks **Set up
+networking?**. Either way it's the same password dialog, then the VM starts. Other shared networks
+are only made in Preferences → Network, since they need a subnet.
 
 What gets installed (and **Remove all…** deletes again):
 
 - a root-owned copy of socket_vmnet in `/Library/Application Support/Jellybean/vmnet/`. The daemons
   never run the Homebrew file, which an admin user could swap;
-- one launch daemon per network: `/Library/LaunchDaemons/dev.jellybean.vmnet.shared.plist` and
-  `dev.jellybean.vmnet.bridged.<interface>.plist`;
+- one launch daemon per network: `/Library/LaunchDaemons/dev.jellybean.vmnet.shared.<name>.plist`
+  and `dev.jellybean.vmnet.bridged.<interface>.plist`;
 - their sockets in `/var/run/dev.jellybean.vmnet.*` (any account on the Mac may connect VMs) and
   logs in `/var/log/dev.jellybean.vmnet.*.log`.
 
 A socket_vmnet you set up yourself with `sudo brew services start socket_vmnet` still works. Jellybean
-uses its sockets when it has none of its own for that network.
+uses its sockets when it has none of its own for that network (Homebrew's shared one counts as
+`default`).
 
 ### Shared folders
 
@@ -712,8 +725,9 @@ Every change is saved at once (to `~/Library/Application Support/Jellybean/prefe
 - **QEMU** — **Automatic** looks in your `PATH`, then `/opt/homebrew/bin` and `/usr/local/bin`.
   **Choose…** picks a folder with the `qemu-system-*` binaries instead; the tab shows the version
   found there. **Use automatic** goes back.
-- **Network** — the Shared network and one Bridged network per Mac interface, with **Install
-  socket_vmnet**, **Apply changes** (one password dialog), **Check again** and **Remove all…**.
+- **Network** — shared networks (name, gateway, mask, DHCP range end) and one Bridged network per
+  Mac interface, with **Install socket_vmnet**, **Apply changes** (one password dialog), **Check
+  again** and **Remove all…**. The **?** icon explains the three kinds of network.
   See [Shared and Bridged networks](#shared-and-bridged-networks).
 
 ### Keyboard shortcuts

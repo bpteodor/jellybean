@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use specta::Type;
 
-use super::vmnet_service::ManagedNetwork;
+use super::vmnet_service::{ManagedNetwork, DEFAULT_SHARED};
 use crate::config::{NetworkConfig, NetworkMode};
 use crate::{Error, Result};
 
@@ -22,10 +22,36 @@ pub const BRIDGED_PREFIX: &str = "socket_vmnet.bridged.";
 /// What socket_vmnet offers on this host.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Type)]
 pub struct VmnetInfo {
-    /// The shared-mode socket, if one is there.
-    pub shared: Option<PathBuf>,
+    /// Shared networks with a socket, sorted by name. A Homebrew socket_vmnet service counts
+    /// as `default` unless Jellybean has its own `default`.
+    pub shared: Vec<SharedSocket>,
     /// Bridged-mode sockets, one per host interface, sorted by interface.
     pub bridged: Vec<BridgedSocket>,
+}
+
+impl VmnetInfo {
+    /// The socket of `net`, if there is one.
+    pub fn socket_of(&self, net: &ManagedNetwork) -> Option<PathBuf> {
+        match net {
+            ManagedNetwork::Shared(name) => self
+                .shared
+                .iter()
+                .find(|s| &s.name == name)
+                .map(|s| s.socket.clone()),
+            ManagedNetwork::Bridged(i) => self
+                .bridged
+                .iter()
+                .find(|b| &b.interface == i)
+                .map(|b| b.socket.clone()),
+        }
+    }
+}
+
+/// The socket of shared network `name`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct SharedSocket {
+    pub name: String,
+    pub socket: PathBuf,
 }
 
 /// A socket_vmnet instance bridged to host interface `interface`.
@@ -60,7 +86,10 @@ pub fn detect_managed_in(run_dir: &Path, dirs: &[PathBuf]) -> VmnetInfo {
                 continue;
             }
             match ManagedNetwork::from_label(&name) {
-                Some(ManagedNetwork::Shared) => info.shared = Some(entry.path()),
+                Some(ManagedNetwork::Shared(name)) => info.shared.push(SharedSocket {
+                    name,
+                    socket: entry.path(),
+                }),
                 Some(ManagedNetwork::Bridged(interface)) => info.bridged.push(BridgedSocket {
                     interface,
                     socket: entry.path(),
@@ -70,9 +99,12 @@ pub fn detect_managed_in(run_dir: &Path, dirs: &[PathBuf]) -> VmnetInfo {
         }
     }
     let homebrew = detect_in(dirs);
-    if info.shared.is_none() {
-        info.shared = homebrew.shared;
+    for s in homebrew.shared {
+        if !info.shared.iter().any(|m| m.name == s.name) {
+            info.shared.push(s);
+        }
     }
+    info.shared.sort_by(|a, b| a.name.cmp(&b.name));
     for b in homebrew.bridged {
         if !info.bridged.iter().any(|m| m.interface == b.interface) {
             info.bridged.push(b);
@@ -87,8 +119,11 @@ pub fn detect_in(dirs: &[PathBuf]) -> VmnetInfo {
     let mut info = VmnetInfo::default();
     for dir in dirs {
         let shared = dir.join(SHARED_SOCKET);
-        if info.shared.is_none() && is_socket(&shared) {
-            info.shared = Some(shared);
+        if info.shared.is_empty() && is_socket(&shared) {
+            info.shared.push(SharedSocket {
+                name: DEFAULT_SHARED.into(),
+                socket: shared,
+            });
         }
         let Ok(entries) = std::fs::read_dir(dir) else {
             continue;
@@ -127,11 +162,16 @@ pub fn valid_interface(name: &str) -> bool {
     (1..=15).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-/// The Jellybean network a vmnet card needs (`None` for a NAT card).
+/// The Jellybean network a vmnet card needs (`None` for a NAT card). A Shared card without a
+/// network name uses `default`.
 pub fn managed_network(net: &NetworkConfig) -> Option<ManagedNetwork> {
     match net.mode {
         NetworkMode::User => None,
-        NetworkMode::VmnetShared => Some(ManagedNetwork::Shared),
+        NetworkMode::VmnetShared => Some(ManagedNetwork::Shared(
+            net.shared_network
+                .clone()
+                .unwrap_or_else(|| DEFAULT_SHARED.into()),
+        )),
         NetworkMode::VmnetBridged => Some(ManagedNetwork::Bridged(
             net.bridge_interface.clone().unwrap_or_default(),
         )),
@@ -141,7 +181,8 @@ pub fn managed_network(net: &NetworkConfig) -> Option<ManagedNetwork> {
 /// How Preferences → Network names a network: `Shared network`, `Bridged to en0`.
 fn network_name(net: &ManagedNetwork) -> String {
     match net {
-        ManagedNetwork::Shared => "Shared network".into(),
+        ManagedNetwork::Shared(n) if n == DEFAULT_SHARED => "Shared network".into(),
+        ManagedNetwork::Shared(n) => format!("Shared network {n}"),
         ManagedNetwork::Bridged(i) => format!("Bridged to {i}"),
     }
 }
@@ -150,15 +191,7 @@ fn network_name(net: &ManagedNetwork) -> String {
 /// For the command-line preview; nothing is checked. `None` for the other modes.
 pub fn preview_socket(net: &NetworkConfig, info: &VmnetInfo) -> Option<PathBuf> {
     let managed = managed_network(net)?;
-    let found = match net.mode {
-        NetworkMode::VmnetShared => info.shared.clone(),
-        _ => info
-            .bridged
-            .iter()
-            .find(|b| Some(b.interface.as_str()) == net.bridge_interface.as_deref())
-            .map(|b| b.socket.clone()),
-    };
-    Some(found.unwrap_or_else(|| managed.socket()))
+    Some(info.socket_of(&managed).unwrap_or_else(|| managed.socket()))
 }
 
 /// The socket a VM in a vmnet mode connects to, checked to accept a connection now;
@@ -167,14 +200,7 @@ pub fn socket_for(net: &NetworkConfig, info: &VmnetInfo) -> Result<Option<PathBu
     let Some(managed) = managed_network(net) else {
         return Ok(None);
     };
-    let socket = match &managed {
-        ManagedNetwork::Shared => info.shared.clone(),
-        ManagedNetwork::Bridged(interface) => info
-            .bridged
-            .iter()
-            .find(|b| &b.interface == interface)
-            .map(|b| b.socket.clone()),
-    };
+    let socket = info.socket_of(&managed);
     let what = network_name(&managed);
     let Some(socket) = socket else {
         return Err(Error::InvalidConfig(format!(
@@ -251,7 +277,14 @@ mod tests {
         std::fs::write(dir.path().join("socket_vmnet.bridged.en2"), "").unwrap();
         let _bad = UnixListener::bind(dir.path().join("socket_vmnet.bridged.e-0")).unwrap();
         let info = detect_in(&[dir.path().to_path_buf()]);
-        assert_eq!(info.shared, Some(dir.path().join(SHARED_SOCKET)));
+        // Homebrew's shared service counts as the `default` shared network.
+        assert_eq!(
+            info.shared,
+            [SharedSocket {
+                name: "default".into(),
+                socket: dir.path().join(SHARED_SOCKET)
+            }]
+        );
         let ifaces: Vec<_> = info.bridged.iter().map(|b| b.interface.as_str()).collect();
         assert_eq!(ifaces, ["en0", "en1"]);
     }
@@ -260,7 +293,9 @@ mod tests {
     fn jellybean_sockets_come_first() {
         let run = tmp();
         let brew = tmp();
-        let _m_shared = UnixListener::bind(run.path().join("dev.jellybean.vmnet.shared")).unwrap();
+        let _m_shared =
+            UnixListener::bind(run.path().join("dev.jellybean.vmnet.shared.default")).unwrap();
+        let _m_lab = UnixListener::bind(run.path().join("dev.jellybean.vmnet.shared.lab")).unwrap();
         let _m_en0 =
             UnixListener::bind(run.path().join("dev.jellybean.vmnet.bridged.en0")).unwrap();
         let _other = UnixListener::bind(run.path().join("unrelated")).unwrap();
@@ -270,8 +305,31 @@ mod tests {
         let info = detect_managed_in(run.path(), &[brew.path().to_path_buf()]);
         assert_eq!(
             info.shared,
-            Some(run.path().join("dev.jellybean.vmnet.shared"))
+            [
+                SharedSocket {
+                    name: "default".into(),
+                    socket: run.path().join("dev.jellybean.vmnet.shared.default"),
+                },
+                SharedSocket {
+                    name: "lab".into(),
+                    socket: run.path().join("dev.jellybean.vmnet.shared.lab"),
+                },
+            ]
         );
+        // A Shared card picks its network by name; none is `default`.
+        let mut card = net(NetworkMode::VmnetShared, None);
+        assert_eq!(
+            preview_socket(&card, &info),
+            Some(run.path().join("dev.jellybean.vmnet.shared.default"))
+        );
+        card.shared_network = Some("lab".into());
+        assert_eq!(
+            preview_socket(&card, &info),
+            Some(run.path().join("dev.jellybean.vmnet.shared.lab"))
+        );
+        card.shared_network = Some("other".into());
+        let err = socket_for(&card, &info).unwrap_err().to_string();
+        assert!(err.contains("\"Shared network other\""), "{err}");
         assert_eq!(
             info.bridged,
             [
@@ -353,7 +411,7 @@ mod tests {
         let info = VmnetInfo::default();
         assert_eq!(
             preview_socket(&net(NetworkMode::VmnetShared, None), &info),
-            Some(PathBuf::from("/var/run/dev.jellybean.vmnet.shared"))
+            Some(PathBuf::from("/var/run/dev.jellybean.vmnet.shared.default"))
         );
         assert_eq!(
             preview_socket(&net(NetworkMode::VmnetBridged, Some("en0")), &info),

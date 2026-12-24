@@ -40,9 +40,9 @@
         </MTooltip>
       </h3>
       <span class="tab__hint">
-        NAT works without setup. The Shared network and Bridged networks need socket_vmnet, a small
-        helper that runs with administrator rights. Jellybean installs it for you; macOS asks for
-        your password once per change.
+        NAT works without setup. Shared and Bridged networks need socket_vmnet, a small helper that
+        runs with administrator rights. Jellybean installs it for you; macOS asks for your password
+        once per change.
       </span>
     </section>
 
@@ -72,9 +72,96 @@
         </div>
       </section>
 
+      <section class="prefs__section" data-test="vmnet-shared">
+        <h3 class="tab__label">Shared networks</h3>
+        <span class="tab__hint">
+          Private networks inside your Mac, each with its own subnet. Your Mac is the gateway and
+          hands out addresses from the one after it up to the DHCP end. A Shared card picks one in
+          Settings → Network.
+        </span>
+        <ul v-if="want.shared.length" class="net-list">
+          <li
+            v-for="(spec, i) in want.shared"
+            :key="i"
+            class="net-row net-row--shared"
+            :data-test="`vmnet-shared-${i}`"
+          >
+            <div class="net-shared__head">
+              <MTextInput
+                v-model="spec.name"
+                :aria-label="`Name of shared network ${i + 1}`"
+                :maxlength="20"
+                :disabled="!binaryReady || !!busy"
+                data-test="shared-name"
+              />
+              <MBadge v-if="sharedState(spec.name)" :tone="sharedState(spec.name)!.tone">
+                {{ sharedState(spec.name)!.text }}
+              </MBadge>
+              <MBadge v-else tone="neutral">New</MBadge>
+              <MIconButton
+                :label="`Remove shared network ${spec.name}`"
+                size="sm"
+                :disabled="!!busy"
+                :data-test="`shared-remove-${i}`"
+                @click="removeShared(i)"
+              >
+                <Trash2 />
+              </MIconButton>
+            </div>
+            <div class="net-shared__grid">
+              <MTextInput
+                v-model="spec.gateway"
+                label="Gateway (your Mac)"
+                placeholder="192.168.107.1"
+                :maxlength="15"
+                :disabled="!binaryReady || !!busy"
+                data-test="shared-gateway"
+              />
+              <MTextInput
+                v-model="spec.mask"
+                label="Subnet mask"
+                placeholder="255.255.255.0"
+                :maxlength="15"
+                :disabled="!binaryReady || !!busy"
+                data-test="shared-mask"
+              />
+              <MTextInput
+                v-model="spec.dhcp_end"
+                label="DHCP range ends at"
+                placeholder="192.168.107.254"
+                :maxlength="15"
+                :disabled="!binaryReady || !!busy"
+                data-test="shared-dhcp-end"
+              />
+            </div>
+            <span
+              v-if="sharedIssues[i]"
+              class="prefs__error"
+              role="alert"
+              :data-test="`shared-issue-${i}`"
+            >
+              {{ sharedIssues[i] }}
+            </span>
+            <span v-else class="tab__hint">{{ detailOf(spec) }}</span>
+          </li>
+        </ul>
+        <p v-else class="tab__hint" data-test="vmnet-no-shared">No shared networks yet.</p>
+        <div>
+          <MButton
+            size="sm"
+            :disabled="!binaryReady || !!busy || want.shared.length >= 16"
+            data-test="shared-add"
+            @click="addShared"
+          >
+            <template #icon><Plus /></template>
+            Add shared network
+          </MButton>
+        </div>
+      </section>
+
       <section class="prefs__section" aria-live="polite">
-        <h3 class="tab__label">Networks</h3>
-        <ul class="net-list" data-test="vmnet-rows">
+        <h3 class="tab__label">Bridged networks</h3>
+        <ul v-if="rows.length" class="net-list" data-test="vmnet-rows">
           <li
             v-for="row in rows"
             :key="row.key"
@@ -97,10 +184,11 @@
             </MBadge>
           </li>
         </ul>
+        <p v-else class="tab__hint">No network interfaces to bridge to.</p>
         <div class="prefs__actions">
           <MButton
             variant="primary"
-            :disabled="!changed || !!busy"
+            :disabled="!changed || hasIssues || !!busy"
             data-test="vmnet-apply"
             @click="applyWanted"
           >
@@ -153,23 +241,44 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
-import { CircleHelp, RefreshCw } from 'lucide-vue-next'
-import type { VmnetDesired } from '../../bindings'
-import { sameDesired, useNetworkStore } from '../../stores/network'
+import { CircleHelp, Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
+import type { SharedNetworkSpec, VmnetDesired } from '../../bindings'
+import { nextShared, sharedProblems } from '../../sharedNetworks'
+import {
+  copyDesired,
+  sameDesired,
+  sharedDaemon,
+  sharedDetail,
+  useNetworkStore,
+} from '../../stores/network'
 import MBadge from '../ui/MBadge.vue'
 import MButton from '../ui/MButton.vue'
 import MConfirmDialog from '../ui/MConfirmDialog.vue'
+import MIconButton from '../ui/MIconButton.vue'
+import MTextInput from '../ui/MTextInput.vue'
 import MToggle from '../ui/MToggle.vue'
 import MTooltip from '../ui/MTooltip.vue'
 
-/** Preferences → Network: the Shared network and Bridged networks, set up with one password. */
+/** Preferences → Network: shared and bridged networks, set up with one password. */
 export default defineComponent({
   name: 'NetworkPrefs',
-  components: { CircleHelp, MBadge, MButton, MConfirmDialog, MToggle, MTooltip, RefreshCw },
+  components: {
+    CircleHelp,
+    MBadge,
+    MButton,
+    MConfirmDialog,
+    MIconButton,
+    MTextInput,
+    MToggle,
+    MTooltip,
+    Plus,
+    RefreshCw,
+    Trash2,
+  },
   data() {
     return {
-      /** The switches' state; applied together so one password dialog covers every change. */
-      want: { shared: false, bridged: [] } as VmnetDesired,
+      /** The edited networks; applied together so one password dialog covers every change. */
+      want: { shared: [], bridged: [] } as VmnetDesired,
       confirmRemove: false,
     }
   },
@@ -186,6 +295,12 @@ export default defineComponent({
     ]),
     changed(): boolean {
       return !sameDesired(this.want, this.installed)
+    },
+    sharedIssues(): Record<number, string> {
+      return sharedProblems(this.want.shared)
+    },
+    hasIssues(): boolean {
+      return Object.keys(this.sharedIssues).length > 0
     },
     binaryText(): string {
       const s = this.status
@@ -212,18 +327,41 @@ export default defineComponent({
   methods: {
     ...mapActions(useNetworkStore, ['load', 'apply', 'removeAll', 'installBinary']),
     wanted(key: string): boolean {
-      return key === 'shared' ? this.want.shared : this.want.bridged.includes(key)
+      return this.want.bridged.includes(key)
     },
     setWanted(key: string, on: boolean) {
-      if (key === 'shared') this.want.shared = on
-      else if (on) this.want.bridged = [...new Set([...this.want.bridged, key])]
+      if (on) this.want.bridged = [...new Set([...this.want.bridged, key])]
       else this.want.bridged = this.want.bridged.filter((i) => i !== key)
     },
+    /** Running / Not answering for an installed network; null for a new one. */
+    sharedState(name: string): { tone: 'success' | 'warning'; text: string } | null {
+      const d = sharedDaemon(this.status, name)
+      if (!d) return null
+      return d.running
+        ? { tone: 'success', text: 'Running' }
+        : { tone: 'warning', text: 'Not answering' }
+    },
+    detailOf(spec: SharedNetworkSpec): string {
+      return sharedDetail(spec)
+    },
+    addShared() {
+      this.want.shared.push(nextShared(this.want.shared))
+    },
+    removeShared(i: number) {
+      this.want.shared.splice(i, 1)
+    },
     reset() {
-      this.want = { shared: this.installed.shared, bridged: [...this.installed.bridged] }
+      this.want = copyDesired(this.installed)
     },
     async applyWanted() {
-      await this.apply({ shared: this.want.shared, bridged: [...this.want.bridged] })
+      const want = copyDesired(this.want)
+      want.shared = want.shared.map((s) => ({
+        name: s.name.trim(),
+        gateway: s.gateway.trim(),
+        mask: s.mask.trim(),
+        dhcp_end: s.dhcp_end.trim(),
+      }))
+      await this.apply(want)
     },
     async remove() {
       this.confirmRemove = false
@@ -281,6 +419,27 @@ export default defineComponent({
 }
 .net-row + .net-row {
   border-top: 1px solid var(--border);
+}
+.net-row--shared {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.net-shared__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.net-shared__head > :first-child {
+  flex: 0 1 200px;
+}
+.net-shared__head > :last-child {
+  margin-left: auto;
+}
+.net-shared__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
 }
 .net-row--off .net-row__title {
   color: var(--text-muted);
