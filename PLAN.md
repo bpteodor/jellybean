@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M10** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M10.3.3 |
+| Last completed subtask | M10.3.4 |
 | Last updated | 2026-12-24 |
 
 ### Milestone overview
@@ -871,7 +871,7 @@ another device on the LAN can ping. Restart the Mac: the networks are still ther
 - [x] **M10.3.3** Service plan (pure)
   From a desired set (Shared on/off, bridged interfaces) build the launchd plists and the
   install/uninstall script; argument vectors only, validated interface names; tests.
-- [ ] **M10.3.4** Status & detection
+- [x] **M10.3.4** Status & detection
   Which Jellybean daemons are installed and answering, socket_vmnet found in Homebrew and its
   version; `vmnet::detect` prefers Jellybean's sockets, still accepts Homebrew's.
 - [ ] **M10.3.5** Commands
@@ -1133,3 +1133,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-24 · M10.3.1 · docs/decisions/vmnet-service.md: root-owned binary copy, dev.jellybean.vmnet.* LaunchDaemons and /var/run sockets, osascript admin prompt with script as argv, shared gateway 192.168.107.1, status without root via vmnet_copy_shared_interface_list
 2026-12-24 · M10.3.2 · host::interfaces: vmnet_copy_shared_interface_list via FFI (no root), hardware port names from networksetup, IPv4 from ifconfig; bridgeable first, then unplugged en* ports; parser tests on recorded output
 2026-12-24 · M10.3.3 · host::vmnet_service: VmnetDesired → launchd plists (plutil-linted) and one sh script (copy binary, bootout/remove unwanted, write+bootstrap wanted with retry, Remove all); sh_quote, osascript argv, cancel detection; tests incl. sh -n and a sandboxed run of the cleanup loop
+2026-12-24 · M10.3.4 · vmnet_service::status(): installed daemons from dev.jellybean.vmnet.*.plist + live socket check, versions of the root copy and Homebrew socket_vmnet, brew path, bridgeable interfaces; vmnet::detect prefers /var/run/dev.jellybean.vmnet.* and falls back to Homebrew sockets

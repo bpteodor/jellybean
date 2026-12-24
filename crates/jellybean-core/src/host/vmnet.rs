@@ -1,5 +1,7 @@
 //! socket_vmnet: the root daemon that gives guests vmnet "shared" or "bridged" networking
-//! (see `docs/research/vmnet.md`). Jellybean never runs it; it only looks for its sockets.
+//! (see `docs/research/vmnet.md`). This module finds its sockets: first those of Jellybean's own
+//! daemons (installed from Preferences → Network, see [`super::vmnet_service`]), then those of a
+//! Homebrew service set up by hand.
 
 use std::path::{Path, PathBuf};
 
@@ -49,6 +51,40 @@ fn is_socket(path: &Path) -> bool {
     }
 }
 
+/// Looks for the sockets of Jellybean's daemons in `run_dir`, then for socket_vmnet's in `dirs`
+/// (the first socket found wins per network).
+pub fn detect_managed_in(run_dir: &Path, dirs: &[PathBuf]) -> VmnetInfo {
+    use super::vmnet_service::ManagedNetwork;
+    let mut info = VmnetInfo::default();
+    if let Ok(entries) = std::fs::read_dir(run_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !is_socket(&entry.path()) {
+                continue;
+            }
+            match ManagedNetwork::from_label(&name) {
+                Some(ManagedNetwork::Shared) => info.shared = Some(entry.path()),
+                Some(ManagedNetwork::Bridged(interface)) => info.bridged.push(BridgedSocket {
+                    interface,
+                    socket: entry.path(),
+                }),
+                None => {}
+            }
+        }
+    }
+    let homebrew = detect_in(dirs);
+    if info.shared.is_none() {
+        info.shared = homebrew.shared;
+    }
+    for b in homebrew.bridged {
+        if !info.bridged.iter().any(|m| m.interface == b.interface) {
+            info.bridged.push(b);
+        }
+    }
+    info.bridged.sort_by(|a, b| a.interface.cmp(&b.interface));
+    info
+}
+
 /// Looks for socket_vmnet's sockets in `dirs` (the first directory that has one wins per mode).
 pub fn detect_in(dirs: &[PathBuf]) -> VmnetInfo {
     let mut info = VmnetInfo::default();
@@ -81,9 +117,12 @@ pub fn detect_in(dirs: &[PathBuf]) -> VmnetInfo {
     info
 }
 
-/// [`detect_in`] the standard Homebrew directories.
+/// Jellybean's sockets, then Homebrew's.
 pub fn detect() -> VmnetInfo {
-    detect_in(&SOCKET_DIRS.map(PathBuf::from))
+    detect_managed_in(
+        Path::new(super::vmnet_service::RUN_DIR),
+        &SOCKET_DIRS.map(PathBuf::from),
+    )
 }
 
 /// A host interface name as macOS uses them (`en0`, `bridge100`): 1–15 letters and digits.
@@ -227,6 +266,37 @@ mod tests {
         assert_eq!(info.shared, Some(dir.path().join(SHARED_SOCKET)));
         let ifaces: Vec<_> = info.bridged.iter().map(|b| b.interface.as_str()).collect();
         assert_eq!(ifaces, ["en0", "en1"]);
+    }
+
+    #[test]
+    fn jellybean_sockets_come_first() {
+        let run = tmp();
+        let brew = tmp();
+        let _m_shared = UnixListener::bind(run.path().join("dev.jellybean.vmnet.shared")).unwrap();
+        let _m_en0 =
+            UnixListener::bind(run.path().join("dev.jellybean.vmnet.bridged.en0")).unwrap();
+        let _other = UnixListener::bind(run.path().join("unrelated")).unwrap();
+        let _b_shared = UnixListener::bind(brew.path().join(SHARED_SOCKET)).unwrap();
+        let _b_en0 = UnixListener::bind(brew.path().join("socket_vmnet.bridged.en0")).unwrap();
+        let _b_en1 = UnixListener::bind(brew.path().join("socket_vmnet.bridged.en1")).unwrap();
+        let info = detect_managed_in(run.path(), &[brew.path().to_path_buf()]);
+        assert_eq!(
+            info.shared,
+            Some(run.path().join("dev.jellybean.vmnet.shared"))
+        );
+        assert_eq!(
+            info.bridged,
+            [
+                BridgedSocket {
+                    interface: "en0".into(),
+                    socket: run.path().join("dev.jellybean.vmnet.bridged.en0"),
+                },
+                BridgedSocket {
+                    interface: "en1".into(),
+                    socket: brew.path().join("socket_vmnet.bridged.en1"),
+                },
+            ]
+        );
     }
 
     #[test]

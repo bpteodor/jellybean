@@ -1,6 +1,7 @@
 //! Jellybean's own socket_vmnet daemons: what to install so Shared (vmnet) and Bridged networks
-//! work without Terminal commands. Everything here is pure: it builds the launchd plists and
-//! the one script that runs with administrator rights. See `docs/decisions/vmnet-service.md`.
+//! work without Terminal commands. It builds the launchd plists and the one script that runs
+//! with administrator rights (pure), and reads what is installed now without root ([`status`]).
+//! See `docs/decisions/vmnet-service.md`.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -279,6 +280,142 @@ pub fn is_cancelled(stderr: &str) -> bool {
     stderr.contains("(-128)") || stderr.contains("User canceled")
 }
 
+/// Where Homebrew links socket_vmnet: Apple Silicon first, then Intel.
+pub const HOMEBREW_BINARIES: [&str; 2] = [
+    "/opt/homebrew/opt/socket_vmnet/bin/socket_vmnet",
+    "/usr/local/opt/socket_vmnet/bin/socket_vmnet",
+];
+/// Where `brew` lives: Apple Silicon first, then Intel.
+pub const BREW_BINARIES: [&str; 2] = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"];
+
+/// One of Jellybean's daemons as installed now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct ManagedDaemon {
+    pub label: String,
+    /// `None` for the shared network; the interface for a bridged one.
+    pub interface: Option<String>,
+    pub socket: PathBuf,
+    /// Its socket accepts a connection now.
+    pub running: bool,
+}
+
+/// What Preferences → Network shows: the daemons, socket_vmnet, and what can be bridged.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct VmnetServiceStatus {
+    /// vmnet exists here (macOS).
+    pub supported: bool,
+    /// Jellybean's daemons, Shared first, then bridged ones by interface.
+    pub daemons: Vec<ManagedDaemon>,
+    /// The version of the copy that runs as root, when it is installed.
+    pub installed_version: Option<String>,
+    /// socket_vmnet from Homebrew (the file a new install copies), resolved to its real path.
+    pub homebrew_binary: Option<PathBuf>,
+    pub homebrew_version: Option<String>,
+    /// `brew`, to install socket_vmnet with when it is missing.
+    pub brew: Option<PathBuf>,
+    /// Host interfaces to offer for bridging, bridgeable first.
+    pub interfaces: Vec<super::HostInterface>,
+}
+
+impl VmnetServiceStatus {
+    /// What is installed now, as a [`VmnetDesired`] (the starting point for a change).
+    pub fn desired(&self) -> VmnetDesired {
+        VmnetDesired {
+            shared: self.daemons.iter().any(|d| d.interface.is_none()),
+            bridged: self
+                .daemons
+                .iter()
+                .filter_map(|d| d.interface.clone())
+                .collect(),
+        }
+    }
+}
+
+/// The daemons whose plists are in `launchd_dir`, each checked for a live socket in `run_dir`.
+pub fn installed_in(launchd_dir: &Path, run_dir: &Path) -> Vec<ManagedDaemon> {
+    let mut nets: Vec<ManagedNetwork> = std::fs::read_dir(launchd_dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            ManagedNetwork::from_label(name.strip_suffix(".plist")?)
+        })
+        .collect();
+    nets.sort();
+    nets.into_iter()
+        .map(|n| {
+            let socket = run_dir.join(n.label());
+            ManagedDaemon {
+                label: n.label(),
+                interface: match &n {
+                    ManagedNetwork::Shared => None,
+                    ManagedNetwork::Bridged(i) => Some(i.clone()),
+                },
+                running: accepts(&socket),
+                socket,
+            }
+        })
+        .collect()
+}
+
+fn accepts(socket: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        std::os::unix::net::UnixStream::connect(socket).is_ok()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = socket;
+        false
+    }
+}
+
+/// `socket_vmnet --version` prints just the version (`1.2.2`).
+fn version_of(binary: &Path) -> Option<String> {
+    let out = super::run::run_capture::<&str>(binary, &["--version"]).ok()?;
+    let v = out
+        .lines()
+        .next()?
+        .trim()
+        .trim_start_matches("socket_vmnet version ");
+    (!v.is_empty()).then(|| v.to_owned())
+}
+
+fn first_file(candidates: &[&str]) -> Option<PathBuf> {
+    candidates
+        .iter()
+        .map(Path::new)
+        .find(|p| p.is_file())
+        .and_then(|p| std::fs::canonicalize(p).ok())
+}
+
+/// Reads the state of the service on this Mac. Needs no root; runs a few small programs.
+pub fn status() -> VmnetServiceStatus {
+    let supported = cfg!(target_os = "macos");
+    let installed = installed_binary();
+    let homebrew_binary = first_file(&HOMEBREW_BINARIES);
+    VmnetServiceStatus {
+        supported,
+        daemons: installed_in(Path::new(LAUNCHD_DIR), Path::new(RUN_DIR)),
+        installed_version: installed
+            .is_file()
+            .then(|| version_of(&installed))
+            .flatten(),
+        homebrew_version: homebrew_binary.as_deref().and_then(version_of),
+        homebrew_binary,
+        brew: BREW_BINARIES
+            .iter()
+            .map(PathBuf::from)
+            .find(|p| p.is_file()),
+        interfaces: if supported {
+            super::interfaces::detect()
+        } else {
+            Vec::new()
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -493,5 +630,62 @@ mod tests {
         assert!(args[3].contains("with administrator privileges"));
         assert!(is_cancelled("execution error: User canceled. (-128)"));
         assert!(!is_cancelled("execution error: something else (1)"));
+    }
+
+    #[test]
+    fn installed_daemons_come_from_the_plist_names() {
+        use std::os::unix::net::UnixListener;
+        let launchd = tempfile::tempdir().unwrap();
+        let run = tempfile::Builder::new()
+            .prefix("jbr")
+            .tempdir_in("/tmp")
+            .unwrap();
+        for name in [
+            "dev.jellybean.vmnet.bridged.en0.plist",
+            "dev.jellybean.vmnet.shared.plist",
+            "dev.jellybean.vmnet.bridged.bad-name.plist",
+            "homebrew.mxcl.socket_vmnet.plist",
+        ] {
+            std::fs::write(launchd.path().join(name), "").unwrap();
+        }
+        let _l = UnixListener::bind(run.path().join("dev.jellybean.vmnet.shared")).unwrap();
+        let got = installed_in(launchd.path(), run.path());
+        assert_eq!(
+            got,
+            [
+                ManagedDaemon {
+                    label: "dev.jellybean.vmnet.shared".into(),
+                    interface: None,
+                    socket: run.path().join("dev.jellybean.vmnet.shared"),
+                    running: true,
+                },
+                ManagedDaemon {
+                    label: "dev.jellybean.vmnet.bridged.en0".into(),
+                    interface: Some("en0".into()),
+                    socket: run.path().join("dev.jellybean.vmnet.bridged.en0"),
+                    running: false,
+                },
+            ]
+        );
+        let status = VmnetServiceStatus {
+            supported: true,
+            daemons: got,
+            installed_version: None,
+            homebrew_binary: None,
+            homebrew_version: None,
+            brew: None,
+            interfaces: vec![],
+        };
+        assert_eq!(status.desired(), desired(true, &["en0"]));
+        assert!(installed_in(Path::new("/nonexistent"), run.path()).is_empty());
+    }
+
+    #[test]
+    fn real_status_runs() {
+        let s = status();
+        assert_eq!(s.supported, cfg!(target_os = "macos"));
+        if let Some(v) = &s.homebrew_version {
+            assert!(v.chars().next().unwrap().is_ascii_digit(), "{v}");
+        }
     }
 }
