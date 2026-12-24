@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M10** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M10.3.1 |
+| Last completed subtask | M10.3.2 |
 | Last updated | 2026-12-24 |
 
 ### Milestone overview
@@ -865,7 +865,7 @@ another device on the LAN can ping. Restart the Mac: the networks are still ther
 - [x] **M10.3.1** Design doc
   `docs/decisions/vmnet-service.md`: file layout (root-owned binary copy, Jellybean's own
   LaunchDaemons, socket paths), the privileged step, uninstall, security notes.
-- [ ] **M10.3.2** Host interfaces
+- [x] **M10.3.2** Host interfaces
   List bridgeable interfaces with friendly names (Wi‑Fi, Ethernet, Thunderbolt…) and whether
   they're up; tests on recorded `networksetup` / `ifconfig` output.
 - [ ] **M10.3.3** Service plan (pure)
@@ -1131,3 +1131,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-24 · M10.2.1 · Settings → Network lists cards (NetworkCardEditor): Add network card / remove, mode, model, MAC, bridged interface, forwards per card; inline MAC and cross-card port checks; mode labels NAT / Shared (vmnet) / Bridged
 2026-12-24 · M10.2.2 · spec grid shows every card (`NAT, Bridged (en0)`) and the forwards of all NAT cards; test and e2e fixtures moved to `networks`; wizard needed no change (presets have one card)
 2026-12-24 · M10.3.1 · docs/decisions/vmnet-service.md: root-owned binary copy, dev.jellybean.vmnet.* LaunchDaemons and /var/run sockets, osascript admin prompt with script as argv, shared gateway 192.168.107.1, status without root via vmnet_copy_shared_interface_list
+2026-12-24 · M10.3.2 · host::interfaces: vmnet_copy_shared_interface_list via FFI (no root), hardware port names from networksetup, IPv4 from ifconfig; bridgeable first, then unplugged en* ports; parser tests on recorded output
