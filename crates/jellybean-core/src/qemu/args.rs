@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use super::AccelChoice;
 use crate::config::{
     Drive, DriveInterface, DriveKind, Firmware, NetworkConfig, NetworkMode, Protocol,
+    DEFAULT_KEYBOARD_LAYOUT,
 };
 use crate::host::{FirmwareInfo, FirmwareRole};
 use crate::library::EFI_VARS_FILE;
@@ -430,6 +431,12 @@ fn display(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext, buses: &mut Buses) 
             ports.websocket
         ),
     );
+    // The guest's layout, for keys sent as characters (keysyms): QEMU turns each into the
+    // keys that type it on that layout. Keys sent as scancodes ignore it.
+    let layout = vm.display.keyboard_layout.trim();
+    if !layout.is_empty() && layout != DEFAULT_KEYBOARD_LAYOUT {
+        a.opt("-k", escape_opt(layout));
+    }
     // Clipboard sharing: QEMU's own vdagent on the SPICE agent port. A guest running
     // spice-vdagent then shares text with the VNC client (the console window).
     a.opt(
@@ -1177,6 +1184,19 @@ pub(crate) mod tests {
         headless.display.vnc = false;
         let args = build_args(&headless, &ctx(Accel::Hvf)).unwrap();
         assert_eq!(all(&args, "-chardev").len(), 1, "only the serial port");
+    }
+
+    #[test]
+    fn keyboard_layout_goes_to_qemu_unless_default() {
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        assert!(!args.contains(&"-k".to_owned()), "en-us is QEMU's default");
+        v.display.keyboard_layout = "de-ch".into();
+        let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        assert_eq!(value(&args, "-k"), "de-ch");
+        v.display.vnc = false;
+        let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
+        assert!(!args.contains(&"-k".to_owned()), "no screen, no layout");
     }
 
     #[test]

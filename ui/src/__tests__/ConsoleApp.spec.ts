@@ -36,6 +36,7 @@ vi.mock('@novnc/novnc', () => ({
     }
     disconnect() {}
     focus() {}
+    sendKey() {}
   },
 }))
 vi.mock('../bindings', () => ({

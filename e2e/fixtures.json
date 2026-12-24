@@ -126,7 +126,9 @@
       "arch": "aarch64",
       "display": {
         "device": "virtio-gpu-pci",
-        "vnc": true
+        "vnc": true,
+        "keyboard_layout": "en-us",
+        "keyboard_input": "physical"
       },
       "drives": [
         {
@@ -176,7 +178,9 @@
       "arch": "aarch64",
       "display": {
         "device": "virtio-gpu-pci",
-        "vnc": true
+        "vnc": true,
+        "keyboard_layout": "en-us",
+        "keyboard_input": "physical"
       },
       "drives": [
         {
@@ -226,7 +230,9 @@
       "arch": "aarch64",
       "display": {
         "device": "ramfb",
-        "vnc": true
+        "vnc": true,
+        "keyboard_layout": "en-us",
+        "keyboard_input": "physical"
       },
       "drives": [
         {
@@ -276,7 +282,9 @@
       "arch": "x86_64",
       "display": {
         "device": "virtio-vga",
-        "vnc": true
+        "vnc": true,
+        "keyboard_layout": "en-us",
+        "keyboard_input": "physical"
       },
       "drives": [
         {
@@ -326,7 +334,9 @@
       "arch": "x86_64",
       "display": {
         "device": "VGA",
-        "vnc": true
+        "vnc": true,
+        "keyboard_layout": "en-us",
+        "keyboard_input": "physical"
       },
       "drives": [
         {
@@ -376,7 +386,9 @@
       "arch": "x86_64",
       "display": {
         "device": "VGA",
-        "vnc": true
+        "vnc": true,
+        "keyboard_layout": "en-us",
+        "keyboard_input": "physical"
       },
       "drives": [
         {

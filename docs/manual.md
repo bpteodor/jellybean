@@ -143,7 +143,7 @@ resets its display.
 | Power | Shut Down, Reset, Force Stop… |
 | Pause / Resume | Freeze and continue |
 | ⌃⌥⌦ | Send Ctrl+Alt+Del |
-| Keyboard | **Send keys** the Mac would catch: Ctrl+Alt+Backspace, Ctrl+Alt+F1…F7, Alt+Tab, Alt+F4, Windows key, Print Screen |
+| Keyboard | **Type Clipboard** (types the Mac clipboard's text as key presses), and **send keys** the Mac would catch: Ctrl+Alt+Backspace, Ctrl+Alt+F1…F7, Alt+Tab, Alt+F4, Windows key, Print Screen |
 | Disc | Choose Disc Image… / Eject, per CD drive |
 | Camera | Save a screenshot as PNG |
 | Pointer | Capture mouse (release with **⌃⌥**) |
@@ -152,8 +152,18 @@ resets its display.
 - **Fit to window** scales the screen; Linux guests with the VirtIO GPU (the default) also change
   resolution to match the window.
 - **Mouse** works without capture (USB tablet). Capture only for guests that need it.
-- **Keyboard** sends physical keys: set the guest's layout to match yours (Alpine:
-  `setup-keymap us us`). ⌘ is the guest's Super/Windows key.
+- **Keyboard** — how keys reach the guest is set in **Settings → Display → Keyboard**:
+  - **Physical keys** (default): keys go by position and the guest's own layout decides the
+    character. Set the guest's layout to match your Mac's (Alpine: `setup-keymap de de`).
+  - **Characters**: you get the character you typed on the Mac, even when the guest uses a
+    different layout. Set **Guest keyboard layout** to the layout set inside the guest; Option
+    acts as AltGr. Dead keys (accents typed in two steps) may not work: type the accented
+    letter directly or use Physical keys.
+
+  ⌘ is the guest's Super/Windows key in both modes.
+- **Type Clipboard** types text where the clipboard can't go (installers, text consoles,
+  guests without an agent). It uses **Guest keyboard layout**, so set that to the guest's
+  layout. Up to 10,000 characters.
 - **Clipboard** (text only) needs the SPICE agent in the guest, then log out and in again:
   ```sh
   sudo apt install spice-vdagent     # Debian / Ubuntu
@@ -174,7 +184,7 @@ The VM must be stopped to change anything except Notes.
 | **System** | Cores, memory, **Acceleration** (Automatic / Hypervisor only / Always emulate), machine type, CPU model |
 | **Boot** | UEFI or BIOS (x86), **Secure Boot**, **TPM 2.0** (needs `swtpm`), boot order (drag) |
 | **Drives** | Interface and size per drive; Choose ISO / Eject; **New disk…**, **Resize…** (grow only), add or remove drives. Disk changes apply at once |
-| **Display** | Display device, and **Screen over VNC** (off = headless) |
+| **Display** | Display device, **Screen over VNC** (off = headless), and **Keyboard**: Physical keys or Characters, and the guest's keyboard layout |
 | **Network** | Up to 8 cards; see [Networking](#networking) |
 | **Sharing** | Shared folders and the commands to mount them |
 | **Advanced** | The exact QEMU command line, with **Copy** |

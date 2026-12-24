@@ -14,6 +14,71 @@ pub struct DisplayConfig {
     pub device: String,
     /// Expose the screen over VNC (needed for the console in M5). Off = headless.
     pub vnc: bool,
+    /// The guest's keyboard layout, as a QEMU keymap name (`en-us`, `de`, `fr`, …; see
+    /// [`KEYBOARD_LAYOUTS`]). QEMU uses it to turn typed characters into keys.
+    #[serde(default = "default_keyboard_layout")]
+    pub keyboard_layout: String,
+    /// What the console sends for each key press.
+    #[serde(default)]
+    pub keyboard_input: KeyboardInput,
+}
+
+/// What the console sends to the guest for a key press.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyboardInput {
+    /// The key's position (scancode): the guest's own layout decides the character. Best
+    /// when the guest's layout matches the Mac's.
+    #[default]
+    Physical,
+    /// The character typed on the Mac; QEMU picks the keys that make it on
+    /// `keyboard_layout`. For a guest whose layout differs from the Mac's.
+    Characters,
+}
+
+/// The keymaps QEMU ships (`share/qemu/keymaps`), as `(name, label)`.
+pub const KEYBOARD_LAYOUTS: &[(&str, &str)] = &[
+    ("ar", "Arabic"),
+    ("bepo", "French (BÉPO)"),
+    ("cz", "Czech"),
+    ("da", "Danish"),
+    ("de", "German"),
+    ("de-ch", "German (Switzerland)"),
+    ("en-gb", "English (UK)"),
+    ("en-us", "English (US)"),
+    ("es", "Spanish"),
+    ("et", "Estonian"),
+    ("fi", "Finnish"),
+    ("fo", "Faroese"),
+    ("fr", "French"),
+    ("fr-be", "French (Belgium)"),
+    ("fr-ca", "French (Canada)"),
+    ("fr-ch", "French (Switzerland)"),
+    ("hr", "Croatian"),
+    ("hu", "Hungarian"),
+    ("is", "Icelandic"),
+    ("it", "Italian"),
+    ("ja", "Japanese"),
+    ("lt", "Lithuanian"),
+    ("lv", "Latvian"),
+    ("mk", "Macedonian"),
+    ("nl", "Dutch"),
+    ("no", "Norwegian"),
+    ("pl", "Polish"),
+    ("pt", "Portuguese"),
+    ("pt-br", "Portuguese (Brazil)"),
+    ("ru", "Russian"),
+    ("sl", "Slovenian"),
+    ("sv", "Swedish"),
+    ("th", "Thai"),
+    ("tr", "Turkish"),
+];
+
+/// QEMU's own default keymap.
+pub const DEFAULT_KEYBOARD_LAYOUT: &str = "en-us";
+
+fn default_keyboard_layout() -> String {
+    DEFAULT_KEYBOARD_LAYOUT.to_string()
 }
 
 impl DisplayConfig {
@@ -25,6 +90,8 @@ impl DisplayConfig {
         DisplayConfig {
             device: device.to_string(),
             vnc: true,
+            keyboard_layout: default_keyboard_layout(),
+            keyboard_input: KeyboardInput::Physical,
         }
     }
 }

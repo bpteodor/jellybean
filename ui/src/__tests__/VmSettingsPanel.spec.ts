@@ -62,7 +62,12 @@ function config(name = 'Alpine') {
       { id: 'disk0', kind: 'disk', interface: 'virtio', path: 'disks/disk0.qcow2' },
       { id: 'cd0', kind: 'cdrom', interface: 'sata', path: '/Users/me/alpine.iso' },
     ],
-    display: { device: 'virtio-vga', vnc: false },
+    display: {
+      device: 'virtio-vga',
+      vnc: false,
+      keyboard_layout: 'en-us',
+      keyboard_input: 'physical',
+    },
     networks: [
       {
         mode: 'user',
@@ -280,6 +285,24 @@ describe('settings panel', () => {
     await flushPromises()
     expect(commands.setVmNotes).toHaveBeenCalledWith('a', 'busy compiling')
     expect(commands.updateVm).not.toHaveBeenCalled()
+  })
+
+  it('sets the keyboard input and the guest layout', async () => {
+    commands.updateVm.mockImplementation(async (c) => entry(c))
+    await mountPanel()
+    await openTab('Display')
+    const layout = field('[data-test="set-keyboard-layout"]') as unknown as HTMLSelectElement
+    expect(layout.selectedOptions[0]?.textContent?.trim()).toBe('English (US)')
+    const german = [...layout.options].findIndex((o) => o.textContent?.trim() === 'German')
+    setValue('[data-test="set-keyboard-layout"]', String(german))
+    setValue('[data-test="set-keyboard-input"]', '1')
+    await flushPromises()
+    expect(document.body.textContent).toContain('whatever the guest’s layout')
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    const saved = commands.updateVm.mock.calls[0]![0]
+    expect(saved.display.keyboard_layout).toBe('de')
+    expect(saved.display.keyboard_input).toBe('characters')
   })
 
   it('sets the firmware and the boot order', async () => {

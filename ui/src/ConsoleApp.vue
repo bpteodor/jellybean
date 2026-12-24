@@ -50,6 +50,7 @@
         @ctrl-alt-del="sendCtrlAltDel"
         @capture="captureMouse"
         @send-keys="sendKeys"
+        @type-clipboard="typeClipboard"
       />
     </header>
 
@@ -75,6 +76,7 @@
             :url="screenUrl"
             :password="access.password"
             :scale="scale"
+            :keyboard-input="config.display.keyboard_input ?? 'physical'"
             @auth-failed="onAuthFailed"
             @status="vncStatus = $event"
             @captured="captured = $event"
@@ -336,6 +338,9 @@ export default defineComponent({
     },
     sendKeys(keys: Key[]) {
       ;(this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.sendKeys(keys)
+    },
+    typeClipboard() {
+      void (this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.typeClipboard()
     },
     sendCtrlAltDel() {
       ;(this.$refs.vnc as InstanceType<typeof VncConsole> | undefined)?.sendCtrlAltDel()

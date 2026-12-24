@@ -255,6 +255,8 @@ export default defineComponent({
     capture: () => true,
     /** Send this key combination to the guest. */
     sendKeys: (keys: Key[]) => Array.isArray(keys),
+    /** Type the Mac clipboard's text as key presses. */
+    typeClipboard: () => true,
   },
   data() {
     return {
@@ -276,7 +278,11 @@ export default defineComponent({
         : 'Guest resolution'
     },
     keyItems(): MenuItem[] {
-      return KEY_COMBOS.map((c) => ({ id: c.id, label: c.label }))
+      return [
+        { id: 'type-clipboard', label: 'Type Clipboard' },
+        { id: 'sep-type', separator: true },
+        ...KEY_COMBOS.map((c) => ({ id: c.id, label: c.label })),
+      ]
     },
     powerItems(): MenuItem[] {
       return powerMenuItems(this.state)
@@ -323,6 +329,10 @@ export default defineComponent({
     },
     onKeys(id: string) {
       this.keysOpen = false
+      if (id === 'type-clipboard') {
+        this.$emit('typeClipboard')
+        return
+      }
       const combo = KEY_COMBOS.find((c) => c.id === id)
       if (combo) this.$emit('sendKeys', combo.keys)
     },

@@ -40,7 +40,9 @@ expression: "stable(arch, os)"
   ],
   "display": {
     "device": "ramfb",
-    "vnc": true
+    "vnc": true,
+    "keyboard_layout": "en-us",
+    "keyboard_input": "physical"
   },
   "networks": [
     {

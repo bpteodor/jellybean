@@ -201,6 +201,16 @@ describe('console toolbar', () => {
     w.unmount()
   })
 
+  it('asks to type the clipboard from the keys menu', async () => {
+    const w = mountBar()
+    await w.find('[data-test="send-keys"]').trigger('click')
+    byTest('menu-type-clipboard').click()
+    await flushPromises()
+    expect(w.emitted('typeClipboard')).toHaveLength(1)
+    expect(w.emitted('sendKeys')).toBeUndefined()
+    w.unmount()
+  })
+
   it('shows the guest resolution when known', async () => {
     const w = mountBar()
     expect(w.find('[data-test="resolution"]').exists()).toBe(false)

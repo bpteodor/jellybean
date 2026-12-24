@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M10** |
 | Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M10.fix.2 |
+| Last completed subtask | M5.3.3 |
 | Last updated | 2026-12-24 |
 
 ### Milestone overview
@@ -557,13 +557,10 @@ Goal: see and use the guest screen in an app window.
   Absolute pointer via `usb-tablet` by default; capture mode with a release shortcut (⌃⌥) shown in the toolbar.
 - [x] **M5.3.2** Keyboard
   Map browser key codes to QEMU keys; send-keys menu for combos the host would catch (⌘Tab, Ctrl+Alt+Fn).
-- [~] **M5.3.3** Keyboard layout
+- [x] **M5.3.3** Keyboard layout
   Setting for guest keyboard layout; test German and US layouts on Linux.
-  BLOCKED: a per-VM layout needs a new `VmConfig` field in `crates/jellybean-core/src/config/`, which this
-  session's permission check won't let me read or edit. Research also says it would change nothing:
-  noVNC sends physical keys as QEMU extended key events (scancodes), so the guest's own keymap decides
-  the layout (Alpine: `setup-keymap de de`; Debian: the installer's keyboard step). QEMU's `-k` only
-  affects clients that send keysyms. Raise at M5 review.
+  NOTE: done on user request after M10 (2026-12-24): `[display] keyboard_layout` (QEMU `-k`) and
+  `keyboard_input` (physical scancodes / characters as keysyms), plus Type Clipboard in Send keys.
 
 ### M5.4 Screen extras
 - [x] **M5.4.1** Thumbnails
@@ -1156,3 +1153,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-24 · M10.fix.4 · VM header band 210–240 → 189–216 px (−10 %); the "● Stopped · detail" line under the name removed (the terminal line shows the same)
 2026-12-24 · M10.fix.2 · several shared networks (name, gateway, mask, DHCP end; one daemon `dev.jellybean.vmnet.shared.<name>` each, settings read back from the plist, subnets checked in Rust and the UI); a Shared card picks its network (`shared_network`, none = default)
 2026-12-24 · M10 COMPLETE · review fixes done, back to review
+2026-12-24 · M5.3.3 · keyboard layouts (user request): `[display] keyboard_layout` (QEMU keymap, `-k` unless en-us, checked against QEMU's 34 keymaps) and `keyboard_input` (physical = scancodes, characters = keysyms with ⌘ kept as Super); Settings → Display → Keyboard; Type Clipboard in Send keys types text through the layout; tests

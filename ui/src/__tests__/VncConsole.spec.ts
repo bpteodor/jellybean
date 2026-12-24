@@ -11,7 +11,9 @@ interface FakeRfb extends EventTarget {
   disconnected: boolean
   disconnect(): void
   sendCredentials: ReturnType<typeof vi.fn>
-  sendKey: ReturnType<typeof vi.fn>
+  /** What reached the wire: noVNC's own sendKey, under the console's routing. */
+  sent: ReturnType<typeof vi.fn>
+  sendKey(keysym: number, code: string | null, down?: boolean): void
   focus: ReturnType<typeof vi.fn>
   clipboardPasteFrom: ReturnType<typeof vi.fn>
   fire(name: string, detail?: unknown): void
@@ -26,7 +28,10 @@ vi.mock('@novnc/novnc', () => ({
     background = ''
     disconnected = false
     sendCredentials = vi.fn()
-    sendKey = vi.fn()
+    sent = vi.fn()
+    sendKey(keysym: number, code: string | null, down?: boolean) {
+      this.sent(keysym, code, down)
+    }
     focus = vi.fn()
     clipboardPasteFrom = vi.fn()
     constructor(target: HTMLElement, url: string, options: unknown) {
@@ -137,11 +142,43 @@ describe('VncConsole', () => {
       { keysym: 0xffe9, code: 'AltLeft' },
       { keysym: 0xff09, code: 'Tab' },
     ])
-    expect(last().sendKey.mock.calls).toEqual([
+    expect(last().sent.mock.calls).toEqual([
       [0xffe9, 'AltLeft', true],
       [0xff09, 'Tab', true],
       [0xff09, 'Tab', false],
       [0xffe9, 'AltLeft', false],
+    ])
+  })
+
+  it('sends typed keys as scancodes, or as characters when set', async () => {
+    const w = mountVnc()
+    last().sendKey(0x79, 'KeyY', true) // what noVNC's keyboard handler calls
+    expect(last().sent).toHaveBeenLastCalledWith(0x79, 'KeyY', true)
+    await w.setProps({ keyboardInput: 'characters' })
+    last().sendKey(0x79, 'KeyY', true)
+    expect(last().sent).toHaveBeenLastCalledWith(0x79, null, true)
+    last().sendKey(0xffe9, 'MetaLeft', true) // noVNC's ⌘ as Alt: stays Super
+    expect(last().sent).toHaveBeenLastCalledWith(0xffeb, null, true)
+    // Key combos from the toolbar stay physical.
+    w.vm.sendKeys([{ keysym: 0xff09, code: 'Tab' }])
+    expect(last().sent).toHaveBeenLastCalledWith(0xff09, 'Tab', false)
+  })
+
+  it('types the clipboard as characters', async () => {
+    vi.useRealTimers()
+    clip.readText.mockResolvedValue('Hi\n')
+    const w = mountVnc()
+    last().fire('connect')
+    await flushPromises()
+    last().sent.mockClear()
+    await w.vm.typeClipboard()
+    expect(last().sent.mock.calls).toEqual([
+      [0x48, null, true],
+      [0x48, null, false],
+      [0x69, null, true],
+      [0x69, null, false],
+      [0xff0d, null, true],
+      [0xff0d, null, false],
     ])
   })
 

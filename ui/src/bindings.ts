@@ -424,11 +424,36 @@ export type DiskSource =
 { kind: "none" };
 
 /**  The `[display]` section. */
-export type DisplayConfig = {
+export type DisplayConfig = DisplayConfig_Serialize | DisplayConfig_Deserialize;
+
+/**  The `[display]` section. */
+export type DisplayConfig_Deserialize = {
 	/**  QEMU display device, e.g. `virtio-gpu-pci`, `virtio-vga` or `ramfb`. */
 	device: string,
 	/**  Expose the screen over VNC (needed for the console in M5). Off = headless. */
 	vnc: boolean,
+	/**
+	 *  The guest's keyboard layout, as a QEMU keymap name (`en-us`, `de`, `fr`, …; see
+	 *  [`KEYBOARD_LAYOUTS`]). QEMU uses it to turn typed characters into keys.
+	 */
+	keyboard_layout?: string,
+	/**  What the console sends for each key press. */
+	keyboard_input?: KeyboardInput,
+};
+
+/**  The `[display]` section. */
+export type DisplayConfig_Serialize = {
+	/**  QEMU display device, e.g. `virtio-gpu-pci`, `virtio-vga` or `ramfb`. */
+	device: string,
+	/**  Expose the screen over VNC (needed for the console in M5). Off = headless. */
+	vnc: boolean,
+	/**
+	 *  The guest's keyboard layout, as a QEMU keymap name (`en-us`, `de`, `fr`, …; see
+	 *  [`KEYBOARD_LAYOUTS`]). QEMU uses it to turn typed characters into keys.
+	 */
+	keyboard_layout: string,
+	/**  What the console sends for each key press. */
+	keyboard_input: KeyboardInput,
 };
 
 /**  One `[[drives]]` entry of `vm.toml`. */
@@ -725,6 +750,19 @@ export type ImportedVm_Serialize = {
 	/**  The library had a VM with the same id: this copy got a new id and MAC address. */
 	renewed: boolean,
 };
+
+/**  What the console sends to the guest for a key press. */
+export type KeyboardInput = 
+/**
+ *  The key's position (scancode): the guest's own layout decides the character. Best
+ *  when the guest's layout matches the Mac's.
+ */
+"physical" | 
+/**
+ *  The character typed on the Mac; QEMU picks the keys that make it on
+ *  `keyboard_layout`. For a guest whose layout differs from the Mac's.
+ */
+"characters";
 
 /**
  *  A window changed the library (saved settings, renamed, created, deleted…): the other
@@ -1149,7 +1187,7 @@ export type VmConfig_Deserialize = {
 	icon?: string | null,
 	system: SystemConfig_Deserialize,
 	drives?: Drive_Deserialize[],
-	display?: DisplayConfig,
+	display?: DisplayConfig_Deserialize,
 	/**  The network cards, in PCI order (`net0`, `net1`, …). Empty: no network. */
 	networks?: NetworkConfig_Deserialize[],
 	shared_dirs?: SharedDir_Deserialize[],
@@ -1167,7 +1205,7 @@ export type VmConfig_Serialize = {
 	icon: string | null,
 	system: SystemConfig_Serialize,
 	drives: Drive_Serialize[],
-	display: DisplayConfig,
+	display: DisplayConfig_Serialize,
 	/**  The network cards, in PCI order (`net0`, `net1`, …). Empty: no network. */
 	networks: NetworkConfig_Serialize[],
 	shared_dirs: SharedDir_Serialize[],

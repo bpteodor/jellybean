@@ -63,6 +63,53 @@ export function displayOptions(arch: Arch, current: string): Option[] {
   return withCurrent(base, current)
 }
 
+export const KEYBOARD_INPUT_OPTIONS: Option[] = [
+  { value: 'physical', label: 'Physical keys' },
+  { value: 'characters', label: 'Characters' },
+]
+
+/** QEMU's keymaps (`share/qemu/keymaps`); the core checks the same list. */
+export const KEYBOARD_LAYOUTS: Option[] = [
+  { value: 'ar', label: 'Arabic' },
+  { value: 'hr', label: 'Croatian' },
+  { value: 'cz', label: 'Czech' },
+  { value: 'da', label: 'Danish' },
+  { value: 'nl', label: 'Dutch' },
+  { value: 'en-gb', label: 'English (UK)' },
+  { value: 'en-us', label: 'English (US)' },
+  { value: 'et', label: 'Estonian' },
+  { value: 'fo', label: 'Faroese' },
+  { value: 'fi', label: 'Finnish' },
+  { value: 'fr', label: 'French' },
+  { value: 'fr-be', label: 'French (Belgium)' },
+  { value: 'bepo', label: 'French (BÉPO)' },
+  { value: 'fr-ca', label: 'French (Canada)' },
+  { value: 'fr-ch', label: 'French (Switzerland)' },
+  { value: 'de', label: 'German' },
+  { value: 'de-ch', label: 'German (Switzerland)' },
+  { value: 'hu', label: 'Hungarian' },
+  { value: 'is', label: 'Icelandic' },
+  { value: 'it', label: 'Italian' },
+  { value: 'ja', label: 'Japanese' },
+  { value: 'lv', label: 'Latvian' },
+  { value: 'lt', label: 'Lithuanian' },
+  { value: 'mk', label: 'Macedonian' },
+  { value: 'no', label: 'Norwegian' },
+  { value: 'pl', label: 'Polish' },
+  { value: 'pt', label: 'Portuguese' },
+  { value: 'pt-br', label: 'Portuguese (Brazil)' },
+  { value: 'ru', label: 'Russian' },
+  { value: 'sl', label: 'Slovenian' },
+  { value: 'es', label: 'Spanish' },
+  { value: 'sv', label: 'Swedish' },
+  { value: 'th', label: 'Thai' },
+  { value: 'tr', label: 'Turkish' },
+]
+
+export function keyboardLayoutOptions(current: string): Option[] {
+  return withCurrent(KEYBOARD_LAYOUTS, current)
+}
+
 export function nicOptions(current: string): Option[] {
   return withCurrent(
     [

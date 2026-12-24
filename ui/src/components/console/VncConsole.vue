@@ -13,7 +13,10 @@ import { defineComponent, markRaw, type PropType } from 'vue'
 import RFB from '@novnc/novnc'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { readText, writeText } from '@tauri-apps/plugin-clipboard-manager'
+import type { KeyboardInput } from '../../bindings'
 import type { ScaleMode } from '../../stores/console'
+import { useToastsStore } from '../../stores/toasts'
+import { keyFor, typeText, MAX_TYPED } from './keyboard'
 import { PointerCapture } from './pointerCapture'
 import { pressCombo, type Key } from './sendKeys'
 
@@ -44,6 +47,8 @@ export default defineComponent({
     password: { type: String, required: true },
     /** Fit to the window, or 1:1 with scrollbars when larger. */
     scale: { type: String as PropType<ScaleMode>, default: 'fit' },
+    /** Keys go as scancodes (physical) or as characters for QEMU's keymap. */
+    keyboardInput: { type: String as PropType<KeyboardInput>, default: 'physical' },
   },
   emits: {
     /** The connection state changed. */
@@ -66,6 +71,9 @@ export default defineComponent({
       resolutionObserver: null as MutationObserver | null,
       /** The text last passed between the clipboards, either way. */
       lastClipboard: null as string | null,
+      /** noVNC's own `sendKey`: the toolbar's key combos always go as physical keys. */
+      rawSendKey: null as RFB['sendKey'] | null,
+      typing: false,
     }
   },
   computed: {
@@ -118,6 +126,13 @@ export default defineComponent({
       const rfb = markRaw(new RFB(target, this.url, { credentials: { password: this.password } }))
       this.applyScale(rfb)
       rfb.background = '#000'
+      // noVNC's keyboard handler calls `this.sendKey`: route its keys through the mode.
+      const raw = rfb.sendKey.bind(rfb)
+      rfb.sendKey = (keysym, code, down) => {
+        const key = keyFor(this.keyboardInput, keysym, code)
+        raw(key.keysym, key.code, down)
+      }
+      this.rawSendKey = raw
       rfb.addEventListener('connect', this.onConnect)
       rfb.addEventListener('disconnect', this.onDisconnect)
       rfb.addEventListener('credentialsrequired', this.onCredentials)
@@ -153,6 +168,7 @@ export default defineComponent({
       const rfb = this.rfb
       if (!rfb) return
       this.rfb = null
+      this.rawSendKey = null
       rfb.removeEventListener('connect', this.onConnect)
       rfb.removeEventListener('disconnect', this.onDisconnect)
       rfb.removeEventListener('credentialsrequired', this.onCredentials)
@@ -233,10 +249,45 @@ export default defineComponent({
     },
     /** Presses a key combination in the guest. */
     sendKeys(keys: Key[]) {
-      const rfb = this.rfb
-      if (!rfb) return
-      pressCombo(keys, (keysym, code, down) => rfb.sendKey(keysym, code, down))
+      const send = this.rawSendKey
+      if (!send) return
+      pressCombo(keys, (keysym, code, down) => send(keysym, code, down))
       this.focus()
+    },
+    /**
+     * Types the Mac clipboard's text as key presses: each character goes as a keysym, and
+     * QEMU picks its keys on the VM's keyboard layout. For guests without a clipboard agent
+     * (installers, text consoles).
+     */
+    async typeClipboard() {
+      const send = this.rawSendKey
+      if (!send || this.typing || this.status !== 'connected') return
+      let text = ''
+      try {
+        text = (await readText()) ?? ''
+      } catch {
+        text = ''
+      }
+      if (!text) {
+        useToastsStore().push({ kind: 'info', title: 'The clipboard has no text to type.' })
+        return
+      }
+      if (text.length > MAX_TYPED)
+        useToastsStore().push({
+          kind: 'warning',
+          title: `Typing the first ${MAX_TYPED.toLocaleString()} characters only.`,
+        })
+      this.focus()
+      this.typing = true
+      try {
+        await typeText(text, (keysym, down) => {
+          if (this.rawSendKey !== send) return false
+          send(keysym, null, down)
+          return true
+        })
+      } finally {
+        this.typing = false
+      }
     },
     /** Sends Ctrl+Alt+Del to the guest. */
     sendCtrlAltDel() {

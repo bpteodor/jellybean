@@ -5,7 +5,9 @@ use std::collections::HashSet;
 use serde::Serialize;
 use specta::Type;
 
-use super::{DriveInterface, DriveKind, Firmware, NetworkMode, VmConfig, MAX_NETWORKS};
+use super::{
+    DriveInterface, DriveKind, Firmware, NetworkMode, VmConfig, KEYBOARD_LAYOUTS, MAX_NETWORKS,
+};
 use crate::host::HostInfo;
 use crate::Arch;
 
@@ -129,6 +131,14 @@ pub fn validate_with(vm: &VmConfig, host_cpus: u32, host_memory_mib: u32) -> Vec
     }
 
     networks(vm, &mut issues);
+
+    let layout = vm.display.keyboard_layout.as_str();
+    if !KEYBOARD_LAYOUTS.iter().any(|(name, _)| *name == layout) {
+        issues.push(Issue::error(
+            "display.keyboard_layout",
+            format!("\"{layout}\" is not a keyboard layout QEMU knows."),
+        ));
+    }
 
     // A disk or a CD-ROM with media inserted.
     let bootable = vm
@@ -260,6 +270,18 @@ mod tests {
             let issues = validate_with(&vm(arch), CPUS, MEM);
             assert!(issues.is_empty(), "{issues:?}");
         }
+    }
+
+    #[test]
+    fn keyboard_layout_must_be_a_qemu_keymap() {
+        let mut v = vm(Arch::Aarch64);
+        v.display.keyboard_layout = "de".into();
+        assert!(validate_with(&v, CPUS, MEM).is_empty());
+        v.display.keyboard_layout = "../../etc/passwd".into();
+        assert_eq!(
+            fields(&validate_with(&v, CPUS, MEM)),
+            [("display.keyboard_layout", Severity::Error)]
+        );
     }
 
     #[test]

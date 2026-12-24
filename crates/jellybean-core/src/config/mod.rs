@@ -13,8 +13,8 @@ mod system;
 mod validate;
 
 pub use devices::{
-    random_mac, DisplayConfig, NetworkConfig, NetworkMode, PortForward, Protocol, SharedDir,
-    MAX_NETWORKS,
+    random_mac, DisplayConfig, KeyboardInput, NetworkConfig, NetworkMode, PortForward, Protocol,
+    SharedDir, DEFAULT_KEYBOARD_LAYOUT, KEYBOARD_LAYOUTS, MAX_NETWORKS,
 };
 pub use drives::{to_stored_path, Drive, DriveInterface, DriveKind};
 pub use presets::{default_disk_gib, default_nic_model, fit_to_firmware, preset};
