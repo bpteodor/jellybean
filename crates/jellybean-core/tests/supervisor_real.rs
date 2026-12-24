@@ -70,7 +70,7 @@ async fn start_pause_resume_adopt_quit() {
     let mut config = preset(Arch::Aarch64, OsKind::Other);
     config.name = "Supervised".into();
     config.drives.clear();
-    config.network.mode = NetworkMode::None;
+    config.networks.clear();
     config.system.memory_mib = 256;
     config.system.cores = 1;
     let tools = Tools {
@@ -166,7 +166,7 @@ async fn start_pause_resume_adopt_quit() {
             firmware: &spec.firmware,
             extra_args: "",
             console: Some(orphan_ports),
-            vmnet_socket: None,
+            vmnet_sockets: &[],
         },
     )
     .unwrap();
@@ -242,8 +242,8 @@ async fn swaps_cd_media_and_forwards_a_port_while_running() {
         let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
         l.local_addr().unwrap().port()
     };
-    config.network.mode = NetworkMode::User;
-    config.network.port_forwards = vec![PortForward {
+    config.networks[0].mode = NetworkMode::User;
+    config.networks[0].port_forwards = vec![PortForward {
         protocol: Protocol::Tcp,
         host_port,
         guest_port: 22,
@@ -363,7 +363,7 @@ async fn snapshots_of_a_running_and_a_stopped_vm() {
         .retain(|d| d.kind == jellybean_core::config::DriveKind::Disk);
     // A VirtIO disk, which runs in its own iothread: snapshots must work with it.
     config.drives[0].interface = jellybean_core::config::DriveInterface::Virtio;
-    config.network.mode = NetworkMode::None;
+    config.networks.clear();
     config.display.vnc = false;
     config.system.memory_mib = 256;
     config.system.cores = 1;

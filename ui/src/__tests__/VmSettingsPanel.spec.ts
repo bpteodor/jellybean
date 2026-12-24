@@ -14,6 +14,9 @@ const commands = vi.hoisted(() => ({
   resizeDisk: vi.fn(),
   qemuCommandPreview: vi.fn(),
   hostInfo: vi.fn().mockResolvedValue(null),
+  vmnetStatus: vi.fn(),
+  vmnetApply: vi.fn(),
+  vmnetInstallBinary: vi.fn(),
   getVmStates: vi.fn().mockResolvedValue([]),
 }))
 const noop = vi.hoisted(() => ({ listen: vi.fn().mockResolvedValue(() => {}) }))
@@ -60,12 +63,14 @@ function config(name = 'Alpine') {
       { id: 'cd0', kind: 'cdrom', interface: 'sata', path: '/Users/me/alpine.iso' },
     ],
     display: { device: 'virtio-vga', vnc: false },
-    network: {
-      mode: 'user',
-      nic_model: 'virtio-net-pci',
-      mac: '52:54:00:12:34:56',
-      port_forwards: [],
-    },
+    networks: [
+      {
+        mode: 'user',
+        nic_model: 'virtio-net-pci',
+        mac: '52:54:00:12:34:56',
+        port_forwards: [],
+      },
+    ],
     shared_dirs: [],
   }
 }
@@ -309,7 +314,7 @@ describe('settings panel', () => {
   it('turns on Secure Boot and the TPM, with hints from the host', async () => {
     commands.hostInfo.mockResolvedValue({
       resources: { cpu_count: 8, memory_mib: 16384 },
-      vmnet: { shared: null, bridged: [] },
+      vmnet: { shared: [], bridged: [] },
       swtpm: null,
       firmware: {
         share_dir: '/q',
@@ -354,7 +359,7 @@ describe('settings panel', () => {
   it('offers no Secure Boot where the firmware lacks it', async () => {
     commands.hostInfo.mockResolvedValue({
       resources: { cpu_count: 8, memory_mib: 16384 },
-      vmnet: { shared: null, bridged: [] },
+      vmnet: { shared: [], bridged: [] },
       swtpm: '/opt/homebrew/bin/swtpm',
       firmware: { share_dir: '/q', files: [] },
     })
@@ -460,7 +465,7 @@ describe('settings panel', () => {
     q('[data-test="add-forward"]').click()
     q('[data-test="add-forward"]').click()
     await flushPromises()
-    const fw = useSettingsStore().draft!.network.port_forwards
+    const fw = useSettingsStore().draft!.networks[0].port_forwards
     expect(fw).toEqual([
       { protocol: 'tcp', host_port: 2222, guest_port: 22 },
       { protocol: 'tcp', host_port: 2223, guest_port: 22 },
@@ -474,30 +479,102 @@ describe('settings panel', () => {
     await flushPromises()
     q('[data-test="settings-save"]').click()
     await flushPromises()
-    const net = commands.updateVm.mock.calls[0]![0].network
+    const net = commands.updateVm.mock.calls[0]![0].networks[0]
     expect(net.port_forwards[1]).toEqual({ protocol: 'tcp', host_port: 8080, guest_port: 80 })
     expect(net.mac).toMatch(/^52:54:00/)
   })
 
-  it('hides the card, MAC and forwards with No network', async () => {
+  it('adds and removes network cards, each with its own MAC and forwards', async () => {
+    commands.updateVm.mockImplementation(async (c) => entry(c))
     await mountPanel()
     await openTab('Network')
-    expect(q('[data-test="set-mac"]')).not.toBeNull()
-    setValue('[data-test="set-net-mode"]', '3')
+    expect(document.querySelectorAll('[data-test^="net-card-"]')).toHaveLength(1)
+    q('[data-test="add-network"]').click()
     await flushPromises()
-    expect(useSettingsStore().draft!.network.mode).toBe('none')
-    for (const id of ['set-nic', 'set-mac', 'add-forward', 'vmnet-status']) {
-      expect(q(`[data-test="${id}"]`)).toBeNull()
-    }
+    const nets = useSettingsStore().draft!.networks
+    expect(nets).toHaveLength(2)
+    expect(nets[1].mode).toBe('user')
+    expect(nets[1].mac).not.toBe(nets[0].mac)
+    // The second card's first forward skips the port the first card uses.
+    nets[0].port_forwards.push({ protocol: 'tcp', host_port: 2222, guest_port: 22 })
+    q('[data-test="net-card-1"] [data-test="add-forward"]').click()
+    await flushPromises()
+    expect(nets[1].port_forwards[0].host_port).toBe(2223)
+    // The same host port on two cards is refused.
+    nets[1].port_forwards[0].host_port = 2222
+    await flushPromises()
+    expect(q('[data-test="net-card-1"]').textContent).toContain('is used twice')
+    expect(q('[data-test="settings-save"]').hasAttribute('disabled')).toBe(true)
+    // Bridged: no forwards, the interface field instead.
+    setValue('[data-test="net-card-1"] [data-test="set-net-mode"]', '2')
+    await flushPromises()
+    expect(nets[1].mode).toBe('vmnet_bridged')
+    expect(q('[data-test="net-card-1"] [data-test="add-forward"]')).toBeNull()
+    expect(q('[data-test="net-card-1"] [data-test="set-bridge-interface"]')).not.toBeNull()
+    // Removing every card leaves the VM without a network.
+    q('[data-test="remove-net-1"]').click()
+    q('[data-test="remove-net-0"]').click()
+    await flushPromises()
+    expect(useSettingsStore().draft!.networks).toEqual([])
+    expect(q('[data-test="no-networks"]')).not.toBeNull()
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    expect(commands.updateVm.mock.calls[0]![0].networks).toEqual([])
   })
 
-  it('offers vmnet without a switch, with the setup when it is missing', async () => {
+  it('offers vmnet without a switch, and sets a missing network up in place', async () => {
+    const DEF = {
+      name: 'default',
+      gateway: '192.168.107.1',
+      mask: '255.255.255.0',
+      dhcp_end: '192.168.107.254',
+    }
+    const vmnet = (shared: string | null) => ({
+      shared: shared ? [{ name: 'default', socket: shared }] : [],
+      bridged: [{ interface: 'en0', socket: '/var/run/dev.jellybean.vmnet.bridged.en0' }],
+    })
     commands.hostInfo.mockResolvedValue({
       resources: { cpu_count: 8, memory_mib: 16384 },
-      vmnet: {
-        shared: null,
-        bridged: [{ interface: 'en0', socket: '/opt/homebrew/var/run/socket_vmnet.bridged.en0' }],
-      },
+      vmnet: vmnet(null),
+    })
+    const status = (shared: boolean) => ({
+      supported: true,
+      daemons: [
+        ...(shared
+          ? [
+              {
+                label: 'dev.jellybean.vmnet.shared.default',
+                interface: null,
+                shared: DEF,
+                socket: '/s',
+                running: true,
+              },
+            ]
+          : []),
+        {
+          label: 'dev.jellybean.vmnet.bridged.en0',
+          interface: 'en0',
+          shared: null,
+          socket: '/b',
+          running: true,
+        },
+      ],
+      installed_version: '1.2.2',
+      homebrew_binary: '/opt/homebrew/bin/socket_vmnet',
+      homebrew_version: '1.2.2',
+      brew: '/opt/homebrew/bin/brew',
+      interfaces: [
+        { device: 'en0', name: 'Wi-Fi', ipv4: '10.0.0.2', bridgeable: true },
+        { device: 'en3', name: 'Ethernet', ipv4: null, bridgeable: false },
+      ],
+    })
+    commands.vmnetStatus.mockResolvedValue(status(false))
+    commands.vmnetApply.mockImplementation(async () => {
+      commands.hostInfo.mockResolvedValue({
+        resources: { cpu_count: 8, memory_mib: 16384 },
+        vmnet: vmnet('/var/run/dev.jellybean.vmnet.shared.default'),
+      })
+      return { cancelled: false, status: status(true) }
     })
     commands.updateVm.mockImplementation(async (c) => entry(c))
     await mountPanel()
@@ -508,29 +585,34 @@ describe('settings panel', () => {
         o.textContent!.trim(),
       )
     expect(q('[data-test="set-net-experimental"]')).toBeNull()
-    expect(modes()).toEqual([
-      'Shared (NAT)',
-      'vmnet shared (experimental)',
-      'vmnet bridged (experimental)',
-      'No network',
-    ])
+    expect(modes()).toEqual(['NAT', 'Shared (vmnet)', 'Bridged'])
 
     setValue('[data-test="set-net-mode"]', '1')
     await flushPromises()
-    // No socket yet: the one-time setup, and no port forwards.
-    expect(q('[data-test="vmnet-setup"]').textContent).toContain(
-      'sudo brew services start socket_vmnet',
-    )
+    // Not set up yet: no Terminal commands, a button that sets it up; no port forwards.
+    expect(q('[data-test="vmnet-status"]').textContent).not.toContain('sudo')
     expect(q('[data-test="add-forward"]')).toBeNull()
+    q('[data-test="vmnet-enable"]').click()
+    await flushPromises()
+    // The bridged network stays; Shared is added.
+    expect(commands.vmnetApply).toHaveBeenCalledWith({ shared: [DEF], bridged: ['en0'] })
+    expect(q('[data-test="vmnet-status"]').textContent).toContain('Shared network is set up')
+    // The card picks its shared network: default (stored as none) or an installed one.
+    const shared = [...field('[data-test="set-shared-network"]').querySelectorAll('option')]
+    expect(shared.map((o) => o.textContent!.trim())).toEqual(['default'])
 
     setValue('[data-test="set-net-mode"]', '2')
     await flushPromises()
-    // en0 has a socket: ready.
-    expect(field('[data-test="set-bridge-interface"]').value).toBe('en0')
-    expect(q('[data-test="vmnet-status"]').textContent).toContain('Ready')
+    // A menu of the Mac's interfaces; en0 has a socket: set up.
+    const options = [...field('[data-test="set-bridge-interface"]').querySelectorAll('option')]
+    expect(options.map((o) => o.textContent!.trim())).toEqual([
+      'Wi-Fi (en0)',
+      'Ethernet (en3) — not connected',
+    ])
+    expect(q('[data-test="vmnet-status"]').textContent).toContain('Bridged to en0 is set up')
     q('[data-test="settings-save"]').click()
     await flushPromises()
-    const net = commands.updateVm.mock.calls[0]![0].network
+    const net = commands.updateVm.mock.calls[0]![0].networks[0]
     expect(net.mode).toBe('vmnet_bridged')
     expect(net.bridge_interface).toBe('en0')
   })

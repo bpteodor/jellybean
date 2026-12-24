@@ -5,10 +5,12 @@
 //! QMP socket path short (unix socket paths are limited to ~104 bytes on macOS) and
 //! the command line readable in the "Show QEMU command line" view.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::AccelChoice;
-use crate::config::{Drive, DriveInterface, DriveKind, Firmware, NetworkMode, Protocol};
+use crate::config::{
+    Drive, DriveInterface, DriveKind, Firmware, NetworkConfig, NetworkMode, Protocol,
+};
 use crate::host::{FirmwareInfo, FirmwareRole};
 use crate::library::EFI_VARS_FILE;
 use crate::runner::ConsolePorts;
@@ -38,9 +40,10 @@ pub struct LaunchContext<'a> {
     /// Where to serve the screen (VNC and its WebSocket). `None` serves no screen,
     /// whatever `[display] vnc` says: the VM runs headless.
     pub console: Option<ConsolePorts>,
-    /// The socket_vmnet socket for the vmnet network modes (from
-    /// [`vmnet::socket_for`](crate::host::vmnet::socket_for)); `None` otherwise.
-    pub vmnet_socket: Option<&'a Path>,
+    /// The socket_vmnet socket of each network card, by index (from
+    /// [`vmnet::sockets_for`](crate::host::vmnet::sockets_for)); `None` for a card that
+    /// isn't in a vmnet mode. Missing entries count as `None`.
+    pub vmnet_sockets: &'a [Option<PathBuf>],
 }
 
 /// Builds the arguments (without the binary) to start `vm`.
@@ -440,16 +443,23 @@ fn display(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext, buses: &mut Buses) 
     );
 }
 
-/// The NIC with its fixed MAC, and its backend: user-mode NAT with the configured port
-/// forwards (they listen on 127.0.0.1 only, so a guest port is never exposed to the LAN),
-/// or socket_vmnet's unix socket through `-netdev stream` (no wrapper process; see
-/// `docs/research/vmnet.md`).
+/// One NIC per network card (`net0`, `net1`, … in order, so the guest sees them in the
+/// same PCI order each start), each with its fixed MAC and its backend: user-mode NAT with
+/// the card's port forwards (they listen on 127.0.0.1 only, so a guest port is never
+/// exposed to the LAN), or socket_vmnet's unix socket through `-netdev stream` (no wrapper
+/// process; see `docs/research/vmnet.md`).
 fn network(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
-    let net = &vm.network;
+    for (i, net) in vm.networks.iter().enumerate() {
+        let socket = ctx.vmnet_sockets.get(i).and_then(Option::as_deref);
+        nic(a, net, &format!("net{i}"), socket)?;
+    }
+    Ok(())
+}
+
+fn nic(a: &mut Args, net: &NetworkConfig, id: &str, socket: Option<&Path>) -> Result<()> {
     let netdev = match net.mode {
-        NetworkMode::None => return Ok(()),
         NetworkMode::User => {
-            let mut netdev = "user,id=net0".to_owned();
+            let mut netdev = format!("user,id={id}");
             for f in &net.port_forwards {
                 let proto = match f.protocol {
                     Protocol::Tcp => "tcp",
@@ -463,11 +473,11 @@ fn network(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
             netdev
         }
         NetworkMode::VmnetShared | NetworkMode::VmnetBridged => {
-            let socket = ctx.vmnet_socket.ok_or_else(|| {
+            let socket = socket.ok_or_else(|| {
                 Error::InvalidConfig("The socket_vmnet socket was not found.".into())
             })?;
             format!(
-                "stream,id=net0,server=off,addr.type=unix,addr.path={}",
+                "stream,id={id},server=off,addr.type=unix,addr.path={}",
                 escape_opt(&socket.to_string_lossy())
             )
         }
@@ -476,7 +486,7 @@ fn network(a: &mut Args, vm: &VmConfig, ctx: &LaunchContext) -> Result<()> {
     a.opt(
         "-device",
         format!(
-            "{},netdev=net0,mac={}",
+            "{},netdev={id},mac={}",
             escape_opt(&net.nic_model),
             escape_opt(&net.mac)
         ),
@@ -580,7 +590,7 @@ pub(crate) mod tests {
         crate::config::fit_to_firmware(&mut vm, firmware());
         vm.id = uuid::Uuid::parse_str("6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f").unwrap();
         vm.name = "Test, VM".into();
-        vm.network.mac = "52:54:00:00:00:01".into();
+        vm.networks[0].mac = "52:54:00:00:00:01".into();
         vm
     }
 
@@ -627,7 +637,7 @@ pub(crate) mod tests {
                 vnc: 5901,
                 websocket: 5701,
             }),
-            vmnet_socket: None,
+            vmnet_sockets: &[],
         }
     }
 
@@ -810,7 +820,7 @@ pub(crate) mod tests {
         use DriveKind::*;
         let mut v = vm(Arch::X86_64, OsKind::Linux);
         v.display.vnc = false; // only the drive devices
-        v.network.mode = NetworkMode::None;
+        v.networks.clear();
         v.drives = vec![
             drive("cd0", Cdrom, Sata, Some("/Users/me/Down,loads/alpine.iso")),
             drive("disk0", Disk, Virtio, Some("disks/disk0.qcow2")),
@@ -840,7 +850,7 @@ pub(crate) mod tests {
         use DriveKind::*;
         let mut v = vm(Arch::X86_64, OsKind::Other);
         v.display.vnc = false; // only the drive devices
-        v.network.mode = NetworkMode::None;
+        v.networks.clear();
         v.drives = vec![
             drive("disk0", Disk, Nvme, Some("disks/disk0.qcow2")),
             drive("disk1", Disk, Sata, Some("disks/disk1.img")),
@@ -875,7 +885,7 @@ pub(crate) mod tests {
         use DriveKind::*;
         let mut v = vm(Arch::Aarch64, OsKind::Linux);
         v.display.vnc = false; // only the drive devices
-        v.network.mode = NetworkMode::None;
+        v.networks.clear();
         v.drives = vec![
             drive("disk0", Disk, Sata, Some("disks/disk0.qcow2")),
             drive("cd0", Cdrom, Usb, None),
@@ -919,8 +929,8 @@ pub(crate) mod tests {
         let mut v = vm(Arch::X86_64, OsKind::Windows);
         v.display.vnc = false; // only the drive devices
         v.drives.clear();
-        v.network.mac = "52:54:00:12:34:56".into();
-        v.network.port_forwards = vec![
+        v.networks[0].mac = "52:54:00:12:34:56".into();
+        v.networks[0].port_forwards = vec![
             PortForward {
                 protocol: Protocol::Tcp,
                 host_port: 2222,
@@ -952,7 +962,7 @@ pub(crate) mod tests {
         let mut v = vm(Arch::Aarch64, OsKind::Linux);
         v.display.vnc = false;
         v.drives.clear();
-        v.network.mode = NetworkMode::None;
+        v.networks.clear();
         assert!(all(&build_args(&v, &ctx(Accel::Tcg)).unwrap(), "-fsdev").is_empty());
         v.shared_dirs = vec![
             SharedDir {
@@ -993,17 +1003,17 @@ pub(crate) mod tests {
         let mut v = vm(Arch::Aarch64, OsKind::Linux);
         v.display.vnc = false;
         v.drives.clear();
-        v.network.mode = NetworkMode::VmnetShared;
-        v.network.mac = "52:54:00:12:34:56".into();
+        v.networks[0].mode = NetworkMode::VmnetShared;
+        v.networks[0].mac = "52:54:00:12:34:56".into();
         // Forwards don't apply: the guest has its own address.
-        v.network.port_forwards = vec![PortForward {
+        v.networks[0].port_forwards = vec![PortForward {
             protocol: Protocol::Tcp,
             host_port: 2222,
             guest_port: 22,
         }];
-        let socket = Path::new("/opt/homebrew/var/run/socket_vmnet");
+        let sockets = [Some(PathBuf::from("/opt/homebrew/var/run/socket_vmnet"))];
         let mut c = ctx(Accel::Hvf);
-        c.vmnet_socket = Some(socket);
+        c.vmnet_sockets = &sockets;
         let args = build_args(&v, &c).unwrap();
         assert_eq!(
             value(&args, "-netdev"),
@@ -1020,9 +1030,68 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn one_nic_per_card_in_order() {
+        use crate::config::{NetworkConfig, PortForward};
+        let mut v = vm(Arch::Aarch64, OsKind::Linux);
+        v.display.vnc = false;
+        v.drives.clear();
+        let card = |mode, mac: &str| NetworkConfig {
+            mode,
+            mac: mac.into(),
+            bridge_interface: (mode == NetworkMode::VmnetBridged).then(|| "en0".into()),
+            ..NetworkConfig::default()
+        };
+        let mut nat = card(NetworkMode::User, "52:54:00:00:00:01");
+        nat.port_forwards = vec![PortForward {
+            protocol: Protocol::Tcp,
+            host_port: 2222,
+            guest_port: 22,
+        }];
+        let mut bridged = card(NetworkMode::VmnetBridged, "52:54:00:00:00:02");
+        bridged.nic_model = "e1000e".into();
+        v.networks = vec![
+            nat,
+            bridged,
+            card(NetworkMode::VmnetShared, "52:54:00:00:00:03"),
+        ];
+        let sockets = [
+            None,
+            Some(PathBuf::from("/var/run/b.sock")),
+            Some(PathBuf::from("/var/run/s.sock")),
+        ];
+        let mut c = ctx(Accel::Hvf);
+        c.vmnet_sockets = &sockets;
+        let args = build_args(&v, &c).unwrap();
+        assert_eq!(
+            all(&args, "-netdev"),
+            [
+                "user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22",
+                "stream,id=net1,server=off,addr.type=unix,addr.path=/var/run/b.sock",
+                "stream,id=net2,server=off,addr.type=unix,addr.path=/var/run/s.sock",
+            ]
+        );
+        let nics: Vec<_> = all(&args, "-device")
+            .into_iter()
+            .filter(|d| d.contains("netdev="))
+            .collect();
+        assert_eq!(
+            nics,
+            [
+                "virtio-net-pci,netdev=net0,mac=52:54:00:00:00:01",
+                "e1000e,netdev=net1,mac=52:54:00:00:00:02",
+                "virtio-net-pci,netdev=net2,mac=52:54:00:00:00:03",
+            ]
+        );
+        // A vmnet card without its socket can't start.
+        let short = [None, Some(PathBuf::from("/var/run/b.sock"))];
+        c.vmnet_sockets = &short;
+        assert!(build_args(&v, &c).is_err());
+    }
+
+    #[test]
     fn no_network_adds_nothing() {
         let mut v = vm(Arch::Aarch64, OsKind::Linux);
-        v.network.mode = NetworkMode::None;
+        v.networks.clear();
         let args = build_args(&v, &ctx(Accel::Hvf)).unwrap();
         assert!(!args.contains(&"-netdev".to_string()));
         assert!(!all(&args, "-device").iter().any(|d| d.contains("net")));
@@ -1190,7 +1259,7 @@ pub(crate) mod tests {
         v.system.machine = "pc".into();
         v.system.firmware = Firmware::Bios;
         v.display.vnc = false;
-        v.network.mode = NetworkMode::None;
+        v.networks.clear();
         v.drives = vec![
             drive("disk0", Disk, Ide, Some("disks/disk0.qcow2")),
             drive("cd0", Cdrom, Ide, Some("/x.iso")),

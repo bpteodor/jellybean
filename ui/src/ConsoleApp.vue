@@ -90,6 +90,7 @@
         />
       </template>
     </main>
+    <NetworkSetupDialog />
     <MToastStack />
 
     <MDialog
@@ -128,6 +129,7 @@ import type { Key } from './components/console/sendKeys'
 import MButton from './components/ui/MButton.vue'
 import MDialog from './components/ui/MDialog.vue'
 import MToastStack from './components/ui/MToastStack.vue'
+import NetworkSetupDialog from './components/shell/NetworkSetupDialog.vue'
 import { call } from './api'
 import { commands, events, type ConsoleAccess } from './bindings'
 import { isMac } from './platform'
@@ -150,6 +152,7 @@ export default defineComponent({
     MButton,
     MDialog,
     MToastStack,
+    NetworkSetupDialog,
     SerialTerminal,
     VncConsole,
   },

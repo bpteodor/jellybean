@@ -19,7 +19,7 @@ fn nic_model_per_preset() {
     let wrong: Vec<_> = cases
         .iter()
         .filter_map(|&(arch, os, want)| {
-            let got = preset(arch, os).network.nic_model;
+            let got = preset(arch, os).networks[0].nic_model.clone();
             (got != want).then(|| format!("{arch:?} {os:?}: {got} (want {want})"))
         })
         .collect();
@@ -31,7 +31,7 @@ fn nic_model_per_preset() {
 fn nic_models_are_plain_device_names() {
     for arch in [Arch::X86_64, Arch::Aarch64] {
         for os in [OsKind::Linux, OsKind::Windows, OsKind::Other] {
-            let nic = preset(arch, os).network.nic_model;
+            let nic = preset(arch, os).networks[0].nic_model.clone();
             assert!(
                 nic.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'),
                 "{nic}"

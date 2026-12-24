@@ -237,7 +237,7 @@ impl Supervisor {
             &spec.accelerators,
             vm.system.accel_pref,
         )?;
-        ports::check_forwards(&vm.network)?;
+        ports::check_forwards(&vm.networks)?;
         let swtpm = match (vm.system.tpm, &spec.swtpm) {
             (false, _) => None,
             (true, Some(bin)) => Some(bin.as_path()),
@@ -249,7 +249,7 @@ impl Supervisor {
                 ))
             }
         };
-        let vmnet_socket = vmnet::socket_for(&vm.network, &spec.vmnet)?;
+        let vmnet_sockets = vmnet::sockets_for(&vm.networks, &spec.vmnet)?;
         let console = if vm.display.vnc {
             let mut taken: Vec<u16> = vms
                 .iter()
@@ -258,7 +258,7 @@ impl Supervisor {
                 .flat_map(|c| [c.vnc, c.websocket])
                 .collect();
             // The screen must not take a port the guest's forwards want.
-            taken.extend(ports::forwarded_ports(&vm.network));
+            taken.extend(ports::forwarded_ports(&vm.networks));
             Some(ports::allocate(&taken)?)
         } else {
             None
@@ -271,7 +271,7 @@ impl Supervisor {
                 firmware: &spec.firmware,
                 extra_args: &spec.extra_args,
                 console,
-                vmnet_socket: vmnet_socket.as_deref(),
+                vmnet_sockets: &vmnet_sockets,
             },
         )?;
         std::fs::create_dir_all(bundle.dir.join("run"))?;
@@ -1055,8 +1055,8 @@ pub(crate) mod tests {
         let bin = fake_exe(tmp.path(), "q", "exec sleep 5");
         let mut b = bundle(tmp.path());
         let held = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        b.config.network.mode = NetworkMode::User;
-        b.config.network.port_forwards = vec![PortForward {
+        b.config.networks[0].mode = NetworkMode::User;
+        b.config.networks[0].port_forwards = vec![PortForward {
             protocol: Protocol::Tcp,
             host_port: held.local_addr().unwrap().port(),
             guest_port: 22,

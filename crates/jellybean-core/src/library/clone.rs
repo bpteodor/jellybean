@@ -48,7 +48,9 @@ impl Library {
         let source = self.find(source_id)?;
         let mut config = source.config.clone();
         config.name = name.trim().to_owned();
-        config.network.mac = random_mac();
+        for net in &mut config.networks {
+            net.mac = random_mac();
+        }
         for d in bundle_disks(&source.config) {
             let path = d.resolve(&source.dir).expect("has a path");
             if !path.exists() {
@@ -213,7 +215,7 @@ mod tests {
 
         let copy = clone(&lib, &src, false, &tools).unwrap();
         assert_ne!(copy.config.id, src.config.id);
-        assert_ne!(copy.config.network.mac, src.config.network.mac);
+        assert_ne!(copy.config.networks[0].mac, src.config.networks[0].mac);
         assert_eq!(copy.config.name, "Copy");
         let info = tools
             .qemu_img

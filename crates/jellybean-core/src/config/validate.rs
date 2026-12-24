@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 use specta::Type;
 
-use super::{DriveInterface, DriveKind, Firmware, NetworkMode, VmConfig};
+use super::{DriveInterface, DriveKind, Firmware, NetworkMode, VmConfig, MAX_NETWORKS};
 use crate::host::HostInfo;
 use crate::Arch;
 
@@ -128,19 +128,7 @@ pub fn validate_with(vm: &VmConfig, host_cpus: u32, host_memory_mib: u32) -> Vec
         }
     }
 
-    if vm.network.mode == NetworkMode::VmnetBridged {
-        match vm.network.bridge_interface.as_deref() {
-            Some(i) if crate::host::vmnet::valid_interface(i) => {}
-            Some(i) => issues.push(Issue::error(
-                "network.bridge_interface",
-                format!("\"{i}\" is not a network interface name (like en0)."),
-            )),
-            None => issues.push(Issue::error(
-                "network.bridge_interface",
-                "Choose the Mac interface to bridge to (like en0).".into(),
-            )),
-        }
-    }
+    networks(vm, &mut issues);
 
     // A disk or a CD-ROM with media inserted.
     let bootable = vm
@@ -155,6 +143,82 @@ pub fn validate_with(vm: &VmConfig, host_cpus: u32, host_memory_mib: u32) -> Vec
     }
 
     issues
+}
+
+/// The network cards: how many, their MACs, bridged interfaces and host ports.
+fn networks(vm: &VmConfig, issues: &mut Vec<Issue>) {
+    if vm.networks.len() > MAX_NETWORKS {
+        issues.push(Issue::error(
+            "networks",
+            format!("A VM can have at most {MAX_NETWORKS} network cards."),
+        ));
+    }
+    let mut macs = HashSet::new();
+    let mut ports = HashSet::new();
+    for (i, net) in vm.networks.iter().enumerate() {
+        let n = i + 1;
+        if !valid_mac(&net.mac) {
+            issues.push(Issue::error(
+                &format!("networks.{i}.mac"),
+                format!(
+                    "Card {n}: \"{}\" is not a MAC address like 52:54:00:12:34:56.",
+                    net.mac
+                ),
+            ));
+        } else if !macs.insert(net.mac.to_ascii_lowercase()) {
+            issues.push(Issue::error(
+                &format!("networks.{i}.mac"),
+                format!("Card {n} has the same MAC address as another card."),
+            ));
+        }
+        if net.mode == NetworkMode::VmnetBridged {
+            let field = format!("networks.{i}.bridge_interface");
+            match net.bridge_interface.as_deref() {
+                Some(iface) if crate::host::vmnet::valid_interface(iface) => {}
+                Some(iface) => issues.push(Issue::error(
+                    &field,
+                    format!("Card {n}: \"{iface}\" is not a network interface name (like en0)."),
+                )),
+                None => issues.push(Issue::error(
+                    &field,
+                    format!("Card {n}: choose the Mac interface to bridge to (like en0)."),
+                )),
+            }
+        }
+        if net.mode == NetworkMode::VmnetShared {
+            if let Some(name) = net.shared_network.as_deref() {
+                if !crate::host::vmnet_service::valid_shared_name(name) {
+                    issues.push(Issue::error(
+                        &format!("networks.{i}.shared_network"),
+                        format!("Card {n}: \"{name}\" is not a shared network name."),
+                    ));
+                }
+            }
+        }
+        if net.mode == NetworkMode::User {
+            for f in &net.port_forwards {
+                if !ports.insert((f.protocol, f.host_port)) {
+                    issues.push(Issue::error(
+                        &format!("networks.{i}.port_forwards"),
+                        format!(
+                            "Host port {} is forwarded twice. Give each forward its own port.",
+                            f.host_port
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+}
+
+/// `xx:xx:xx:xx:xx:xx` in hex, and a unicast address (the lowest bit of the first byte is 0).
+pub fn valid_mac(mac: &str) -> bool {
+    let parts: Vec<&str> = mac.split(':').collect();
+    parts.len() == 6
+        && parts
+            .iter()
+            .all(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_hexdigit()))
+        && u8::from_str_radix(parts[0], 16).is_ok_and(|b| b & 1 == 0)
 }
 
 /// The most memory a VM may get: 80 % of the host's.
@@ -299,20 +363,76 @@ mod tests {
         let mut v = vm(Arch::Aarch64);
         v.drives = vec![Drive::new_disk("disk0", DriveInterface::Nvme)];
         v.drives[0].path = Some("disks/disk0.qcow2".into());
-        v.network.mode = NetworkMode::VmnetBridged;
+        v.networks[0].mode = NetworkMode::VmnetBridged;
         let issues = validate_with(&v, CPUS, MEM);
         assert_eq!(
             fields(&issues),
-            [("network.bridge_interface", Severity::Error)]
+            [("networks.0.bridge_interface", Severity::Error)]
         );
-        v.network.bridge_interface = Some("en0 ; x".into());
+        v.networks[0].bridge_interface = Some("en0 ; x".into());
         assert!(!is_valid(&validate_with(&v, CPUS, MEM)));
-        v.network.bridge_interface = Some("en0".into());
+        v.networks[0].bridge_interface = Some("en0".into());
         assert!(validate_with(&v, CPUS, MEM).is_empty());
         // Shared mode needs none.
-        v.network.mode = NetworkMode::VmnetShared;
-        v.network.bridge_interface = None;
+        v.networks[0].mode = NetworkMode::VmnetShared;
+        v.networks[0].bridge_interface = None;
         assert!(validate_with(&v, CPUS, MEM).is_empty());
+    }
+
+    #[test]
+    fn network_cards() {
+        use crate::config::{NetworkConfig, PortForward, Protocol};
+        let mut v = vm(Arch::Aarch64);
+        v.drives[0].path = Some("disks/disk0.qcow2".into());
+        // No card at all is fine.
+        v.networks.clear();
+        assert!(validate_with(&v, CPUS, MEM).is_empty());
+        let fwd = |host_port| PortForward {
+            protocol: Protocol::Tcp,
+            host_port,
+            guest_port: 22,
+        };
+        let a = NetworkConfig {
+            mac: "52:54:00:00:00:01".into(),
+            port_forwards: vec![fwd(2222)],
+            ..NetworkConfig::default()
+        };
+        let mut b = a.clone();
+        b.mac = "52:54:00:00:00:01".into();
+        v.networks = vec![a, b];
+        assert_eq!(
+            fields(&validate_with(&v, CPUS, MEM)),
+            [
+                ("networks.1.mac", Severity::Error),
+                ("networks.1.port_forwards", Severity::Error)
+            ]
+        );
+        v.networks[1].mac = "52:54:00:00:00:02".into();
+        v.networks[1].port_forwards = vec![fwd(2223)];
+        assert!(validate_with(&v, CPUS, MEM).is_empty());
+        // Forwards of a vmnet card don't count (they're not used).
+        v.networks[1].mode = NetworkMode::VmnetShared;
+        v.networks[1].port_forwards = vec![fwd(2222)];
+        assert!(validate_with(&v, CPUS, MEM).is_empty());
+        // Bad and multicast MACs.
+        v.networks[1].mac = "52:54:00:00:00".into();
+        assert_eq!(
+            fields(&validate_with(&v, CPUS, MEM)),
+            [("networks.1.mac", Severity::Error)]
+        );
+        v.networks[1].mac = "01:00:5e:00:00:01".into();
+        assert!(!is_valid(&validate_with(&v, CPUS, MEM)));
+        // Too many cards.
+        v.networks = (0..=MAX_NETWORKS)
+            .map(|i| NetworkConfig {
+                mac: format!("52:54:00:00:00:{i:02x}"),
+                ..NetworkConfig::default()
+            })
+            .collect();
+        assert_eq!(
+            fields(&validate_with(&v, CPUS, MEM)),
+            [("networks", Severity::Error)]
+        );
     }
 
     #[test]

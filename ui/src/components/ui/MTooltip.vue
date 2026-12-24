@@ -13,7 +13,11 @@
       :id="id"
       role="tooltip"
       class="m-tooltip__bubble"
-      :class="`m-tooltip__bubble--${placement}`"
+      :class="[
+        `m-tooltip__bubble--${placement}`,
+        `m-tooltip__bubble--${align}`,
+        { 'm-tooltip__bubble--wide': wide },
+      ]"
     >
       <slot name="content">{{ text }}</slot>
     </span>
@@ -32,6 +36,10 @@ export default defineComponent({
     placement: { type: String as PropType<'top' | 'bottom'>, default: 'top' },
     delay: { type: Number, default: 350 },
     disabled: { type: Boolean, default: false },
+    /** `start` lines the bubble up with the child's left edge (for long help near a left edge). */
+    align: { type: String as PropType<'center' | 'start'>, default: 'center' },
+    /** Room for a few paragraphs of help instead of a short hint. */
+    wide: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -83,6 +91,13 @@ export default defineComponent({
   white-space: normal;
   box-shadow: var(--shadow-lg);
   pointer-events: none;
+}
+.m-tooltip__bubble--start {
+  left: 0;
+  transform: none;
+}
+.m-tooltip__bubble--wide {
+  max-width: 420px;
 }
 .m-tooltip__bubble--top {
   bottom: calc(100% + 6px);

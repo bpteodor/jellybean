@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use crate::config::{NetworkConfig, NetworkMode, Protocol};
+use crate::config::{NetworkConfig, NetworkMode, PortForward, Protocol};
 use crate::{Error, Result};
 
 /// The ports file, relative to the bundle.
@@ -112,22 +112,24 @@ fn bindable(port: u16) -> bool {
     TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok()
 }
 
-/// The host ports the VM's forwards listen on (none without user-mode networking).
-pub fn forwarded_ports(net: &NetworkConfig) -> Vec<u16> {
-    if net.mode != NetworkMode::User {
-        return Vec::new();
-    }
-    net.port_forwards.iter().map(|f| f.host_port).collect()
+/// The forwards QEMU sets up: those of the user-mode (NAT) cards, which are the only ones
+/// with forwards.
+fn active_forwards(nets: &[NetworkConfig]) -> impl Iterator<Item = &PortForward> {
+    nets.iter()
+        .filter(|n| n.mode == NetworkMode::User)
+        .flat_map(|n| &n.port_forwards)
+}
+
+/// The host ports the VM's forwards listen on, over all its user-mode cards.
+pub fn forwarded_ports(nets: &[NetworkConfig]) -> Vec<u16> {
+    active_forwards(nets).map(|f| f.host_port).collect()
 }
 
 /// Checks that every port forward can listen on 127.0.0.1 right now, so the VM fails
 /// to start with a clear message instead of QEMU's. Ports are released again at once.
-pub fn check_forwards(net: &NetworkConfig) -> Result<()> {
-    if net.mode != NetworkMode::User {
-        return Ok(());
-    }
+pub fn check_forwards(nets: &[NetworkConfig]) -> Result<()> {
     let mut seen: Vec<(Protocol, u16)> = Vec::new();
-    for f in &net.port_forwards {
+    for f in active_forwards(nets) {
         let proto = match f.protocol {
             Protocol::Tcp => "TCP",
             Protocol::Udp => "UDP",
@@ -183,7 +185,7 @@ mod tests {
     use crate::{Arch, OsKind};
 
     fn net(forwards: &[(Protocol, u16)]) -> NetworkConfig {
-        let mut n = preset(Arch::X86_64, OsKind::Linux).network;
+        let mut n = preset(Arch::X86_64, OsKind::Linux).networks.remove(0);
         n.mode = NetworkMode::User;
         n.port_forwards = forwards
             .iter()
@@ -212,28 +214,42 @@ mod tests {
                     .map(|_| port)
             })
             .expect("a port free for TCP and UDP");
-        check_forwards(&net(&[])).unwrap();
-        check_forwards(&net(&[(Protocol::Tcp, free), (Protocol::Udp, free)])).unwrap();
-        let err = check_forwards(&net(&[(Protocol::Tcp, busy)])).unwrap_err();
+        let one = |forwards: &[(Protocol, u16)]| vec![net(forwards)];
+        check_forwards(&[]).unwrap();
+        check_forwards(&one(&[])).unwrap();
+        check_forwards(&one(&[(Protocol::Tcp, free), (Protocol::Udp, free)])).unwrap();
+        let err = check_forwards(&one(&[(Protocol::Tcp, busy)])).unwrap_err();
         assert!(matches!(err, Error::Busy(_)), "{err:?}");
         assert!(
             err.to_string().contains(&format!("TCP port {busy}")),
             "{err}"
         );
         assert!(matches!(
-            check_forwards(&net(&[(Protocol::Udp, busy_udp)])),
+            check_forwards(&one(&[(Protocol::Udp, busy_udp)])),
             Err(Error::Busy(_))
         ));
         assert!(matches!(
-            check_forwards(&net(&[(Protocol::Tcp, free), (Protocol::Tcp, free)])),
+            check_forwards(&one(&[(Protocol::Tcp, free), (Protocol::Tcp, free)])),
             Err(Error::InvalidConfig(_))
         ));
-        // Without user-mode networking nothing is forwarded.
-        let mut none = net(&[(Protocol::Tcp, busy)]);
-        none.mode = NetworkMode::None;
-        check_forwards(&none).unwrap();
-        assert!(forwarded_ports(&none).is_empty());
-        assert_eq!(forwarded_ports(&net(&[(Protocol::Tcp, 2222)])), [2222]);
+        // The same port on two cards clashes too.
+        assert!(matches!(
+            check_forwards(&[net(&[(Protocol::Tcp, free)]), net(&[(Protocol::Tcp, free)])]),
+            Err(Error::InvalidConfig(_))
+        ));
+        // A vmnet card's forwards are not used.
+        let mut shared = net(&[(Protocol::Tcp, busy)]);
+        shared.mode = NetworkMode::VmnetShared;
+        check_forwards(std::slice::from_ref(&shared)).unwrap();
+        assert!(forwarded_ports(std::slice::from_ref(&shared)).is_empty());
+        assert_eq!(
+            forwarded_ports(&[
+                shared,
+                net(&[(Protocol::Tcp, 2222)]),
+                net(&[(Protocol::Udp, 53)])
+            ]),
+            [2222, 53]
+        );
     }
 
     #[test]

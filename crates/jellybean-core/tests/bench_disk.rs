@@ -177,7 +177,7 @@ async fn disk_io() {
         config.name = format!("io{i}");
         config.system.memory_mib = 2048;
         config.system.cores = 4;
-        config.network.mode = NetworkMode::User;
+        config.networks[0].mode = NetworkMode::User;
         config.display.vnc = false;
         let entry = lib
             .create_vm(&config, Some(NewDiskSpec { size_gib: 4 }), &tools, limits)
@@ -196,7 +196,7 @@ async fn disk_io() {
                 firmware: &host.firmware,
                 extra_args: "",
                 console: None,
-                vmnet_socket: None,
+                vmnet_sockets: &[],
             },
         )
         .unwrap();

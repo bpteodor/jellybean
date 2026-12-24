@@ -86,6 +86,7 @@ import MTooltip from '../ui/MTooltip.vue'
 import type { Speed } from './speed'
 import type { CdDrive } from '../../media'
 import { forwardRows, type ForwardRow } from './forwards'
+import { cardLabel } from '../settings/network'
 
 interface DriveRow {
   id: string
@@ -136,13 +137,11 @@ export default defineComponent({
       return this.speed.label === 'Checking…' ? 'neutral' : 'danger'
     },
     networkLabel(): string {
-      const net = this.config.network
-      if (net.mode === 'vmnet_bridged') return `Bridged to ${net.bridge_interface ?? '?'} (vmnet)`
-      if (net.mode === 'vmnet_shared') return 'Shared (vmnet)'
-      return net.mode === 'user' ? 'Shared (NAT)' : 'None'
+      const cards = this.config.networks.map(cardLabel)
+      return cards.length ? cards.join(', ') : 'None'
     },
     forwardRows(): ForwardRow[] {
-      return forwardRows(this.config.network)
+      return forwardRows(this.config.networks)
     },
     driveRows(): DriveRow[] {
       return this.config.drives.map((d) => {

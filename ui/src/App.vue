@@ -86,6 +86,7 @@
     <PreferencesDialog :open="prefsOpen" @update:open="openPrefs" />
     <CommandPalette v-model:open="paletteOpen" :commands="paletteCommands" />
     <ShortcutsDialog v-model:open="shortcutsOpen" />
+    <NetworkSetupDialog />
     <MToastStack />
   </div>
 </template>
@@ -105,6 +106,7 @@ import { useStatsStore } from './stores/stats'
 import MIconButton from './components/ui/MIconButton.vue'
 import { Info, PanelLeft, Settings } from 'lucide-vue-next'
 import PreferencesDialog from './components/prefs/PreferencesDialog.vue'
+import NetworkSetupDialog from './components/shell/NetworkSetupDialog.vue'
 import { usePrefsStore } from './stores/prefs'
 import HostDialog from './components/shell/HostDialog.vue'
 import CommandPalette from './components/shell/CommandPalette.vue'
@@ -143,6 +145,7 @@ export default defineComponent({
     OpsIndicator,
     PanelLeft,
     PreferencesDialog,
+    NetworkSetupDialog,
     ShortcutsDialog,
     SidebarResizer,
     Settings,
@@ -445,7 +448,7 @@ export default defineComponent({
 .sidebar__beans {
   display: block;
   width: 100%;
-  max-width: 220px;
+  max-width: 176px;
   height: auto;
   margin: 0 0 var(--space-2);
   pointer-events: none;

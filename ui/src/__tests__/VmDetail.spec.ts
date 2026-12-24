@@ -47,7 +47,7 @@ describe('VmHero', () => {
   it('shows a play button when stopped and a stop button when running', async () => {
     const stopped = mount(VmHero, { props: { ...base, state: 'stopped' } })
     expect(stopped.get('[data-test="hero-power"]').attributes('aria-label')).toBe('Start Alpine')
-    expect(stopped.get('[data-test="hero-state"]').text()).toContain('Stopped')
+    expect(stopped.get('[data-test="hero-terminal"]').text()).toContain('stopped')
     expect(stopped.find('[data-test="hero-force-stop"]').exists()).toBe(false)
     expect(stopped.classes()).toContain('hero--arm')
     await stopped.get('[data-test="hero-power"]').trigger('click')
@@ -58,7 +58,7 @@ describe('VmHero', () => {
     const running = mount(VmHero, { props: { ...base, state: 'running', detail: 'Native · HVF' } })
     const power = running.get('[data-test="hero-power"]')
     expect(power.attributes('aria-label')).toBe('Shut down Alpine')
-    expect(running.get('[data-test="hero-state"]').text()).toContain('Native · HVF')
+    expect(running.get('[data-test="hero-terminal"]').text()).toContain('native · hvf')
     expect(running.get('[data-test="hero-terminal"]').text()).toContain('> running · native · hvf')
     expect(running.get('[data-test="hero-terminal"]').text()).toContain('// qemu-system-aarch64')
     expect(running.find('[data-test="live-path"]').exists()).toBe(true)
@@ -109,7 +109,7 @@ function cfg(id: string, name: string) {
         firmware: 'uefi',
         accel_pref: 'auto',
       },
-      network: { mode: 'user', nic_model: 'virtio-net-pci', mac: '', port_forwards: [] },
+      networks: [{ mode: 'user', nic_model: 'virtio-net-pci', mac: '', port_forwards: [] }],
       display: { device: 'virtio-vga', vnc: false },
       shared_dirs: [],
     },
@@ -159,7 +159,7 @@ describe('VmDetailView', () => {
       accel: { accel: 'tcg', native: false, reason: 'x86 on ARM' },
     })
     await flushPromises()
-    expect(w.get('[data-test="hero-state"]').text()).toContain('Emulated · TCG')
+    expect(w.get('[data-test="hero-terminal"]').text()).toContain('emulated · tcg')
     commands.shutdownVm.mockResolvedValueOnce('timed_out')
     await w.get('[data-test="hero-power"]').trigger('click')
     await flushPromises()
@@ -198,7 +198,7 @@ describe('VmDetailView', () => {
     expect(grid.get('[data-test="speed-badge"]').classes()).toContain('m-badge--warning')
     expect(grid.get('[data-test="spec-cpu"]').text()).toContain('2 cores')
     expect(grid.get('[data-test="spec-memory"]').text()).toBe('2 GB')
-    expect(grid.get('[data-test="spec-network"]').text()).toBe('Shared (NAT)')
+    expect(grid.get('[data-test="spec-network"]').text()).toBe('NAT')
     expect(grid.get('[data-test="spec-firmware"]').text()).toBe('UEFI')
     const drives = grid.get('[data-test="spec-drives"]').text()
     expect(drives).toContain('disk0.qcow2')
@@ -212,7 +212,7 @@ describe('VmDetailView', () => {
     const w = await mountDetail()
     const store = useVmsStore()
     const config = store.entryOf('a')!.config!
-    config.network.port_forwards = [
+    config.networks[0].port_forwards = [
       { protocol: 'tcp', host_port: 2222, guest_port: 22 },
       { protocol: 'udp', host_port: 5353, guest_port: 53 },
     ]
@@ -220,10 +220,22 @@ describe('VmDetailView', () => {
     const items = w.getComponent(VmSpecGrid).findAll('[data-test="spec-forwards"] li')
     expect(items.map((i) => i.text())).toEqual(['localhost:2222 → 22TCP', 'localhost:5353 → 53UDP'])
     expect(items[0].attributes('title')).toBe('ssh -p 2222 <user>@localhost')
-    // Forwards only work with shared networking.
-    config.network.mode = 'none'
+    expect(w.find('[data-test="spec-network"]').text()).toContain('NAT')
+    // A second card shows up too; forwards only work on NAT cards.
+    config.networks.push({
+      mode: 'vmnet_bridged',
+      nic_model: 'virtio-net-pci',
+      mac: '52:54:00:00:00:09',
+      port_forwards: [],
+      bridge_interface: 'en0',
+    })
+    config.networks[0].mode = 'vmnet_shared'
     await flushPromises()
+    expect(w.find('[data-test="spec-network"]').text()).toContain('Shared (vmnet), Bridged (en0)')
     expect(w.find('[data-test="spec-forwards"]').exists()).toBe(false)
+    config.networks = []
+    await flushPromises()
+    expect(w.find('[data-test="spec-network"]').text()).toBe('None')
     w.unmount()
   })
 

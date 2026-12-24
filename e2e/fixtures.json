@@ -116,7 +116,7 @@
     },
     "version_supported": true,
     "vmnet": {
-      "shared": null,
+      "shared": [],
       "bridged": []
     },
     "warnings": []
@@ -149,15 +149,9 @@
       "icon": null,
       "id": "f4b65fd4-f46d-4dfc-b1ea-e12791229cdd",
       "name": "Linux ARM",
-      "network": {
-        "mac": "52:54:00:06:33:ba",
-        "mode": "user",
-        "nic_model": "virtio-net-pci",
-        "port_forwards": []
-      },
       "notes": "",
       "os": "linux",
-      "schema_version": 1,
+      "schema_version": 2,
       "shared_dirs": [],
       "system": {
         "accel_pref": "auto",
@@ -168,7 +162,15 @@
         "memory_mib": 2048,
         "secure_boot": false,
         "tpm": false
-      }
+      },
+      "networks": [
+        {
+          "mac": "52:54:00:06:33:ba",
+          "mode": "user",
+          "nic_model": "virtio-net-pci",
+          "port_forwards": []
+        }
+      ]
     },
     "aarch64-other": {
       "arch": "aarch64",
@@ -197,15 +199,9 @@
       "icon": null,
       "id": "ccea15eb-cbfa-44d9-8022-b9911177f580",
       "name": "Other ARM",
-      "network": {
-        "mac": "52:54:00:ae:2a:14",
-        "mode": "user",
-        "nic_model": "virtio-net-pci",
-        "port_forwards": []
-      },
       "notes": "",
       "os": "other",
-      "schema_version": 1,
+      "schema_version": 2,
       "shared_dirs": [],
       "system": {
         "accel_pref": "auto",
@@ -216,7 +212,15 @@
         "memory_mib": 2048,
         "secure_boot": false,
         "tpm": false
-      }
+      },
+      "networks": [
+        {
+          "mac": "52:54:00:ae:2a:14",
+          "mode": "user",
+          "nic_model": "virtio-net-pci",
+          "port_forwards": []
+        }
+      ]
     },
     "aarch64-windows": {
       "arch": "aarch64",
@@ -245,15 +249,9 @@
       "icon": null,
       "id": "8fd1bd7d-ff6b-4734-80ae-0fc41cfba8f9",
       "name": "Windows ARM",
-      "network": {
-        "mac": "52:54:00:6b:7b:ff",
-        "mode": "user",
-        "nic_model": "virtio-net-pci",
-        "port_forwards": []
-      },
       "notes": "",
       "os": "windows",
-      "schema_version": 1,
+      "schema_version": 2,
       "shared_dirs": [],
       "system": {
         "accel_pref": "auto",
@@ -264,7 +262,15 @@
         "memory_mib": 4096,
         "secure_boot": true,
         "tpm": true
-      }
+      },
+      "networks": [
+        {
+          "mac": "52:54:00:6b:7b:ff",
+          "mode": "user",
+          "nic_model": "virtio-net-pci",
+          "port_forwards": []
+        }
+      ]
     },
     "x86_64-linux": {
       "arch": "x86_64",
@@ -293,15 +299,9 @@
       "icon": null,
       "id": "1502a2e5-a234-42c9-bb07-58d7d179c76a",
       "name": "Linux x86",
-      "network": {
-        "mac": "52:54:00:a1:8c:6b",
-        "mode": "user",
-        "nic_model": "virtio-net-pci",
-        "port_forwards": []
-      },
       "notes": "",
       "os": "linux",
-      "schema_version": 1,
+      "schema_version": 2,
       "shared_dirs": [],
       "system": {
         "accel_pref": "auto",
@@ -312,7 +312,15 @@
         "memory_mib": 2048,
         "secure_boot": false,
         "tpm": false
-      }
+      },
+      "networks": [
+        {
+          "mac": "52:54:00:a1:8c:6b",
+          "mode": "user",
+          "nic_model": "virtio-net-pci",
+          "port_forwards": []
+        }
+      ]
     },
     "x86_64-other": {
       "arch": "x86_64",
@@ -341,15 +349,9 @@
       "icon": null,
       "id": "9f66c625-6859-4352-a2c5-3e929a0f32d7",
       "name": "Other x86",
-      "network": {
-        "mac": "52:54:00:35:20:77",
-        "mode": "user",
-        "nic_model": "e1000e",
-        "port_forwards": []
-      },
       "notes": "",
       "os": "other",
-      "schema_version": 1,
+      "schema_version": 2,
       "shared_dirs": [],
       "system": {
         "accel_pref": "auto",
@@ -360,7 +362,15 @@
         "memory_mib": 2048,
         "secure_boot": false,
         "tpm": false
-      }
+      },
+      "networks": [
+        {
+          "mac": "52:54:00:35:20:77",
+          "mode": "user",
+          "nic_model": "e1000e",
+          "port_forwards": []
+        }
+      ]
     },
     "x86_64-windows": {
       "arch": "x86_64",
@@ -389,15 +399,9 @@
       "icon": null,
       "id": "32caefc0-fb8e-4420-b182-4c70986c91de",
       "name": "Windows x86",
-      "network": {
-        "mac": "52:54:00:7d:5a:bb",
-        "mode": "user",
-        "nic_model": "e1000e",
-        "port_forwards": []
-      },
       "notes": "",
       "os": "windows",
-      "schema_version": 1,
+      "schema_version": 2,
       "shared_dirs": [],
       "system": {
         "accel_pref": "auto",
@@ -408,7 +412,15 @@
         "memory_mib": 4096,
         "secure_boot": true,
         "tpm": true
-      }
+      },
+      "networks": [
+        {
+          "mac": "52:54:00:7d:5a:bb",
+          "mode": "user",
+          "nic_model": "e1000e",
+          "port_forwards": []
+        }
+      ]
     }
   }
 }

@@ -13,6 +13,22 @@ export const commands = {
 	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
 	/** Detects QEMU, accelerators, firmware and host resources. */
 	hostInfo: (options?: InvokeOptions) => __TAURI_INVOKE<HostInfo_Serialize>("host_info", undefined, options),
+	/** The daemons, socket_vmnet and the interfaces that can be bridged. */
+	vmnetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<VmnetServiceStatus_Serialize>("vmnet_status", undefined, options),
+	/**
+	 * The vmnet sockets that answer to a connection now (Jellybean's first, then Homebrew's). Cheap:
+	 * the UI asks before starting a VM with a Shared or Bridged card.
+	 */
+	vmnetSockets: (options?: InvokeOptions) => __TAURI_INVOKE<VmnetInfo>("vmnet_sockets", undefined, options),
+	/**
+	 * Makes the installed networks match `desired`, after one administrator password dialog.
+	 * socket_vmnet is copied fresh from Homebrew each time, so an upgrade there is picked up.
+	 */
+	vmnetApply: (desired: VmnetDesired, options?: InvokeOptions) => __TAURI_INVOKE<VmnetApplyResult_Serialize>("vmnet_apply", { desired }, options),
+	/** Removes every network, the daemons and the root copy of socket_vmnet. */
+	vmnetUninstall: (options?: InvokeOptions) => __TAURI_INVOKE<VmnetApplyResult_Serialize>("vmnet_uninstall", undefined, options),
+	/** `brew install socket_vmnet` (no root needed). Takes a while on a slow connection. */
+	vmnetInstallBinary: (options?: InvokeOptions) => __TAURI_INVOKE<VmnetServiceStatus_Serialize>("vmnet_install_binary", undefined, options),
 	getPreferences: (options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("get_preferences", undefined, options),
 	/**
 	 * Checks and saves `prefs`. The library folder only changes through
@@ -602,7 +618,7 @@ export type HostInfo_Deserialize = {
 	/**  Shell command that installs or upgrades QEMU, when that is needed. */
 	install_hint?: string | null,
 	/**  socket_vmnet's sockets, for the experimental vmnet network modes. */
-	vmnet: VmnetInfo_Deserialize,
+	vmnet: VmnetInfo,
 	/**  The `swtpm` binary (software TPM for Windows 11 guests), if found. */
 	swtpm?: string | null,
 };
@@ -630,9 +646,36 @@ export type HostInfo_Serialize = {
 	/**  Shell command that installs or upgrades QEMU, when that is needed. */
 	install_hint: string | null,
 	/**  socket_vmnet's sockets, for the experimental vmnet network modes. */
-	vmnet: VmnetInfo_Serialize,
+	vmnet: VmnetInfo,
 	/**  The `swtpm` binary (software TPM for Windows 11 guests), if found. */
 	swtpm: string | null,
+};
+
+/**  A host interface that can be bridged to. */
+export type HostInterface = HostInterface_Serialize | HostInterface_Deserialize;
+
+/**  A host interface that can be bridged to. */
+export type HostInterface_Deserialize = {
+	/**  The BSD name, e.g. `en0`. */
+	device: string,
+	/**  The hardware port name, e.g. `Wi-Fi`; the device name when macOS has none. */
+	name: string,
+	/**  Its IPv4 address now, if it has one. */
+	ipv4?: string | null,
+	/**  vmnet can bridge to it now (it is in vmnet's shared-interface list). */
+	bridgeable: boolean,
+};
+
+/**  A host interface that can be bridged to. */
+export type HostInterface_Serialize = {
+	/**  The BSD name, e.g. `en0`. */
+	device: string,
+	/**  The hardware port name, e.g. `Wi-Fi`; the device name when macOS has none. */
+	name: string,
+	/**  Its IPv4 address now, if it has one. */
+	ipv4: string | null,
+	/**  vmnet can bridge to it now (it is in vmnet's shared-interface list). */
+	bridgeable: boolean,
 };
 
 /**  What the host can give to VMs. */
@@ -726,6 +769,33 @@ export type LogText = {
 	truncated: boolean,
 };
 
+/**  One of Jellybean's daemons as installed now. */
+export type ManagedDaemon = ManagedDaemon_Serialize | ManagedDaemon_Deserialize;
+
+/**  One of Jellybean's daemons as installed now. */
+export type ManagedDaemon_Deserialize = {
+	label: string,
+	/**  The interface of a bridged network; `None` for a shared one. */
+	interface?: string | null,
+	/**  The settings of a shared network, read from its plist; `None` for a bridged one. */
+	shared?: SharedNetworkSpec | null,
+	socket: string,
+	/**  Its socket accepts a connection now. */
+	running: boolean,
+};
+
+/**  One of Jellybean's daemons as installed now. */
+export type ManagedDaemon_Serialize = {
+	label: string,
+	/**  The interface of a bridged network; `None` for a shared one. */
+	interface: string | null,
+	/**  The settings of a shared network, read from its plist; `None` for a bridged one. */
+	shared: SharedNetworkSpec | null,
+	socket: string,
+	/**  Its socket accepts a connection now. */
+	running: boolean,
+};
+
 /**  One removable drive of a running VM. */
 export type MediaState = MediaState_Serialize | MediaState_Deserialize;
 
@@ -754,10 +824,10 @@ export type MenuAction = {
 	action: string,
 };
 
-/**  The `[network]` section. */
+/**  One network card: an entry of `[[networks]]`. A VM without cards has no network. */
 export type NetworkConfig = NetworkConfig_Serialize | NetworkConfig_Deserialize;
 
-/**  The `[network]` section. */
+/**  One network card: an entry of `[[networks]]`. A VM without cards has no network. */
 export type NetworkConfig_Deserialize = {
 	mode?: NetworkMode,
 	/**  QEMU NIC device, e.g. `virtio-net-pci` or `e1000e`. */
@@ -767,9 +837,14 @@ export type NetworkConfig_Deserialize = {
 	port_forwards?: PortForward_Deserialize[],
 	/**  Host interface for [`NetworkMode::VmnetBridged`], e.g. `en0`. */
 	bridge_interface?: string | null,
+	/**
+	 *  The shared network for [`NetworkMode::VmnetShared`], by name (Preferences → Network);
+	 *  `None` is `default`.
+	 */
+	shared_network?: string | null,
 };
 
-/**  The `[network]` section. */
+/**  One network card: an entry of `[[networks]]`. A VM without cards has no network. */
 export type NetworkConfig_Serialize = {
 	mode: NetworkMode,
 	/**  QEMU NIC device, e.g. `virtio-net-pci` or `e1000e`. */
@@ -779,14 +854,17 @@ export type NetworkConfig_Serialize = {
 	port_forwards: PortForward_Serialize[],
 	/**  Host interface for [`NetworkMode::VmnetBridged`], e.g. `en0`. */
 	bridge_interface?: string,
+	/**
+	 *  The shared network for [`NetworkMode::VmnetShared`], by name (Preferences → Network);
+	 *  `None` is `default`.
+	 */
+	shared_network?: string,
 };
 
 /**  How the guest reaches the network. */
 export type NetworkMode = 
 /**  QEMU user-mode NAT (slirp): no host setup needed. */
 "user" | 
-/**  No network card. */
-"none" | 
 /**
  *  vmnet "shared" through the socket_vmnet daemon (experimental): the guest gets an
  *  address on a NAT network the Mac can reach (192.168.105.x by default).
@@ -948,6 +1026,27 @@ export type SharedDir_Serialize = {
 	read_only: boolean,
 };
 
+/**
+ *  One shared (NAT) network: its own subnet behind the Mac, with DHCP. The Mac is `gateway`;
+ *  guests get addresses from the one after it up to `dhcp_end`.
+ */
+export type SharedNetworkSpec = {
+	/**  `default`, `lab`: 1–20 lowercase letters, digits and `-` (part of the daemon's label). */
+	name: string,
+	/**  The Mac's address on the network, e.g. `192.168.107.1`. */
+	gateway: string,
+	/**  e.g. `255.255.255.0`. */
+	mask: string,
+	/**  The last address DHCP hands out, e.g. `192.168.107.254`. */
+	dhcp_end: string,
+};
+
+/**  The socket of shared network `name`. */
+export type SharedSocket = {
+	name: string,
+	socket: string,
+};
+
 /**  Sent to the main window: show the Settings tab of VM `id` (asked from a console window). */
 export type ShowVmSettings = {
 	id: string,
@@ -1051,7 +1150,8 @@ export type VmConfig_Deserialize = {
 	system: SystemConfig_Deserialize,
 	drives?: Drive_Deserialize[],
 	display?: DisplayConfig,
-	network?: NetworkConfig_Deserialize,
+	/**  The network cards, in PCI order (`net0`, `net1`, …). Empty: no network. */
+	networks?: NetworkConfig_Deserialize[],
 	shared_dirs?: SharedDir_Deserialize[],
 };
 
@@ -1068,7 +1168,8 @@ export type VmConfig_Serialize = {
 	system: SystemConfig_Serialize,
 	drives: Drive_Serialize[],
 	display: DisplayConfig,
-	network: NetworkConfig_Serialize,
+	/**  The network cards, in PCI order (`net0`, `net1`, …). Empty: no network. */
+	networks: NetworkConfig_Serialize[],
 	shared_dirs: SharedDir_Serialize[],
 };
 
@@ -1271,23 +1372,75 @@ export type VmThumbnail = {
 	id: string,
 };
 
-/**  What socket_vmnet offers on this host. */
-export type VmnetInfo = VmnetInfo_Serialize | VmnetInfo_Deserialize;
+/**  The result of a change that needed the administrator dialog. */
+export type VmnetApplyResult = VmnetApplyResult_Serialize | VmnetApplyResult_Deserialize;
+
+/**  The result of a change that needed the administrator dialog. */
+export type VmnetApplyResult_Deserialize = {
+	/**  The user clicked Cancel in the password dialog; nothing changed. */
+	cancelled: boolean,
+	status: VmnetServiceStatus_Deserialize,
+};
+
+/**  The result of a change that needed the administrator dialog. */
+export type VmnetApplyResult_Serialize = {
+	/**  The user clicked Cancel in the password dialog; nothing changed. */
+	cancelled: boolean,
+	status: VmnetServiceStatus_Serialize,
+};
+
+/**  The networks the user wants: shared networks and the interfaces to bridge to. */
+export type VmnetDesired = {
+	shared: SharedNetworkSpec[],
+	bridged: string[],
+};
 
 /**  What socket_vmnet offers on this host. */
-export type VmnetInfo_Deserialize = {
-	/**  The shared-mode socket, if one is there. */
-	shared?: string | null,
+export type VmnetInfo = {
+	/**
+	 *  Shared networks with a socket, sorted by name. A Homebrew socket_vmnet service counts
+	 *  as `default` unless Jellybean has its own `default`.
+	 */
+	shared: SharedSocket[],
 	/**  Bridged-mode sockets, one per host interface, sorted by interface. */
 	bridged: BridgedSocket[],
 };
 
-/**  What socket_vmnet offers on this host. */
-export type VmnetInfo_Serialize = {
-	/**  The shared-mode socket, if one is there. */
-	shared: string | null,
-	/**  Bridged-mode sockets, one per host interface, sorted by interface. */
-	bridged: BridgedSocket[],
+/**  What Preferences → Network shows: the daemons, socket_vmnet, and what can be bridged. */
+export type VmnetServiceStatus = VmnetServiceStatus_Serialize | VmnetServiceStatus_Deserialize;
+
+/**  What Preferences → Network shows: the daemons, socket_vmnet, and what can be bridged. */
+export type VmnetServiceStatus_Deserialize = {
+	/**  vmnet exists here (macOS). */
+	supported: boolean,
+	/**  Jellybean's daemons: shared networks by name, then bridged ones by interface. */
+	daemons: ManagedDaemon_Deserialize[],
+	/**  The version of the copy that runs as root, when it is installed. */
+	installed_version?: string | null,
+	/**  socket_vmnet from Homebrew (the file a new install copies), resolved to its real path. */
+	homebrew_binary?: string | null,
+	homebrew_version?: string | null,
+	/**  `brew`, to install socket_vmnet with when it is missing. */
+	brew?: string | null,
+	/**  Host interfaces to offer for bridging, bridgeable first. */
+	interfaces: HostInterface_Deserialize[],
+};
+
+/**  What Preferences → Network shows: the daemons, socket_vmnet, and what can be bridged. */
+export type VmnetServiceStatus_Serialize = {
+	/**  vmnet exists here (macOS). */
+	supported: boolean,
+	/**  Jellybean's daemons: shared networks by name, then bridged ones by interface. */
+	daemons: ManagedDaemon_Serialize[],
+	/**  The version of the copy that runs as root, when it is installed. */
+	installed_version: string | null,
+	/**  socket_vmnet from Homebrew (the file a new install copies), resolved to its real path. */
+	homebrew_binary: string | null,
+	homebrew_version: string | null,
+	/**  `brew`, to install socket_vmnet with when it is missing. */
+	brew: string | null,
+	/**  Host interfaces to offer for bridging, bridgeable first. */
+	interfaces: HostInterface_Serialize[],
 };
 
 /* Tauri Specta runtime */

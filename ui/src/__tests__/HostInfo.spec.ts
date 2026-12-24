@@ -62,7 +62,7 @@ const found: HostInfo = {
   resources,
   warnings: [],
   install_hint: null,
-  vmnet: { shared: null, bridged: [] },
+  vmnet: { shared: [], bridged: [] },
   swtpm: '/opt/homebrew/bin/swtpm',
 }
 
