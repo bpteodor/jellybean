@@ -1,7 +1,44 @@
 <template>
   <div class="tab">
     <section class="prefs__section">
-      <h3 class="tab__label">Virtual networks</h3>
+      <h3 class="tab__label net-help">
+        Virtual networks
+        <MTooltip wide align="start" placement="bottom" :delay="150">
+          <button
+            type="button"
+            class="net-help__icon"
+            aria-label="NAT, Shared and Bridged networks explained"
+            data-test="vmnet-help"
+          >
+            <CircleHelp />
+          </button>
+          <template #content>
+            <div class="net-help__text" data-test="vmnet-help-text">
+              <p>
+                <strong>NAT</strong> — the guest reaches the internet through your Mac, but has no
+                address anything can connect to (only port forwards). No setup.
+              </p>
+              <p>
+                <strong>Shared</strong> — the guest gets its own address on a private network inside
+                your Mac (e.g. 192.168.107.x). Your Mac is the gateway and hands out the addresses.
+                Your Mac and other guests on it reach the guest by IP; other devices on your LAN
+                don't see it. It doesn't change when your Mac changes Wi-Fi or goes offline.
+              </p>
+              <p>
+                <strong>Bridged</strong> — the guest joins your real network like another computer:
+                it gets an address from your router and every device on the LAN can reach it. It is
+                tied to one Mac interface (Wi-Fi, Ethernet); some company or guest networks don't
+                allow the extra device.
+              </p>
+              <p>
+                <strong>Which one?</strong> NAT for internet only; Shared to SSH or browse to the
+                guest from your Mac without exposing it; Bridged when other devices must reach it. A
+                VM can combine them with several network cards.
+              </p>
+            </div>
+          </template>
+        </MTooltip>
+      </h3>
       <span class="tab__hint">
         NAT works without setup. The Shared network and Bridged networks need socket_vmnet, a small
         helper that runs with administrator rights. Jellybean installs it for you; macOS asks for
@@ -116,18 +153,19 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
-import { RefreshCw } from 'lucide-vue-next'
+import { CircleHelp, RefreshCw } from 'lucide-vue-next'
 import type { VmnetDesired } from '../../bindings'
 import { sameDesired, useNetworkStore } from '../../stores/network'
 import MBadge from '../ui/MBadge.vue'
 import MButton from '../ui/MButton.vue'
 import MConfirmDialog from '../ui/MConfirmDialog.vue'
 import MToggle from '../ui/MToggle.vue'
+import MTooltip from '../ui/MTooltip.vue'
 
 /** Preferences → Network: the Shared network and Bridged networks, set up with one password. */
 export default defineComponent({
   name: 'NetworkPrefs',
-  components: { MBadge, MButton, MConfirmDialog, MToggle, RefreshCw },
+  components: { CircleHelp, MBadge, MButton, MConfirmDialog, MToggle, MTooltip, RefreshCw },
   data() {
     return {
       /** The switches' state; applied together so one password dialog covers every change. */
@@ -198,6 +236,34 @@ export default defineComponent({
 <style src="../settings/tabs/tab.css" scoped></style>
 <style src="./prefs.css" scoped></style>
 <style scoped>
+.net-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.net-help__icon {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--text-muted);
+  cursor: help;
+}
+.net-help__icon:hover,
+.net-help__icon:focus-visible {
+  color: var(--text);
+}
+.net-help__icon svg {
+  width: 16px;
+  height: 16px;
+}
+.net-help__text p {
+  margin: 0 0 var(--space-2);
+}
+.net-help__text p:last-child {
+  margin-bottom: 0;
+}
 .net-list {
   display: flex;
   flex-direction: column;

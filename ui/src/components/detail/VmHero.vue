@@ -13,15 +13,11 @@
       data-test="hero-terminal"
     />
     <span v-if="state === 'paused'" class="hero__thumb-badge">Paused</span>
-    <!-- Name, state and actions sit over the band art (dark tokens for contrast). -->
+    <!-- Name and actions sit over the band art (dark tokens for contrast); the state is in the
+         terminal line above. -->
     <div class="hero__body" data-theme="dark">
       <div class="hero__text">
         <h2 class="hero__name">{{ name }}</h2>
-        <p class="hero__state" data-test="hero-state">
-          <MStatusDot :state="state" />
-          {{ stateLabel }}
-          <span v-if="detail" class="hero__detail">· {{ detail }}</span>
-        </p>
         <div class="hero__secondary">
           <MButton
             v-if="state === 'running'"
@@ -95,7 +91,7 @@ import OsIcon from '../art/OsIcon.vue'
 import { STATE_LABEL } from '../../vmState'
 import MButton from '../ui/MButton.vue'
 import MCard from '../ui/MCard.vue'
-import MStatusDot, { type DotState } from '../ui/MStatusDot.vue'
+import type { DotState } from '../ui/MStatusDot.vue'
 import MTerminalLine from '../ui/MTerminalLine.vue'
 
 /** Top card of the VM page: the panel band art with the name, state and big power button over it. */
@@ -106,7 +102,6 @@ export default defineComponent({
     MTerminalLine,
     NetworkGraph,
     MCard,
-    MStatusDot,
     OsIcon,
     Pause,
     Play,
@@ -138,9 +133,6 @@ export default defineComponent({
       if (this.detail) parts.push(this.detail)
       return parts.join(' · ').toLowerCase()
     },
-    stateLabel(): string {
-      return STATE_LABEL[this.state]
-    },
     showStop(): boolean {
       return this.state === 'running' || this.state === 'paused' || this.state === 'stopping'
     },
@@ -166,8 +158,8 @@ export default defineComponent({
 }
 .hero__thumb {
   aspect-ratio: 16 / 5;
-  min-height: 210px;
-  max-height: 240px;
+  min-height: 189px;
+  max-height: 216px;
   width: 100%;
 }
 .hero__terminal {
@@ -222,17 +214,6 @@ export default defineComponent({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.hero__state {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: var(--space-1) 0 0;
-  color: var(--text-muted);
-  font-size: var(--text-base);
-}
-.hero__detail {
-  color: var(--text-faint);
 }
 .hero__secondary {
   display: flex;

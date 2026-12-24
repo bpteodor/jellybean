@@ -47,7 +47,7 @@ describe('VmHero', () => {
   it('shows a play button when stopped and a stop button when running', async () => {
     const stopped = mount(VmHero, { props: { ...base, state: 'stopped' } })
     expect(stopped.get('[data-test="hero-power"]').attributes('aria-label')).toBe('Start Alpine')
-    expect(stopped.get('[data-test="hero-state"]').text()).toContain('Stopped')
+    expect(stopped.get('[data-test="hero-terminal"]').text()).toContain('stopped')
     expect(stopped.find('[data-test="hero-force-stop"]').exists()).toBe(false)
     expect(stopped.classes()).toContain('hero--arm')
     await stopped.get('[data-test="hero-power"]').trigger('click')
@@ -58,7 +58,7 @@ describe('VmHero', () => {
     const running = mount(VmHero, { props: { ...base, state: 'running', detail: 'Native · HVF' } })
     const power = running.get('[data-test="hero-power"]')
     expect(power.attributes('aria-label')).toBe('Shut down Alpine')
-    expect(running.get('[data-test="hero-state"]').text()).toContain('Native · HVF')
+    expect(running.get('[data-test="hero-terminal"]').text()).toContain('native · hvf')
     expect(running.get('[data-test="hero-terminal"]').text()).toContain('> running · native · hvf')
     expect(running.get('[data-test="hero-terminal"]').text()).toContain('// qemu-system-aarch64')
     expect(running.find('[data-test="live-path"]').exists()).toBe(true)
@@ -159,7 +159,7 @@ describe('VmDetailView', () => {
       accel: { accel: 'tcg', native: false, reason: 'x86 on ARM' },
     })
     await flushPromises()
-    expect(w.get('[data-test="hero-state"]').text()).toContain('Emulated · TCG')
+    expect(w.get('[data-test="hero-terminal"]').text()).toContain('emulated · tcg')
     commands.shutdownVm.mockResolvedValueOnce('timed_out')
     await w.get('[data-test="hero-power"]').trigger('click')
     await flushPromises()

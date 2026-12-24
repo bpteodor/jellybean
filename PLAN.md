@@ -14,8 +14,8 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M10** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M10.4.1 |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Last completed subtask | M10.fix.4 |
 | Last updated | 2026-12-24 |
 
 ### Milestone overview
@@ -888,6 +888,17 @@ another device on the LAN can ping. Restart the Mac: the networks are still ther
 - [x] **M10.4.1** README, architecture doc, CHANGELOG
   Networking section rewritten around Preferences → Network and multiple cards.
 
+### M10 review fixes
+- [x] **M10.fix.1** Help in Preferences → Network
+  A question-mark icon whose tooltip explains NAT vs Shared vs Bridged.
+- [ ] **M10.fix.2** Several shared networks
+  Add, edit and remove shared networks, each with a name, gateway (subnet), mask and DHCP range end;
+  one daemon each; a Shared card picks which one.
+- [x] **M10.fix.3** Smaller sidebar artwork
+  The jellybeans picture above Preferences 20 % smaller.
+- [x] **M10.fix.4** Shorter VM header
+  The VM page header 10 % lower; the duplicate state line under the name removed.
+
 ### M10 REVIEW (user)
 Test: the 🧪 Testable result above.
 - [ ] **M10 REVIEW — approved by user**
@@ -1139,3 +1150,7 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-24 · M10.3.7 · no Terminal commands left: start errors point to Preferences → Network; starting a VM whose Shared/Bridged network is missing opens "Set up networking?" (Homebrew install if needed, one password, then the start goes on; main + console windows); Settings card has "Set up …" in place, an interface menu from vmnet's list, and a link to Preferences → Network (layout.openPrefs(tab)); new vmnet_sockets command
 2026-12-24 · M10.4.1 · README: Settings → Network cards, Networking section rewritten (table of NAT / Shared / Bridged, Preferences → Network steps, what gets installed, Homebrew service still honoured), Preferences and Troubleshooting entries; CHANGELOG Unreleased; architecture: network commands, process model, system-wide files
 2026-12-24 · M10 COMPLETE · awaiting review — see docs/reviews/M10.md (privileged install and a bridged lease still need the user's password to verify)
+2026-12-24 · M10 FIXES · review comments from the user in chat: help tooltip, several shared networks with subnet/DHCP, smaller sidebar art, shorter VM header
+2026-12-24 · M10.fix.1 · Preferences → Network: question-mark icon next to "Virtual networks" with a wide tooltip on NAT / Shared / Bridged and which to pick (MTooltip gains `wide` and `align="start"`)
+2026-12-24 · M10.fix.3 · sidebar jellybeans art max-width 220 → 176 px (−20 %)
+2026-12-24 · M10.fix.4 · VM header band 210–240 → 189–216 px (−10 %); the "● Stopped · detail" line under the name removed (the terminal line shows the same)

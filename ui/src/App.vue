@@ -448,7 +448,7 @@ export default defineComponent({
 .sidebar__beans {
   display: block;
   width: 100%;
-  max-width: 220px;
+  max-width: 176px;
   height: auto;
   margin: 0 0 var(--space-2);
   pointer-events: none;

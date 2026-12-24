@@ -159,6 +159,18 @@ describe('Preferences → Network', () => {
     expect(useNetworkStore().status!.daemons).toEqual([])
   })
 
+  it('explains NAT, Shared and Bridged in the help tooltip', async () => {
+    m.vmnetStatus.mockResolvedValue(status())
+    await mountPrefs()
+    expect(q('[data-test="vmnet-help-text"]')).toBeNull()
+    q('[data-test="vmnet-help"]').dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 200))
+    await flushPromises()
+    const text = q('[data-test="vmnet-help-text"]').textContent!
+    for (const word of ['NAT', 'Shared', 'Bridged', 'from your router', 'Which one?'])
+      expect(text).toContain(word)
+  })
+
   it('explains that vmnet needs macOS', async () => {
     m.vmnetStatus.mockResolvedValue(status({ supported: false }))
     await mountPrefs()
