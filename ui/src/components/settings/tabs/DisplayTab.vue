@@ -76,7 +76,7 @@ export default defineComponent({
     },
     inputHint(): string {
       return this.draft?.display.keyboard_input === 'characters'
-        ? 'You get the character you type on the Mac, whatever the guest’s layout.'
+        ? 'You get the character you type on the Mac, if the guest’s layout below has it.'
         : 'Keys go by position; the guest’s layout decides the character. Best when it matches the Mac’s.'
     },
     layouts(): Option[] {

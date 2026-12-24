@@ -156,14 +156,19 @@ resets its display.
   - **Physical keys** (default): keys go by position and the guest's own layout decides the
     character. Set the guest's layout to match your Mac's (Alpine: `setup-keymap de de`).
   - **Characters**: you get the character you typed on the Mac, even when the guest uses a
-    different layout. Set **Guest keyboard layout** to the layout set inside the guest; Option
-    acts as AltGr. Dead keys (accents typed in two steps) may not work: type the accented
-    letter directly or use Physical keys.
+    different layout. Jellybean presses the key for it on the guest's layout, with Shift or
+    AltGr as that layout needs. Set **Guest keyboard layout** to the layout set inside the
+    guest. A character the guest's layout doesn't have goes by key position. Option is the
+    guest's Alt for keys that don't type a character (Option+Tab is Alt+Tab). With Ctrl or ⌘
+    held, a letter goes as the guest's key for that letter, so shortcuts follow the letter.
+    Dead keys (accents typed in two steps) may not work: type the accented letter directly
+    or use Physical keys.
 
   ⌘ is the guest's Super/Windows key in both modes.
 - **Type Clipboard** types text where the clipboard can't go (installers, text consoles,
-  guests without an agent). It uses **Guest keyboard layout**, so set that to the guest's
-  layout. Up to 10,000 characters.
+  guests without an agent). Capitals, symbols and accented letters come out right when
+  **Guest keyboard layout** matches the layout inside the guest. Characters that layout
+  doesn't have are left out, and a message says how many. Up to 10,000 characters.
 - **Clipboard** (text only) needs the SPICE agent in the guest, then log out and in again:
   ```sh
   sudo apt install spice-vdagent     # Debian / Ubuntu

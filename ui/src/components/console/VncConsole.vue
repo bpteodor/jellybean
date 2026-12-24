@@ -16,7 +16,9 @@ import { readText, writeText } from '@tauri-apps/plugin-clipboard-manager'
 import type { KeyboardInput } from '../../bindings'
 import type { ScaleMode } from '../../stores/console'
 import { useToastsStore } from '../../stores/toasts'
-import { keyFor, typeText, MAX_TYPED } from './keyboard'
+import { call } from '../../api'
+import { commands } from '../../bindings'
+import { CharacterInput, GuestLayout, typeText, MAX_TYPED } from './keyboard'
 import { PointerCapture } from './pointerCapture'
 import { pressCombo, type Key } from './sendKeys'
 
@@ -49,6 +51,8 @@ export default defineComponent({
     scale: { type: String as PropType<ScaleMode>, default: 'fit' },
     /** Keys go as scancodes (physical) or as characters for QEMU's keymap. */
     keyboardInput: { type: String as PropType<KeyboardInput>, default: 'physical' },
+    /** The guest's keyboard layout (a QEMU keymap name), for characters and Type Clipboard. */
+    keyboardLayout: { type: String, default: 'en-us' },
   },
   emits: {
     /** The connection state changed. */
@@ -74,6 +78,9 @@ export default defineComponent({
       /** noVNC's own `sendKey`: the toolbar's key combos always go as physical keys. */
       rawSendKey: null as RFB['sendKey'] | null,
       typing: false,
+      /** The guest's layout, once its keymap is read (null: not read, or unreadable). */
+      layout: null as GuestLayout | null,
+      chars: null as CharacterInput | null,
     }
   },
   computed: {
@@ -95,6 +102,9 @@ export default defineComponent({
     password() {
       this.reconnectNow()
     },
+    keyboardLayout() {
+      void this.loadLayout()
+    },
     scale() {
       if (this.rfb) this.applyScale(this.rfb)
     },
@@ -110,6 +120,7 @@ export default defineComponent({
     )
     this.watchResolution()
     window.addEventListener('focus', this.sendHostClipboard)
+    void this.loadLayout()
     this.connect()
   },
   beforeUnmount() {
@@ -128,11 +139,20 @@ export default defineComponent({
       rfb.background = '#000'
       // noVNC's keyboard handler calls `this.sendKey`: route its keys through the mode.
       const raw = rfb.sendKey.bind(rfb)
+      const send = (keysym: number, code: string | null, down: boolean) => raw(keysym, code, down)
+      const chars = markRaw(new CharacterInput(send))
+      chars.layout = this.layout
+      const route = (keysym: number, code: string | null, down: boolean) => {
+        if (this.keyboardInput === 'characters') chars.key(keysym, code, down)
+        else raw(keysym, code, down)
+      }
       rfb.sendKey = (keysym, code, down) => {
-        const key = keyFor(this.keyboardInput, keysym, code)
-        raw(key.keysym, key.code, down)
+        if (down !== undefined) return route(keysym, code, down)
+        route(keysym, code, true)
+        route(keysym, code, false)
       }
       this.rawSendKey = raw
+      this.chars = chars
       rfb.addEventListener('connect', this.onConnect)
       rfb.addEventListener('disconnect', this.onDisconnect)
       rfb.addEventListener('credentialsrequired', this.onCredentials)
@@ -169,6 +189,7 @@ export default defineComponent({
       if (!rfb) return
       this.rfb = null
       this.rawSendKey = null
+      this.chars = null
       rfb.removeEventListener('connect', this.onConnect)
       rfb.removeEventListener('disconnect', this.onDisconnect)
       rfb.removeEventListener('credentialsrequired', this.onCredentials)
@@ -254,10 +275,23 @@ export default defineComponent({
       pressCombo(keys, (keysym, code, down) => send(keysym, code, down))
       this.focus()
     },
+    /** Reads the keymap of the guest's layout. Without it, keys go as keysyms only. */
+    async loadLayout() {
+      const name = this.keyboardLayout
+      let layout: GuestLayout | null = null
+      try {
+        layout = markRaw(new GuestLayout(await call(commands.keyboardMap, name)))
+      } catch {
+        layout = null
+      }
+      if (name !== this.keyboardLayout) return
+      this.layout = layout
+      if (this.chars) this.chars.layout = layout
+    },
     /**
-     * Types the Mac clipboard's text as key presses: each character goes as a keysym, and
-     * QEMU picks its keys on the VM's keyboard layout. For guests without a clipboard agent
-     * (installers, text consoles).
+     * Types the Mac clipboard's text as key presses: each character goes as the key that types
+     * it on the VM's keyboard layout, with Shift or AltGr as needed. For guests without a
+     * clipboard agent (installers, text consoles).
      */
     async typeClipboard() {
       const send = this.rawSendKey
@@ -280,11 +314,20 @@ export default defineComponent({
       this.focus()
       this.typing = true
       try {
-        await typeText(text, (keysym, down) => {
-          if (this.rawSendKey !== send) return false
-          send(keysym, null, down)
-          return true
-        })
+        const done = await typeText(
+          text,
+          (keysym, code, down) => {
+            if (this.rawSendKey !== send) return false
+            send(keysym, code, down)
+            return true
+          },
+          this.layout,
+        )
+        if (done.missing > 0)
+          useToastsStore().push({
+            kind: 'warning',
+            title: `${done.missing.toLocaleString()} characters aren’t on the guest’s keyboard layout and were left out.`,
+          })
       } finally {
         this.typing = false
       }

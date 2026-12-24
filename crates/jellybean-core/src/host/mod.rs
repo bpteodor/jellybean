@@ -5,6 +5,8 @@ pub mod binaries;
 pub mod firmware;
 pub mod info;
 pub mod interfaces;
+pub mod keymap;
+mod keysym_names;
 pub mod resources;
 pub(crate) mod run;
 pub mod version;

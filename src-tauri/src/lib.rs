@@ -27,6 +27,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         .commands(collect_commands![
             commands::app_version,
             commands::host_info,
+            commands::keyboard_map,
             network::vmnet_status,
             network::vmnet_sockets,
             network::vmnet_apply,

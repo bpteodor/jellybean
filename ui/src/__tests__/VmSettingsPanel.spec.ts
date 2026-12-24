@@ -297,7 +297,7 @@ describe('settings panel', () => {
     setValue('[data-test="set-keyboard-layout"]', String(german))
     setValue('[data-test="set-keyboard-input"]', '1')
     await flushPromises()
-    expect(document.body.textContent).toContain('whatever the guest’s layout')
+    expect(document.body.textContent).toContain('if the guest’s layout below has it')
     q('[data-test="settings-save"]').click()
     await flushPromises()
     const saved = commands.updateVm.mock.calls[0]![0]

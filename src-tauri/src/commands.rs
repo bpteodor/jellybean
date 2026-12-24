@@ -2,8 +2,10 @@
 
 use std::path::PathBuf;
 
-use jellybean_core::host::{HostInfo, SearchPaths};
-use jellybean_core::{Error, Result};
+use jellybean_core::host::firmware::share_dirs_for;
+use jellybean_core::host::keymap::{load_keymap, KeymapEntry};
+use jellybean_core::host::{HostInfo, QemuBinaries, SearchPaths};
+use jellybean_core::{Arch, Error, Result};
 
 /// Environment variable naming a directory with QEMU binaries to use first. It
 /// wins over the Preferences setting (handy for development).
@@ -71,4 +73,26 @@ mod tests {
         assert!(info.resources.cpu_count >= 1);
         assert_eq!(info.guests.len(), 2);
     }
+}
+
+/// How each character is typed on keyboard layout `layout` (a QEMU keymap name), from the
+/// keymap of the QEMU in use. The console uses it to press Shift and AltGr itself.
+#[tauri::command]
+pub async fn keyboard_map(layout: String) -> Result<Vec<KeymapEntry>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let bins = QemuBinaries::find(&search_paths());
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        for d in Arch::ALL
+            .iter()
+            .filter_map(|&a| bins.system(a))
+            .flat_map(share_dirs_for)
+        {
+            if !dirs.contains(&d) {
+                dirs.push(d);
+            }
+        }
+        load_keymap(&dirs, &layout)
+    })
+    .await
+    .map_err(|e| Error::Qemu(format!("reading the keymap failed: {e}")))?
 }

@@ -13,6 +13,11 @@ export const commands = {
 	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
 	/** Detects QEMU, accelerators, firmware and host resources. */
 	hostInfo: (options?: InvokeOptions) => __TAURI_INVOKE<HostInfo_Serialize>("host_info", undefined, options),
+	/**
+	 * How each character is typed on keyboard layout `layout` (a QEMU keymap name), from the
+	 * keymap of the QEMU in use. The console uses it to press Shift and AltGr itself.
+	 */
+	keyboardMap: (layout: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapEntry_Serialize[]>("keyboard_map", { layout }, options),
 	/** The daemons, socket_vmnet and the interfaces that can be bridged. */
 	vmnetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<VmnetServiceStatus_Serialize>("vmnet_status", undefined, options),
 	/**
@@ -763,6 +768,31 @@ export type KeyboardInput =
  *  `keyboard_layout`. For a guest whose layout differs from the Mac's.
  */
 "characters";
+
+/**  One way to type a keysym: a key and the modifiers held with it. */
+export type KeymapEntry = KeymapEntry_Serialize | KeymapEntry_Deserialize;
+
+/**  One way to type a keysym: a key and the modifiers held with it. */
+export type KeymapEntry_Deserialize = {
+	keysym: number,
+	/**  The Unicode character the keysym stands for, if any. */
+	char?: number | null,
+	/**  The key, as a browser key code (`KeyboardEvent.code`, e.g. `KeyQ`). */
+	code: string,
+	shift: boolean,
+	altgr: boolean,
+};
+
+/**  One way to type a keysym: a key and the modifiers held with it. */
+export type KeymapEntry_Serialize = {
+	keysym: number,
+	/**  The Unicode character the keysym stands for, if any. */
+	char: number | null,
+	/**  The key, as a browser key code (`KeyboardEvent.code`, e.g. `KeyQ`). */
+	code: string,
+	shift: boolean,
+	altgr: boolean,
+};
 
 /**
  *  A window changed the library (saved settings, renamed, created, deleted…): the other

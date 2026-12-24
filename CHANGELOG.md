@@ -8,11 +8,14 @@ All notable changes to Jellybean. Versions follow [Semantic Versioning](https://
 
 - **Keyboard layouts.** Settings → Display → Keyboard: **Keys typed** is *Physical keys* (by
   position; the guest's layout decides, as before) or *Characters* (you get the character typed
-  on the Mac, whatever the guest's layout). **Guest keyboard layout** picks one of QEMU's 34
-  keymaps (passed as `-k`). Stored as `keyboard_layout` / `keyboard_input` under `[display]`;
+  on the Mac when the guest's layout has it: the console presses that layout's key with the
+  Shift or AltGr it needs, from QEMU's keymap). Option is Alt for non-character keys.
+  **Guest keyboard layout** picks one of QEMU's 34 keymaps (also passed as `-k`). Stored as `keyboard_layout` / `keyboard_input` under `[display]`;
   older VMs get `en-us` and Physical keys.
 - **Type Clipboard** in the console's Send keys menu types the Mac clipboard's text as key
-  presses, through the guest keyboard layout. For installers and guests without a clipboard agent.
+  presses on the guest keyboard layout, with Shift and AltGr as needed. Characters the layout
+  lacks are left out, and a message says how many. For installers and guests without a
+  clipboard agent.
 
 ### Networking
 

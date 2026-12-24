@@ -77,6 +77,7 @@
             :password="access.password"
             :scale="scale"
             :keyboard-input="config.display.keyboard_input ?? 'physical'"
+            :keyboard-layout="config.display.keyboard_layout ?? 'en-us'"
             @auth-failed="onAuthFailed"
             @status="vncStatus = $event"
             @captured="captured = $event"

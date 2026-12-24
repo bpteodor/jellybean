@@ -53,6 +53,16 @@ vi.mock('@novnc/novnc', () => ({
 const clip = vi.hoisted(() => ({ readText: vi.fn(), writeText: vi.fn() }))
 vi.mock('@tauri-apps/plugin-clipboard-manager', () => clip)
 
+// The guest layout's keymap: H is Shift+H, i is I, Enter; z sits on the Y key (German).
+const keymap = vi.hoisted(() => vi.fn())
+vi.mock('../bindings', () => ({ commands: { keyboardMap: keymap } }))
+const KEYMAP = [
+  { keysym: 0x48, char: 0x48, code: 'KeyH', shift: true, altgr: false },
+  { keysym: 0x69, char: 0x69, code: 'KeyI', shift: false, altgr: false },
+  { keysym: 0x7a, char: 0x7a, code: 'KeyY', shift: false, altgr: false },
+  { keysym: 0xff0d, char: 0x0d, code: 'Enter', shift: false, altgr: false },
+]
+
 import VncConsole, { reconnectDelay } from '../components/console/VncConsole.vue'
 
 const last = () => rfbs[rfbs.length - 1]
@@ -65,6 +75,7 @@ describe('VncConsole', () => {
   beforeEach(() => {
     clip.readText.mockReset().mockResolvedValue('')
     clip.writeText.mockReset().mockResolvedValue(undefined)
+    keymap.mockReset().mockResolvedValue(KEYMAP)
     rfbs.length = 0
     vi.useFakeTimers()
   })
@@ -154,17 +165,19 @@ describe('VncConsole', () => {
     const w = mountVnc()
     last().sendKey(0x79, 'KeyY', true) // what noVNC's keyboard handler calls
     expect(last().sent).toHaveBeenLastCalledWith(0x79, 'KeyY', true)
-    await w.setProps({ keyboardInput: 'characters' })
-    last().sendKey(0x79, 'KeyY', true)
-    expect(last().sent).toHaveBeenLastCalledWith(0x79, null, true)
+    await w.setProps({ keyboardInput: 'characters', keyboardLayout: 'de' })
+    await flushPromises()
+    expect(keymap).toHaveBeenLastCalledWith('de')
+    last().sendKey(0x7a, 'KeyZ', true) // z goes as the guest's key for z
+    expect(last().sent).toHaveBeenLastCalledWith(0x7a, 'KeyY', false)
     last().sendKey(0xffe9, 'MetaLeft', true) // noVNC's ⌘ as Alt: stays Super
-    expect(last().sent).toHaveBeenLastCalledWith(0xffeb, null, true)
+    expect(last().sent).toHaveBeenLastCalledWith(0xffeb, 'MetaLeft', true)
     // Key combos from the toolbar stay physical.
     w.vm.sendKeys([{ keysym: 0xff09, code: 'Tab' }])
     expect(last().sent).toHaveBeenLastCalledWith(0xff09, 'Tab', false)
   })
 
-  it('types the clipboard as characters', async () => {
+  it('types the clipboard with the keys of the guest layout', async () => {
     vi.useRealTimers()
     clip.readText.mockResolvedValue('Hi\n')
     const w = mountVnc()
@@ -173,12 +186,29 @@ describe('VncConsole', () => {
     last().sent.mockClear()
     await w.vm.typeClipboard()
     expect(last().sent.mock.calls).toEqual([
-      [0x48, null, true],
-      [0x48, null, false],
+      [0xffe1, 'ShiftLeft', true],
+      [0x48, 'KeyH', true],
+      [0x48, 'KeyH', false],
+      [0xffe1, 'ShiftLeft', false],
+      [0x69, 'KeyI', true],
+      [0x69, 'KeyI', false],
+      [0xff0d, 'Enter', true],
+      [0xff0d, 'Enter', false],
+    ])
+  })
+
+  it('types keysyms when the keymap cannot be read', async () => {
+    vi.useRealTimers()
+    keymap.mockRejectedValue(new Error('no QEMU'))
+    clip.readText.mockResolvedValue('i')
+    const w = mountVnc()
+    last().fire('connect')
+    await flushPromises()
+    last().sent.mockClear()
+    await w.vm.typeClipboard()
+    expect(last().sent.mock.calls).toEqual([
       [0x69, null, true],
       [0x69, null, false],
-      [0xff0d, null, true],
-      [0xff0d, null, false],
     ])
   })
 
