@@ -2,6 +2,7 @@
 
 pub mod commands;
 pub mod menu;
+pub mod network;
 pub mod prefs;
 pub mod quit;
 pub mod runner;
@@ -26,6 +27,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         .commands(collect_commands![
             commands::app_version,
             commands::host_info,
+            network::vmnet_status,
+            network::vmnet_apply,
+            network::vmnet_uninstall,
+            network::vmnet_install_binary,
             prefs::get_preferences,
             prefs::set_preferences,
             prefs::default_library_dir,

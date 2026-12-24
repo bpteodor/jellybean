@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M10** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M10.3.4 |
+| Last completed subtask | M10.3.6 |
 | Last updated | 2026-12-24 |
 
 ### Milestone overview
@@ -874,10 +874,10 @@ another device on the LAN can ping. Restart the Mac: the networks are still ther
 - [x] **M10.3.4** Status & detection
   Which Jellybean daemons are installed and answering, socket_vmnet found in Homebrew and its
   version; `vmnet::detect` prefers Jellybean's sockets, still accepts Homebrew's.
-- [ ] **M10.3.5** Commands
+- [x] **M10.3.5** Commands
   `vmnet_status`, `vmnet_apply(desired)` (one administrator prompt), `vmnet_uninstall`,
   `vmnet_install_binary` (runs `brew install socket_vmnet` with progress).
-- [ ] **M10.3.6** Preferences → Network
+- [x] **M10.3.6** Preferences → Network
   Status, Install socket_vmnet, a Shared switch and one switch per host interface, Apply
   (asks for the password), Remove all.
 - [ ] **M10.3.7** No dead ends
@@ -1134,3 +1134,5 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-24 · M10.3.2 · host::interfaces: vmnet_copy_shared_interface_list via FFI (no root), hardware port names from networksetup, IPv4 from ifconfig; bridgeable first, then unplugged en* ports; parser tests on recorded output
 2026-12-24 · M10.3.3 · host::vmnet_service: VmnetDesired → launchd plists (plutil-linted) and one sh script (copy binary, bootout/remove unwanted, write+bootstrap wanted with retry, Remove all); sh_quote, osascript argv, cancel detection; tests incl. sh -n and a sandboxed run of the cleanup loop
 2026-12-24 · M10.3.4 · vmnet_service::status(): installed daemons from dev.jellybean.vmnet.*.plist + live socket check, versions of the root copy and Homebrew socket_vmnet, brew path, bridgeable interfaces; vmnet::detect prefers /var/run/dev.jellybean.vmnet.* and falls back to Homebrew sockets
+2026-12-24 · M10.3.5 · src-tauri network.rs: vmnet_status, vmnet_apply (osascript admin dialog with the script as argv; cancel → cancelled, waits up to 8 s for sockets), vmnet_uninstall, vmnet_install_binary (brew install, no auto-update); one change at a time; tests with a fake osascript
+2026-12-24 · M10.3.6 · Preferences → Network (NetworkPrefs + network store): socket_vmnet state and Install button, Shared + one switch per interface (unconnected ones disabled, vanished ones still listed), Apply changes = one password dialog, Running / Not answering badges, Remove all with confirm; vitest + e2e fake status

@@ -12,6 +12,7 @@
       <template #behaviour><BehaviourPrefs /></template>
       <template #library><LibraryPrefs /></template>
       <template #qemu><QemuPrefs /></template>
+      <template #network><NetworkPrefs /></template>
     </MTabs>
     <p
       v-if="error && (tab === 'general' || tab === 'behaviour')"
@@ -33,14 +34,23 @@ import MTabs, { type TabItem } from '../ui/MTabs.vue'
 import BehaviourPrefs from './BehaviourPrefs.vue'
 import GeneralPrefs from './GeneralPrefs.vue'
 import LibraryPrefs from './LibraryPrefs.vue'
+import NetworkPrefs from './NetworkPrefs.vue'
 import QemuPrefs from './QemuPrefs.vue'
 
-export type PrefsTab = 'general' | 'behaviour' | 'library' | 'qemu'
+export type PrefsTab = 'general' | 'behaviour' | 'library' | 'qemu' | 'network'
 
 /** The app's Preferences (⌘,). Every change is saved at once; there is no Save button. */
 export default defineComponent({
   name: 'PreferencesDialog',
-  components: { BehaviourPrefs, GeneralPrefs, LibraryPrefs, MDialog, MTabs, QemuPrefs },
+  components: {
+    BehaviourPrefs,
+    GeneralPrefs,
+    LibraryPrefs,
+    MDialog,
+    MTabs,
+    NetworkPrefs,
+    QemuPrefs,
+  },
   props: {
     open: { type: Boolean, required: true },
   },
@@ -55,6 +65,7 @@ export default defineComponent({
         { id: 'behaviour', label: 'Behaviour' },
         { id: 'library', label: 'Library' },
         { id: 'qemu', label: 'QEMU' },
+        { id: 'network', label: 'Network' },
       ] as TabItem[],
     }
   },

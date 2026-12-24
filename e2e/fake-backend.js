@@ -48,6 +48,25 @@
   const commands = {
     app_version: () => '0.0.0-e2e',
     host_info: () => clone(fixtures.host),
+    vmnet_status: () => ({
+      supported: true,
+      daemons: [
+        {
+          label: 'dev.jellybean.vmnet.shared',
+          interface: null,
+          socket: '/var/run/dev.jellybean.vmnet.shared',
+          running: true,
+        },
+      ],
+      installed_version: '1.2.2',
+      homebrew_binary: '/opt/homebrew/Cellar/socket_vmnet/1.2.2/bin/socket_vmnet',
+      homebrew_version: '1.2.2',
+      brew: '/opt/homebrew/bin/brew',
+      interfaces: [
+        { device: 'en0', name: 'Wi-Fi', ipv4: '192.168.1.20', bridgeable: true },
+        { device: 'en3', name: 'Ethernet', ipv4: null, bridgeable: false },
+      ],
+    }),
     get_preferences: () => clone(state.prefs),
     set_preferences: ({ prefs }) => (state.prefs = { ...state.prefs, ...prefs }),
     default_library_dir: () => LIB,

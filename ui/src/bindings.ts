@@ -13,6 +13,17 @@ export const commands = {
 	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
 	/** Detects QEMU, accelerators, firmware and host resources. */
 	hostInfo: (options?: InvokeOptions) => __TAURI_INVOKE<HostInfo_Serialize>("host_info", undefined, options),
+	/** The daemons, socket_vmnet and the interfaces that can be bridged. */
+	vmnetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<VmnetServiceStatus_Serialize>("vmnet_status", undefined, options),
+	/**
+	 * Makes the installed networks match `desired`, after one administrator password dialog.
+	 * socket_vmnet is copied fresh from Homebrew each time, so an upgrade there is picked up.
+	 */
+	vmnetApply: (desired: VmnetDesired, options?: InvokeOptions) => __TAURI_INVOKE<VmnetApplyResult_Serialize>("vmnet_apply", { desired }, options),
+	/** Removes every network, the daemons and the root copy of socket_vmnet. */
+	vmnetUninstall: (options?: InvokeOptions) => __TAURI_INVOKE<VmnetApplyResult_Serialize>("vmnet_uninstall", undefined, options),
+	/** `brew install socket_vmnet` (no root needed). Takes a while on a slow connection. */
+	vmnetInstallBinary: (options?: InvokeOptions) => __TAURI_INVOKE<VmnetServiceStatus_Serialize>("vmnet_install_binary", undefined, options),
 	getPreferences: (options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("get_preferences", undefined, options),
 	/**
 	 * Checks and saves `prefs`. The library folder only changes through
@@ -635,6 +646,33 @@ export type HostInfo_Serialize = {
 	swtpm: string | null,
 };
 
+/**  A host interface that can be bridged to. */
+export type HostInterface = HostInterface_Serialize | HostInterface_Deserialize;
+
+/**  A host interface that can be bridged to. */
+export type HostInterface_Deserialize = {
+	/**  The BSD name, e.g. `en0`. */
+	device: string,
+	/**  The hardware port name, e.g. `Wi-Fi`; the device name when macOS has none. */
+	name: string,
+	/**  Its IPv4 address now, if it has one. */
+	ipv4?: string | null,
+	/**  vmnet can bridge to it now (it is in vmnet's shared-interface list). */
+	bridgeable: boolean,
+};
+
+/**  A host interface that can be bridged to. */
+export type HostInterface_Serialize = {
+	/**  The BSD name, e.g. `en0`. */
+	device: string,
+	/**  The hardware port name, e.g. `Wi-Fi`; the device name when macOS has none. */
+	name: string,
+	/**  Its IPv4 address now, if it has one. */
+	ipv4: string | null,
+	/**  vmnet can bridge to it now (it is in vmnet's shared-interface list). */
+	bridgeable: boolean,
+};
+
 /**  What the host can give to VMs. */
 export type HostResources = HostResources_Serialize | HostResources_Deserialize;
 
@@ -724,6 +762,29 @@ export type LogFile_Serialize = {
 export type LogText = {
 	text: string,
 	truncated: boolean,
+};
+
+/**  One of Jellybean's daemons as installed now. */
+export type ManagedDaemon = ManagedDaemon_Serialize | ManagedDaemon_Deserialize;
+
+/**  One of Jellybean's daemons as installed now. */
+export type ManagedDaemon_Deserialize = {
+	label: string,
+	/**  `None` for the shared network; the interface for a bridged one. */
+	interface?: string | null,
+	socket: string,
+	/**  Its socket accepts a connection now. */
+	running: boolean,
+};
+
+/**  One of Jellybean's daemons as installed now. */
+export type ManagedDaemon_Serialize = {
+	label: string,
+	/**  `None` for the shared network; the interface for a bridged one. */
+	interface: string | null,
+	socket: string,
+	/**  Its socket accepts a connection now. */
+	running: boolean,
 };
 
 /**  One removable drive of a running VM. */
@@ -1271,6 +1332,29 @@ export type VmThumbnail = {
 	id: string,
 };
 
+/**  The result of a change that needed the administrator dialog. */
+export type VmnetApplyResult = VmnetApplyResult_Serialize | VmnetApplyResult_Deserialize;
+
+/**  The result of a change that needed the administrator dialog. */
+export type VmnetApplyResult_Deserialize = {
+	/**  The user clicked Cancel in the password dialog; nothing changed. */
+	cancelled: boolean,
+	status: VmnetServiceStatus_Deserialize,
+};
+
+/**  The result of a change that needed the administrator dialog. */
+export type VmnetApplyResult_Serialize = {
+	/**  The user clicked Cancel in the password dialog; nothing changed. */
+	cancelled: boolean,
+	status: VmnetServiceStatus_Serialize,
+};
+
+/**  The networks the user wants: Shared on or off, and the interfaces to bridge to. */
+export type VmnetDesired = {
+	shared: boolean,
+	bridged: string[],
+};
+
 /**  What socket_vmnet offers on this host. */
 export type VmnetInfo = VmnetInfo_Serialize | VmnetInfo_Deserialize;
 
@@ -1288,6 +1372,43 @@ export type VmnetInfo_Serialize = {
 	shared: string | null,
 	/**  Bridged-mode sockets, one per host interface, sorted by interface. */
 	bridged: BridgedSocket[],
+};
+
+/**  What Preferences → Network shows: the daemons, socket_vmnet, and what can be bridged. */
+export type VmnetServiceStatus = VmnetServiceStatus_Serialize | VmnetServiceStatus_Deserialize;
+
+/**  What Preferences → Network shows: the daemons, socket_vmnet, and what can be bridged. */
+export type VmnetServiceStatus_Deserialize = {
+	/**  vmnet exists here (macOS). */
+	supported: boolean,
+	/**  Jellybean's daemons, Shared first, then bridged ones by interface. */
+	daemons: ManagedDaemon_Deserialize[],
+	/**  The version of the copy that runs as root, when it is installed. */
+	installed_version?: string | null,
+	/**  socket_vmnet from Homebrew (the file a new install copies), resolved to its real path. */
+	homebrew_binary?: string | null,
+	homebrew_version?: string | null,
+	/**  `brew`, to install socket_vmnet with when it is missing. */
+	brew?: string | null,
+	/**  Host interfaces to offer for bridging, bridgeable first. */
+	interfaces: HostInterface_Deserialize[],
+};
+
+/**  What Preferences → Network shows: the daemons, socket_vmnet, and what can be bridged. */
+export type VmnetServiceStatus_Serialize = {
+	/**  vmnet exists here (macOS). */
+	supported: boolean,
+	/**  Jellybean's daemons, Shared first, then bridged ones by interface. */
+	daemons: ManagedDaemon_Serialize[],
+	/**  The version of the copy that runs as root, when it is installed. */
+	installed_version: string | null,
+	/**  socket_vmnet from Homebrew (the file a new install copies), resolved to its real path. */
+	homebrew_binary: string | null,
+	homebrew_version: string | null,
+	/**  `brew`, to install socket_vmnet with when it is missing. */
+	brew: string | null,
+	/**  Host interfaces to offer for bridging, bridgeable first. */
+	interfaces: HostInterface_Serialize[],
 };
 
 /* Tauri Specta runtime */
