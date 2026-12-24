@@ -1,6 +1,6 @@
 # Jellybean architecture
 
-This is how the pieces fit together. For using the app, see the [README](../README.md); for
+This is how the pieces fit together. For using the app, see the [manual](manual.md); for
 the plan and decisions, see [PLAN.md](../PLAN.md) and [docs/decisions](decisions/).
 
 ## Overview
@@ -117,8 +117,6 @@ The UI is in `ui/`, written in Vue 3 with the Options API, Pinia stores and Type
   - `logs/`
   - `run/`: pid, sockets and console ports while the VM runs; the last serial log and thumbnail
     after it stops.
-
-  The README has the full layout.
 - **Exports** are one `.jellybean.tar.zst` file: the bundle without `run/` and `logs/`. A linked
   clone's disks are flattened into it. Import unpacks it as a new VM.
 
@@ -142,6 +140,6 @@ Run them with `--ignored` after `scripts/fetch-test-images.sh`. Images live in
 
 - `scripts/build-dmg.sh`: release app and DMG, signed ad hoc.
 - `scripts/sign-notarize.sh`: Developer ID signing and notarisation (not used yet).
-- `npm run screenshots`: the README images.
+- `npm run screenshots`: the images in the README and manual.
 
 The version lives in `Cargo.toml` (`[workspace.package]`), with `package.json` kept equal.

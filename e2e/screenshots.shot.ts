@@ -1,4 +1,4 @@
-// Takes the README screenshots (see playwright.screenshots.config.ts). Not part of the checks.
+// Takes the README and manual screenshots (see playwright.screenshots.config.ts). Not part of the checks.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
@@ -25,6 +25,11 @@ const SEED = `;(() => {
     const config = JSON.parse(JSON.stringify(f.presets[preset]))
     config.id = '00000000-0000-4000-8000-00000000000' + i
     config.name = name
+    if (name === 'Debian 13') {
+      config.networks[0].port_forwards = [{ protocol: 'tcp', host_port: 2222, guest_port: 22 }]
+      config.networks.push({ mode: 'vmnet_bridged', nic_model: 'virtio-net-pci',
+        mac: '52:54:00:3e:91:0c', port_forwards: [], bridge_interface: 'en0' })
+    }
     s.vms.push({ path: LIB + '/' + name + '.jellybean', folder_name: name, config,
       error: null, last_used: null, external: false })
     states.push({ id: config.id, state: { state }, accel })
@@ -53,4 +58,29 @@ test('README screenshots', async ({ page }) => {
   await page.mouse.move(0, 0)
   await page.waitForTimeout(500)
   await panel.screenshot({ path: out('vm-settings.png') })
+
+  // Taller window so both network cards fit without scrolling.
+  await page.setViewportSize({ width: 1200, height: 1500 })
+  await panel.getByRole('tab', { name: 'Network' }).click()
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(500)
+  await panel.screenshot({ path: out('vm-network.png') })
+  await page.setViewportSize({ width: 1200, height: 780 })
+
+  await page.getByTestId('tb-new').click()
+  const wizard = page.getByTestId('wizard')
+  await expect(wizard).toBeVisible()
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(500)
+  await page.getByRole('dialog').screenshot({ path: out('new-vm.png') })
+  await page.keyboard.press('Escape')
+  await expect(wizard).toBeHidden()
+
+  await page.getByTestId('open-prefs').click()
+  const prefs = page.getByRole('dialog', { name: 'Preferences' })
+  await expect(prefs).toBeVisible()
+  await prefs.getByRole('tab', { name: 'Network' }).click()
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(500)
+  await prefs.screenshot({ path: out('prefs-network.png') })
 })

@@ -109,7 +109,7 @@ downloads cannot be fetched by a script. What is in place for it:
 - **Drivers ISO**: the wizard can add the `virtio-win` ISO as a second CD drive (for
   the VirtIO network card on ARM, and for VirtIO disks).
 
-See the README, "Installing Windows", for the steps.
+See the manual, [Installing Windows](manual.md#installing-windows), for the steps.
 
 ## Reproducing
 

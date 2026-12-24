@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// README screenshots: `npm run screenshots` writes docs/img/*.png from a production build of
+// Docs screenshots: `npm run screenshots` writes docs/img/*.png from a production build of
 // the UI (no dev-only links) with the fake backend and sample VMs (e2e/screenshots.shot.ts).
 const PORT = 1431
 

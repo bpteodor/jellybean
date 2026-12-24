@@ -2,7 +2,7 @@
 
 Jellybean is a desktop VM manager on top of QEMU (x86_64 + AArch64 guests), built with Tauri 2
 (Rust) and **Vue 3 using the Options API** + TypeScript. The full plan, technical decisions and
-progress are in `PLAN.md`; user-facing docs are in `README.md`.
+progress are in `PLAN.md`; user-facing docs are in `README.md` (install, build) and `docs/manual.md` (the manual).
 
 ## Work loop
 
@@ -49,9 +49,10 @@ The user checks `M<n> REVIEW — approved by user` (and the ☐ in the overview)
 then sets `Current milestone` to `M<n+1>`, `Milestone state` to `IN_PROGRESS`, and continues the loop.
 If the review file got user comments, handle those first as extra subtasks (`M<n>.fix.<k>`).
 
-## README rules
+## README and manual rules
 
-- `README.md` documents how to **use** the app. Each milestone's last task updates it.
+- `README.md` covers what the app is, installing and building; `docs/manual.md` documents how to
+  **use** it. Each milestone's last task updates them. Keep both short.
 - Sections for features not built yet carry the marker `> 🚧 Planned for M<n>`. Remove the marker
   only when the feature works; describe what the app actually does, not what the plan says.
 - Keep commands copy-pasteable and verified.
