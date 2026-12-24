@@ -14,7 +14,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | Field | Value |
 |---|---|
 | Current milestone | **M10** |
-| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
 | Last completed subtask | M10.4.1 |
 | Last updated | 2026-12-24 |
 
@@ -1138,3 +1138,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-24 · M10.3.6 · Preferences → Network (NetworkPrefs + network store): socket_vmnet state and Install button, Shared + one switch per interface (unconnected ones disabled, vanished ones still listed), Apply changes = one password dialog, Running / Not answering badges, Remove all with confirm; vitest + e2e fake status
 2026-12-24 · M10.3.7 · no Terminal commands left: start errors point to Preferences → Network; starting a VM whose Shared/Bridged network is missing opens "Set up networking?" (Homebrew install if needed, one password, then the start goes on; main + console windows); Settings card has "Set up …" in place, an interface menu from vmnet's list, and a link to Preferences → Network (layout.openPrefs(tab)); new vmnet_sockets command
 2026-12-24 · M10.4.1 · README: Settings → Network cards, Networking section rewritten (table of NAT / Shared / Bridged, Preferences → Network steps, what gets installed, Homebrew service still honoured), Preferences and Troubleshooting entries; CHANGELOG Unreleased; architecture: network commands, process model, system-wide files
+2026-12-24 · M10 COMPLETE · awaiting review — see docs/reviews/M10.md (privileged install and a bridged lease still need the user's password to verify)

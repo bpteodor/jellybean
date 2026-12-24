@@ -20,9 +20,9 @@
           Jellybean installs socket_vmnet with Homebrew, then macOS asks for your password once.
         </template>
         <template v-else>
-          Jellybean sets {{ setup.needs.length === 1 ? 'it' : 'them' }} up now; macOS asks for your
-          password once. They stay on (also after a restart) until you turn them off in Preferences
-          → Network.
+          Jellybean sets {{ one ? 'it' : 'them' }} up now; macOS asks for your password once.
+          {{ one ? 'It stays' : 'They stay' }} on (also after a restart) until you turn
+          {{ one ? 'it' : 'them' }} off in Preferences → Network.
         </template>
       </p>
       <p v-if="notice" class="setup__hint" data-test="network-setup-notice">{{ notice }}</p>
@@ -60,6 +60,9 @@ export default defineComponent({
     /** Known to need the Homebrew install first (unknown until the status has loaded). */
     needsBinary(): boolean {
       return !!this.status && !this.binaryReady
+    },
+    one(): boolean {
+      return this.setup?.needs.length === 1
     },
     busyLabel(): string {
       if (this.busy === 'install') return 'Installing socket_vmnet…'
