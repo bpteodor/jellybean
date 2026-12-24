@@ -13,10 +13,10 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 
 | Field | Value |
 |---|---|
-| Current milestone | **M9** |
-| Milestone state | `AWAITING_REVIEW` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
+| Current milestone | **M10** |
+| Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
 | Last completed subtask | M9.4.3 |
-| Last updated | 2026-12-23 |
+| Last updated | 2026-12-24 |
 
 ### Milestone overview
 
@@ -32,6 +32,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 | M7 | Guest OS support (x86 & ARM matrix) | Install Windows 11 ARM and an x86 Linux from the built-in presets | ☐ |
 | M8 | Polish & app-level features | Preferences, export/import, ⌘K palette, first-run onboarding | ☐ |
 | M9 | Packaging & release | Install the DMG on a clean account and run a VM | ☐ |
+| M10 | Networking: multiple cards & managed vmnet | Two NICs incl. Bridged, set up from Preferences with one password prompt | ☐ |
 
 ### Legend
 
@@ -824,6 +825,74 @@ Test: install the DMG on a clean user account; create and run a VM by following 
 
 ---
 
+## M10 — Networking: multiple cards & managed vmnet
+
+Goal: a VM can have several network cards, and Shared / Bridged (vmnet) networking is set up
+from the app with one macOS password prompt — no Terminal commands.
+Started at the user's request (2026-12-24) before the M9 review. Decisions (user, 2026-12-24):
+the root daemon is installed through the standard macOS administrator password dialog; the
+socket_vmnet binary comes from Homebrew (Jellybean runs `brew install` itself when it's missing)
+and is copied to a root-owned folder; tracked as its own milestone.
+🧪 **Testable result:** in Preferences → Network, enable Shared and Bridged (Wi‑Fi, en0) and type
+your password once. Give a Linux VM two cards (Shared (NAT) + Bridged en0) in Settings → Network,
+start it: `ip addr` in the guest shows two interfaces, the bridged one with a LAN address that
+another device on the LAN can ping. Restart the Mac: the networks are still there.
+
+### M10.1 Multiple network cards (core)
+- [ ] **M10.1.1** Model & migration
+  `VmConfig.networks: Vec<NetworkConfig>` (`[[networks]]` in vm.toml), schema v2; the v1→v2 step
+  turns `[network]` into a one-card list (mode `none` → no cards). `NetworkMode::None` goes away.
+  Presets, clone (new MACs per card), archive import updated.
+- [ ] **M10.1.2** Validation
+  At most 8 cards; MACs unique and well-formed; host ports unique across all cards; bridged
+  cards need a valid interface. Issues keyed `networks.<i>.<field>`.
+- [ ] **M10.1.3** QEMU arguments
+  One `-netdev`/`-device` pair per card (`net0`…`net7`), each vmnet card with its own socket;
+  golden command lines updated; real-QEMU test with two cards.
+- [ ] **M10.1.4** Runtime
+  Start resolves a socket per vmnet card; runtime port forwards (`hostfwd_add`/`remove`) and
+  port-clash checks target the right card's netdev.
+
+### M10.2 Multiple network cards (UI)
+- [ ] **M10.2.1** Settings → Network
+  A list of cards with Add card / Remove; each card has mode, model, MAC (regenerate),
+  bridged interface and port forwards.
+- [ ] **M10.2.2** Everywhere else
+  Detail spec grid, forwards panel, wizard, gallery, e2e fixtures show every card.
+
+### M10.3 Managed vmnet service
+- [ ] **M10.3.1** Design doc
+  `docs/decisions/vmnet-service.md`: file layout (root-owned binary copy, Jellybean's own
+  LaunchDaemons, socket paths), the privileged step, uninstall, security notes.
+- [ ] **M10.3.2** Host interfaces
+  List bridgeable interfaces with friendly names (Wi‑Fi, Ethernet, Thunderbolt…) and whether
+  they're up; tests on recorded `networksetup` / `ifconfig` output.
+- [ ] **M10.3.3** Service plan (pure)
+  From a desired set (Shared on/off, bridged interfaces) build the launchd plists and the
+  install/uninstall script; argument vectors only, validated interface names; tests.
+- [ ] **M10.3.4** Status & detection
+  Which Jellybean daemons are installed and answering, socket_vmnet found in Homebrew and its
+  version; `vmnet::detect` prefers Jellybean's sockets, still accepts Homebrew's.
+- [ ] **M10.3.5** Commands
+  `vmnet_status`, `vmnet_apply(desired)` (one administrator prompt), `vmnet_uninstall`,
+  `vmnet_install_binary` (runs `brew install socket_vmnet` with progress).
+- [ ] **M10.3.6** Preferences → Network
+  Status, Install socket_vmnet, a Shared switch and one switch per host interface, Apply
+  (asks for the password), Remove all.
+- [ ] **M10.3.7** No dead ends
+  Settings → Network and VM start no longer show Terminal commands: a missing network offers
+  "Enable …" in place, which runs the same apply.
+
+### M10.4 Docs
+- [ ] **M10.4.1** README, architecture doc, CHANGELOG
+  Networking section rewritten around Preferences → Network and multiple cards.
+
+### M10 REVIEW (user)
+Test: the 🧪 Testable result above.
+- [ ] **M10 REVIEW — approved by user**
+
+---
+
 ## Progress log
 
 Agents append one line per completed subtask: `YYYY-MM-DD · <ID> · <one-line summary>`.
@@ -1053,3 +1122,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M9.4.2 · docs/architecture.md: process diagram, crates and UI layout, IPC commands/events, supervisor and adoption, console, snapshots, files, testing, build and release
 2026-12-23 · M9.4.3 · CHANGELOG.md for 0.1.0 (features by area, known limitations); version already 0.1.0 in Cargo, package.json and the bundle; local tag v0.1.0 (not pushed)
 2026-12-23 · M9 COMPLETE · review in docs/reviews/M9.md
+2026-12-24 · M10 START · added at the user's request before the M9 review (M9 REVIEW box left for the user): multiple network cards + vmnet managed from Preferences
