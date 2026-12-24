@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M10** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M10.3.7 |
+| Last completed subtask | M10.4.1 |
 | Last updated | 2026-12-24 |
 
 ### Milestone overview
@@ -834,7 +834,7 @@ the root daemon is installed through the standard macOS administrator password d
 socket_vmnet binary comes from Homebrew (Jellybean runs `brew install` itself when it's missing)
 and is copied to a root-owned folder; tracked as its own milestone.
 🧪 **Testable result:** in Preferences → Network, enable Shared and Bridged (Wi‑Fi, en0) and type
-your password once. Give a Linux VM two cards (Shared (NAT) + Bridged en0) in Settings → Network,
+your password once. Give a Linux VM two cards (NAT + Bridged, Wi‑Fi (en0)) in Settings → Network,
 start it: `ip addr` in the guest shows two interfaces, the bridged one with a LAN address that
 another device on the LAN can ping. Restart the Mac: the networks are still there.
 
@@ -885,7 +885,7 @@ another device on the LAN can ping. Restart the Mac: the networks are still ther
   "Enable …" in place, which runs the same apply.
 
 ### M10.4 Docs
-- [ ] **M10.4.1** README, architecture doc, CHANGELOG
+- [x] **M10.4.1** README, architecture doc, CHANGELOG
   Networking section rewritten around Preferences → Network and multiple cards.
 
 ### M10 REVIEW (user)
@@ -1137,3 +1137,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-24 · M10.3.5 · src-tauri network.rs: vmnet_status, vmnet_apply (osascript admin dialog with the script as argv; cancel → cancelled, waits up to 8 s for sockets), vmnet_uninstall, vmnet_install_binary (brew install, no auto-update); one change at a time; tests with a fake osascript
 2026-12-24 · M10.3.6 · Preferences → Network (NetworkPrefs + network store): socket_vmnet state and Install button, Shared + one switch per interface (unconnected ones disabled, vanished ones still listed), Apply changes = one password dialog, Running / Not answering badges, Remove all with confirm; vitest + e2e fake status
 2026-12-24 · M10.3.7 · no Terminal commands left: start errors point to Preferences → Network; starting a VM whose Shared/Bridged network is missing opens "Set up networking?" (Homebrew install if needed, one password, then the start goes on; main + console windows); Settings card has "Set up …" in place, an interface menu from vmnet's list, and a link to Preferences → Network (layout.openPrefs(tab)); new vmnet_sockets command
+2026-12-24 · M10.4.1 · README: Settings → Network cards, Networking section rewritten (table of NAT / Shared / Bridged, Preferences → Network steps, what gets installed, Homebrew service still honoured), Preferences and Troubleshooting entries; CHANGELOG Unreleased; architecture: network commands, process model, system-wide files

@@ -435,11 +435,12 @@ have no unsaved edits.
   changes happen at once, so they need the VM stopped and no unsaved edits.
 - **Display** — the display device (each with a short note on when to use it) and whether the
   screen is offered over VNC (for the console).
-- **Network** — **Shared (NAT)**, **vmnet shared**, **vmnet bridged** (see
-  [Networking](#networking-and-port-forwarding)) or **No network**. With a network you also set the
-  network card, the MAC address (**New address** makes another one) and, in Shared (NAT),
-  **port forwards**: protocol, host port and guest port. Forwards listen on your Mac only
-  (`127.0.0.1`), never on your network. **No network** hides all of these.
+- **Network** — the VM's **network cards** (up to 8; **Add network card**, and the bin icon removes
+  one). Each card has a network — **NAT**, **Shared (vmnet)** or **Bridged** (see
+  [Networking](#networking-and-port-forwarding)) — a card model, a MAC address (**New address**
+  makes another one) and, on a NAT card, **port forwards**: protocol, host port and guest port.
+  Forwards listen on your Mac only (`127.0.0.1`), never on your network. Remove every card for a
+  VM without network.
 - **Sharing** — folders to share: path, the **tag** the guest mounts it by, and read-only, with
   the commands to mount them in the guest (see [Shared folders](#shared-folders)).
 - **Advanced** — the exact **QEMU command line** the VM would start with, for the settings as
@@ -448,7 +449,7 @@ have no unsaved edits.
 
 Tabs with unsaved changes get a red dot (the page's **Settings** tab too, while you look at another
 tab), and the bottom says *Unsaved changes*. **Save** (or **⌘S**) saves them, **Revert** drops them. Problems are explained next to the field — an empty name, a port
-outside 1–65535, the same host port twice, an invalid tag — and **Save** waits until they are fixed.
+outside 1–65535, the same host port twice (on any card), two cards with the same MAC, an invalid tag — and **Save** waits until they are fixed.
 Settings Jellybean can't use (for example more memory than allowed) are explained at the bottom
 and nothing is saved. Unsaved changes are kept while you switch between the page's tabs; selecting
 another VM (or going to another page) asks **Save**, **Don't Save** or **Cancel** first.
@@ -474,52 +475,72 @@ the guest ejected it itself.
 
 ### Networking and port forwarding
 
-By default a VM uses **Shared (NAT)**: it can reach the internet and your Mac, but nothing can
-connect into it. To reach a service in the guest, add a **port forward** in Settings → Network,
-e.g. TCP, host `2222` → guest `22`, then (with an SSH server running in the guest):
+A VM can have up to 8 **network cards** (Settings → Network → **Add network card**). Each one is a
+separate network interface in the guest (`eth0`, `eth1`, … or `enp0s1`, `enp0s2`, … in Linux), in
+the order of the list. New VMs get one NAT card. Each card uses one of three networks:
+
+| Network | What the guest gets | Setup |
+|---|---|---|
+| **NAT** | Internet and your Mac, but nothing can connect in except through port forwards | None |
+| **Shared (vmnet)** | Its own address on a private network your Mac can reach (`192.168.107.x`) | Once, in Preferences → Network |
+| **Bridged** | An address from your router, like any other computer on your Wi-Fi or Ethernet | Once per interface, in Preferences → Network |
+
+For example, a NAT card plus a Bridged card gives a guest that is reachable on your LAN and also
+has a private link to the Mac.
+
+#### Port forwards (NAT)
+
+To reach a service in a guest behind NAT, add a **port forward** to its NAT card, e.g. TCP, host
+`2222` → guest `22`, then (with an SSH server running in the guest):
 
 ```sh
 ssh -p 2222 user@localhost
 ```
 
 - Forwards listen on your Mac only (`127.0.0.1`), never on your network.
-- The VM page's **Specifications** card lists them as `localhost:2222 → 22` (hover for the `ssh`
-  command).
+- The VM page's **Specifications** card lists the networks (e.g. *NAT, Bridged (en0)*) and the
+  forwards as `localhost:2222 → 22` (hover for the `ssh` command).
 - If a host port is already taken — by another VM or another program — the VM doesn't start, and
   the message names the port. Change it in Settings → Network, or stop whatever uses it
   (`lsof -nP -iTCP:2222` shows who).
-- The network card defaults to VirtIO (fastest; Linux has the driver built in). Windows VMs and
-  x86 *Other* VMs default to Intel e1000e, which every guest knows.
-- **No network** gives the VM no network card at all.
+- A new card is VirtIO (fastest; Linux has the driver built in). Windows VMs and x86 *Other* VMs
+  get Intel e1000e, which every guest knows.
 
-#### vmnet shared and bridged (experimental)
+#### Shared and Bridged networks
 
-macOS lets only root (or apps with a special Apple entitlement) use its VM network, so Jellybean
-goes through **socket_vmnet**, a small helper that runs as root and that you install once. Jellybean
-itself never asks for your password.
+macOS lets only root (or apps with a special Apple entitlement) use its VM network (vmnet), so these
+networks go through **socket_vmnet**, a small open-source helper (from the Lima project) that runs
+as root. Jellybean sets it up for you, without Terminal:
 
-1. Install and start it (shared mode):
+1. Open **Preferences → Network**. If socket_vmnet isn't there yet, click **Install socket_vmnet**.
+   Jellybean runs `brew install socket_vmnet` for you, which takes about a minute and needs no
+   password.
+2. Switch on **Shared network** and/or **Bridged to Wi-Fi (en0)** (one switch per Mac interface;
+   interfaces that aren't connected are greyed out).
+3. Click **Apply changes** and type your password in the macOS dialog, once for all of them.
 
-   ```sh
-   brew install socket_vmnet
-   sudo brew services start socket_vmnet
-   ```
+Each network then shows **Running**. The networks stay on, also after a restart, until you turn them
+off (**Apply changes** again) or click **Remove all…**.
 
-2. In Settings → Network, choose a mode:
-   - **vmnet shared** — the guest gets its own address on a private network your Mac can reach
-     (`192.168.105.x`, from socket_vmnet's DHCP). SSH to that address directly; no port forwards.
-   - **vmnet bridged** — the guest joins your Mac's network (Wi-Fi or Ethernet) like another
-     computer. Type the Mac interface to join, usually `en0`. This needs a socket_vmnet instance
-     for that interface, for example (it runs until you stop it):
+Then pick **Shared (vmnet)** or **Bridged** for a card in Settings → Network. For Bridged, choose the
+Mac interface in **Bridge to** (usually *Wi-Fi (en0)*). Port forwards don't apply: the guest has its
+own address. Find it with `ip addr` in the guest, and SSH to it directly.
 
-     ```sh
-     sudo "$(brew --prefix)/opt/socket_vmnet/bin/socket_vmnet" --vmnet-mode=bridged \
-       --vmnet-interface=en0 "$(brew --prefix)/var/run/socket_vmnet.bridged.en0"
-     ```
+You can also skip step 1–3: a card whose network isn't set up shows **Set up …** in Settings →
+Network. Starting a VM that needs a missing network asks **Set up networking?**. Either way it's the
+same password dialog, then the VM starts.
 
-The Network tab says **Ready** when it finds the socket, or shows these commands with **Copy** and
-**Check again**. If the helper isn't running when you start the VM, it doesn't start, and the message
-says what to run. Port forwards don't apply in these modes.
+What gets installed (and **Remove all…** deletes again):
+
+- a root-owned copy of socket_vmnet in `/Library/Application Support/Jellybean/vmnet/`. The daemons
+  never run the Homebrew file, which an admin user could swap;
+- one launch daemon per network: `/Library/LaunchDaemons/dev.jellybean.vmnet.shared.plist` and
+  `dev.jellybean.vmnet.bridged.<interface>.plist`;
+- their sockets in `/var/run/dev.jellybean.vmnet.*` (any account on the Mac may connect VMs) and
+  logs in `/var/log/dev.jellybean.vmnet.*.log`.
+
+A socket_vmnet you set up yourself with `sudo brew services start socket_vmnet` still works. Jellybean
+uses its sockets when it has none of its own for that network.
 
 ### Shared folders
 
@@ -691,6 +712,9 @@ Every change is saved at once (to `~/Library/Application Support/Jellybean/prefe
 - **QEMU** — **Automatic** looks in your `PATH`, then `/opt/homebrew/bin` and `/usr/local/bin`.
   **Choose…** picks a folder with the `qemu-system-*` binaries instead; the tab shows the version
   found there. **Use automatic** goes back.
+- **Network** — the Shared network and one Bridged network per Mac interface, with **Install
+  socket_vmnet**, **Apply changes** (one password dialog), **Check again** and **Remove all…**.
+  See [Shared and Bridged networks](#shared-and-bridged-networks).
 
 ### Keyboard shortcuts
 
@@ -757,9 +781,12 @@ My Debian.jellybean/
 - **A VM doesn't start or crashes** — the VM page shows the error, and a crash panel shows QEMU's
   last lines with **Open full log**. The **Logs** tab has every recent start with warnings and errors
   marked. For a bug report, **Copy Diagnostics** in the Logs tab and paste it.
-- **"socket_vmnet … does not answer"** — the vmnet network modes need the `socket_vmnet` service;
-  see [vmnet shared and bridged](#vmnet-shared-and-bridged-experimental), or switch the VM back to
-  **Shared (NAT)**.
+- **"The … network is not set up on this Mac" / "does not answer"** — a card uses Shared or
+  Bridged networking. Open **Preferences → Network**: switch the network on, or, if it shows **Not
+  answering**, click **Check again** (an interface that was unplugged comes back when it is
+  connected). See [Shared and Bridged networks](#shared-and-bridged-networks). Or give the card
+  **NAT** in Settings → Network.
+- **The password dialog was cancelled** — nothing was changed; click **Apply changes** again.
 - **"This VM has a TPM, but swtpm was not found"** — `brew install swtpm`, then start it again.
 - **x86 guest is very slow** — expected on Apple Silicon: x86 is emulated (see
   [Choosing native vs emulated](#choosing-native-vs-emulated)). Give it more cores and memory, or

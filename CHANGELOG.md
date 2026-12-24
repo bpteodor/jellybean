@@ -2,6 +2,20 @@
 
 All notable changes to Jellybean. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Networking
+
+- **Several network cards per VM** (up to 8), each with its own network, model, MAC address and
+  port forwards. `vm.toml` schema 2 (`[[networks]]`); older VMs are upgraded when they load.
+- **Shared and Bridged networks without Terminal.** Preferences → Network installs socket_vmnet
+  (via Homebrew) and Jellybean's own launch daemons after one macOS password dialog. Bridged
+  networks are offered per Mac interface (Wi-Fi, Ethernet…). They stay on after a restart, and
+  **Remove all…** uninstalls them.
+- Starting a VM whose network isn't set up offers to set it up, then starts the VM. Settings →
+  Network has the same **Set up …** button and a menu of the Mac's interfaces.
+- Mode names: **NAT**, **Shared (vmnet)**, **Bridged**. "No network" is now a VM without cards.
+
 ## 0.1.0 — 2026-12-23
 
 First release. macOS only (Apple Silicon DMG; Intel Macs build from source), with QEMU from

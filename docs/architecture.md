@@ -32,9 +32,9 @@ used. Jellybean does not link QEMU, and it does not ship QEMU: see
 
 | Crate | Path | What it holds |
 |---|---|---|
-| `jellybean-core` | `crates/jellybean-core` | Everything testable without a window. `config` (the `VmConfig` model, `vm.toml`, presets, validation), `library` (bundles: create, clone, rename, delete, export/import archives, move the library), `qemu` (config + host facts → QEMU argument vector; pure functions), `runner` (supervisor, run states, pid lock, logs, serial tail, ports, stats, swtpm, CD media), `host` (finding QEMU, version, accelerators, firmware, CPU and memory, swtpm, socket_vmnet), `disk` (`qemu-img`), `snapshot`, `prefs`, `paths`, `diagnostics` |
+| `jellybean-core` | `crates/jellybean-core` | Everything testable without a window. `config` (the `VmConfig` model, `vm.toml`, presets, validation), `library` (bundles: create, clone, rename, delete, export/import archives, move the library), `qemu` (config + host facts → QEMU argument vector; pure functions), `runner` (supervisor, run states, pid lock, logs, serial tail, ports, stats, swtpm, CD media), `host` (finding QEMU, version, accelerators, firmware, CPU and memory, swtpm; vmnet sockets, bridgeable interfaces and the managed socket_vmnet daemons in `vmnet_service`, see `docs/decisions/vmnet-service.md`), `disk` (`qemu-img`), `snapshot`, `prefs`, `paths`, `diagnostics` |
 | `jellybean-qmp` | `crates/jellybean-qmp` | Async QMP client on a unix socket: greeting and capabilities, commands with ids, a broadcast of events, typed helpers (`query-status`, `stop`, `cont`, `system_powerdown`, …) |
-| `jellybean` | `src-tauri` | The Tauri app. IPC commands grouped by area (`commands`, `vms`, `prefs`, `snapshots`, `runner`, `serial`, `terminal`, `windows`), the native menu bar (`menu`), quitting with running VMs (`quit`), shared state (`state`) |
+| `jellybean` | `src-tauri` | The Tauri app. IPC commands grouped by area (`commands`, `vms`, `prefs`, `network`, `snapshots`, `runner`, `serial`, `terminal`, `windows`), the native menu bar (`menu`), quitting with running VMs (`quit`), shared state (`state`) |
 
 The UI is in `ui/`, written in Vue 3 with the Options API, Pinia stores and TypeScript:
 - `views/`: home, VM page.
@@ -95,6 +95,11 @@ The UI is in `ui/`, written in Vue 3 with the Options API, Pinia stores and Type
     a bridge to `run/serial.sock`.
 - **Snapshots.** While a VM runs, they are QMP `snapshot-save/load/delete` jobs and include
   memory. While it is stopped, `qemu-img snapshot` runs on each qcow2 image.
+- **Networking.** Each card in `vm.toml`'s `[[networks]]` becomes one `-netdev`/`-device` pair
+  (`net0`, `net1`, …): user-mode NAT with its forwards, or `-netdev stream` on a socket_vmnet unix
+  socket. The socket_vmnet daemons run as root under launchd, outside the app. Preferences →
+  Network installs them through one `osascript … with administrator privileges` call, whose
+  script is built and tested in `host::vmnet_service`. QEMU itself never runs as root.
 - **Long operations** (clone, export, import, library move) run on background tasks and report
   through `OpProgress`.
 
@@ -102,6 +107,8 @@ The UI is in `ui/`, written in Vue 3 with the Options API, Pinia stores and Type
 
 - **App data:** `~/Library/Application Support/Jellybean/`, holding `preferences.toml` and the
   default library `VMs/`.
+- **System-wide (only when Shared/Bridged networks are on):** `/Library/Application Support/Jellybean/vmnet/socket_vmnet`,
+  `/Library/LaunchDaemons/dev.jellybean.vmnet.*.plist`, sockets `/var/run/dev.jellybean.vmnet.*`.
 - **A VM** is a bundle folder `<name>.jellybean/`:
   - `vm.toml`: configuration, schema-versioned and migrated on load; drive paths are relative.
   - `disks/`
