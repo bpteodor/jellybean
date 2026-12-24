@@ -28,6 +28,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::app_version,
             commands::host_info,
             network::vmnet_status,
+            network::vmnet_sockets,
             network::vmnet_apply,
             network::vmnet_uninstall,
             network::vmnet_install_binary,

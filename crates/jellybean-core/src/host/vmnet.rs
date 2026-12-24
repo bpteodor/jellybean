@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use specta::Type;
 
+use super::vmnet_service::ManagedNetwork;
 use crate::config::{NetworkConfig, NetworkMode};
 use crate::{Error, Result};
 
@@ -17,9 +18,6 @@ pub const SOCKET_DIRS: [&str; 2] = ["/opt/homebrew/var/run", "/usr/local/var/run
 pub const SHARED_SOCKET: &str = "socket_vmnet";
 /// Prefix of a bridged-mode socket; the host interface follows, e.g. `socket_vmnet.bridged.en0`.
 pub const BRIDGED_PREFIX: &str = "socket_vmnet.bridged.";
-
-/// The one-time setup, shown when a socket is missing. Each line is a command to run.
-pub const SETUP_SHARED: &str = "brew install socket_vmnet\nsudo brew services start socket_vmnet";
 
 /// What socket_vmnet offers on this host.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Type)]
@@ -54,7 +52,6 @@ fn is_socket(path: &Path) -> bool {
 /// Looks for the sockets of Jellybean's daemons in `run_dir`, then for socket_vmnet's in `dirs`
 /// (the first socket found wins per network).
 pub fn detect_managed_in(run_dir: &Path, dirs: &[PathBuf]) -> VmnetInfo {
-    use super::vmnet_service::ManagedNetwork;
     let mut info = VmnetInfo::default();
     if let Ok(entries) = std::fs::read_dir(run_dir) {
         for entry in entries.flatten() {
@@ -130,32 +127,29 @@ pub fn valid_interface(name: &str) -> bool {
     (1..=15).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-/// The setup commands for a bridged socket on `interface`: one socket_vmnet instance per
-/// interface, run as root (the same commands Settings → Network shows).
-pub fn setup_bridged(interface: &str) -> String {
-    format!(
-        "brew install socket_vmnet\n\
-         sudo \"$(brew --prefix)/opt/socket_vmnet/bin/socket_vmnet\" --vmnet-mode=bridged \
-         --vmnet-interface={interface} \"$(brew --prefix)/var/run/{BRIDGED_PREFIX}{interface}\""
-    )
-}
-
-/// The socket file name for a vmnet mode (`None` for the other modes).
-fn socket_name(net: &NetworkConfig) -> Option<String> {
+/// The Jellybean network a vmnet card needs (`None` for a NAT card).
+pub fn managed_network(net: &NetworkConfig) -> Option<ManagedNetwork> {
     match net.mode {
         NetworkMode::User => None,
-        NetworkMode::VmnetShared => Some(SHARED_SOCKET.to_owned()),
-        NetworkMode::VmnetBridged => Some(format!(
-            "{BRIDGED_PREFIX}{}",
-            net.bridge_interface.as_deref().unwrap_or_default()
+        NetworkMode::VmnetShared => Some(ManagedNetwork::Shared),
+        NetworkMode::VmnetBridged => Some(ManagedNetwork::Bridged(
+            net.bridge_interface.clone().unwrap_or_default(),
         )),
     }
 }
 
-/// The socket a vmnet-mode VM would use: the one found, else where Homebrew puts it.
+/// How Preferences → Network names a network: `Shared network`, `Bridged to en0`.
+fn network_name(net: &ManagedNetwork) -> String {
+    match net {
+        ManagedNetwork::Shared => "Shared network".into(),
+        ManagedNetwork::Bridged(i) => format!("Bridged to {i}"),
+    }
+}
+
+/// The socket a vmnet-mode VM would use: the one found, else Jellybean's own.
 /// For the command-line preview; nothing is checked. `None` for the other modes.
 pub fn preview_socket(net: &NetworkConfig, info: &VmnetInfo) -> Option<PathBuf> {
-    let name = socket_name(net)?;
+    let managed = managed_network(net)?;
     let found = match net.mode {
         NetworkMode::VmnetShared => info.shared.clone(),
         _ => info
@@ -164,35 +158,29 @@ pub fn preview_socket(net: &NetworkConfig, info: &VmnetInfo) -> Option<PathBuf> 
             .find(|b| Some(b.interface.as_str()) == net.bridge_interface.as_deref())
             .map(|b| b.socket.clone()),
     };
-    Some(found.unwrap_or_else(|| Path::new(SOCKET_DIRS[0]).join(name)))
+    Some(found.unwrap_or_else(|| managed.socket()))
 }
 
 /// The socket a VM in a vmnet mode connects to, checked to accept a connection now;
-/// `None` for the other modes. The error explains the setup.
+/// `None` for the other modes. The error says where to turn the network on.
 pub fn socket_for(net: &NetworkConfig, info: &VmnetInfo) -> Result<Option<PathBuf>> {
-    let (socket, what, setup) = match net.mode {
-        NetworkMode::User => return Ok(None),
-        NetworkMode::VmnetShared => (
-            info.shared.clone(),
-            "shared networking".to_owned(),
-            SETUP_SHARED.to_owned(),
-        ),
-        NetworkMode::VmnetBridged => {
-            let interface = net.bridge_interface.as_deref().unwrap_or_default();
-            (
-                info.bridged
-                    .iter()
-                    .find(|b| b.interface == interface)
-                    .map(|b| b.socket.clone()),
-                format!("bridged networking on {interface}"),
-                setup_bridged(interface),
-            )
-        }
+    let Some(managed) = managed_network(net) else {
+        return Ok(None);
     };
+    let socket = match &managed {
+        ManagedNetwork::Shared => info.shared.clone(),
+        ManagedNetwork::Bridged(interface) => info
+            .bridged
+            .iter()
+            .find(|b| &b.interface == interface)
+            .map(|b| b.socket.clone()),
+    };
+    let what = network_name(&managed);
     let Some(socket) = socket else {
         return Err(Error::InvalidConfig(format!(
-            "socket_vmnet, which {what} needs, is not set up on this Mac. Run once in Terminal:\n\
-             {setup}\nOr choose \"Shared (NAT)\" in Settings → Network."
+            "The \"{what}\" network is not set up on this Mac. Turn it on in Preferences → \
+             Network (macOS asks for your password once), or give the card NAT in Settings → \
+             Network."
         )));
     };
     check_accepts(&socket, &what)?;
@@ -218,8 +206,8 @@ fn check_accepts(socket: &Path, what: &str) -> Result<()> {
             .map(drop)
             .map_err(|e| {
                 Error::InvalidConfig(format!(
-                    "socket_vmnet ({what}) does not answer at {}: {e}. Start it with \
-                     `sudo brew services start socket_vmnet`.",
+                    "The \"{what}\" network does not answer at {}: {e}. Check it in \
+                     Preferences → Network.",
                     socket.display()
                 ))
             })
@@ -331,15 +319,13 @@ mod tests {
         let err = socket_for(&net(NetworkMode::VmnetShared, None), &info)
             .unwrap_err()
             .to_string();
-        assert!(
-            err.contains("sudo brew services start socket_vmnet"),
-            "{err}"
-        );
+        assert!(err.contains("\"Shared network\""), "{err}");
+        assert!(err.contains("Preferences → Network"), "{err}");
         let err = socket_for(&net(NetworkMode::VmnetBridged, Some("en0")), &info)
             .unwrap_err()
             .to_string();
-        assert!(err.contains("bridged networking on en0"), "{err}");
-        assert!(err.contains("--vmnet-interface=en0"), "{err}");
+        assert!(err.contains("\"Bridged to en0\""), "{err}");
+        assert!(!err.contains("sudo"), "{err}");
     }
 
     #[test]
@@ -363,17 +349,15 @@ mod tests {
     }
 
     #[test]
-    fn preview_falls_back_to_the_homebrew_path() {
+    fn preview_falls_back_to_jellybeans_socket() {
         let info = VmnetInfo::default();
         assert_eq!(
             preview_socket(&net(NetworkMode::VmnetShared, None), &info),
-            Some(PathBuf::from("/opt/homebrew/var/run/socket_vmnet"))
+            Some(PathBuf::from("/var/run/dev.jellybean.vmnet.shared"))
         );
         assert_eq!(
             preview_socket(&net(NetworkMode::VmnetBridged, Some("en0")), &info),
-            Some(PathBuf::from(
-                "/opt/homebrew/var/run/socket_vmnet.bridged.en0"
-            ))
+            Some(PathBuf::from("/var/run/dev.jellybean.vmnet.bridged.en0"))
         );
         assert_eq!(preview_socket(&net(NetworkMode::User, None), &info), None);
     }

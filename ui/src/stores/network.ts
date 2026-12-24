@@ -3,10 +3,47 @@ import { call, toApiError } from '../api'
 import {
   commands,
   type HostInterface_Serialize,
+  type NetworkConfig_Serialize,
   type VmnetDesired,
+  type VmnetInfo_Serialize,
   type VmnetServiceStatus_Serialize,
 } from '../bindings'
 import { useVmsStore } from './vms'
+
+/** A network a VM's card needs: `shared` or a bridged interface (`en0`). */
+export interface NetworkNeed {
+  key: string
+  title: string
+}
+
+/** The network a card needs, or null for a NAT card. */
+export function needOf(net: NetworkConfig_Serialize): NetworkNeed | null {
+  if (net.mode === 'vmnet_shared') return { key: 'shared', title: 'Shared network' }
+  if (net.mode === 'vmnet_bridged') {
+    const iface = net.bridge_interface || 'en0'
+    return { key: iface, title: `Bridged to ${iface}` }
+  }
+  return null
+}
+
+/** The networks `nets` need that have no socket in `info`, without repeats. */
+export function missingNetworks(
+  nets: NetworkConfig_Serialize[],
+  info: VmnetInfo_Serialize,
+): NetworkNeed[] {
+  const out: NetworkNeed[] = []
+  for (const net of nets) {
+    const need = needOf(net)
+    if (!need || out.some((n) => n.key === need.key)) continue
+    const ready =
+      need.key === 'shared' ? !!info.shared : info.bridged.some((b) => b.interface === need.key)
+    if (!ready) out.push(need)
+  }
+  return out
+}
+
+/** Settles the open "set up networks" request (see `ensureFor`). */
+let settleSetup: ((go: boolean) => void) | null = null
 
 export type VmnetStatus = VmnetServiceStatus_Serialize
 
@@ -100,6 +137,8 @@ export const useNetworkStore = defineStore('network', {
     error: null as string | null,
     /** A short note about the last change, e.g. that it was cancelled. */
     notice: null as string | null,
+    /** The open "set up networks before starting" dialog, if any. */
+    setup: null as { vmName: string; needs: NetworkNeed[] } | null,
   }),
   getters: {
     installed: (state): VmnetDesired =>
@@ -149,15 +188,65 @@ export const useNetworkStore = defineStore('network', {
         this.busy = ''
       }
     },
-    /** Turns one network on or off, keeping the others (one password dialog). */
-    async setNetwork(key: string, on: boolean): Promise<boolean> {
-      const want = { ...this.installed, bridged: [...this.installed.bridged] }
-      if (key === 'shared') want.shared = on
-      else
-        want.bridged = on
-          ? [...new Set([...want.bridged, key])]
-          : want.bridged.filter((i) => i !== key)
+    /**
+     * Turns networks on (`shared` or interfaces), keeping the others: installs socket_vmnet with
+     * Homebrew first if needed, then one password dialog. True when they are set up.
+     */
+    async enable(keys: string[]): Promise<boolean> {
+      await this.load()
+      if (!this.status) return false
+      if (!this.binaryReady) {
+        if (!this.status.brew) {
+          this.error =
+            'socket_vmnet is needed and comes from Homebrew. Install Homebrew (brew.sh) first.'
+          return false
+        }
+        await this.installBinary()
+        if (!this.binaryReady) return false
+      }
+      const want = { shared: this.installed.shared, bridged: [...this.installed.bridged] }
+      for (const key of keys) {
+        if (key === 'shared') want.shared = true
+        else if (!want.bridged.includes(key)) want.bridged.push(key)
+      }
+      if (sameDesired(want, this.installed)) return true
       return this.apply(want)
+    },
+    /**
+     * Before starting a VM: when a Shared or Bridged card's network isn't set up, asks (dialog)
+     * whether to set it up now. Resolves to true when the VM can start.
+     */
+    async ensureFor(vmName: string, nets: NetworkConfig_Serialize[]): Promise<boolean> {
+      if (!nets.some((n) => needOf(n))) return true
+      let missing: NetworkNeed[]
+      try {
+        missing = missingNetworks(nets, await call(commands.vmnetSockets))
+      } catch {
+        return true // The start reports the problem itself.
+      }
+      if (!missing.length) return true
+      // Whether socket_vmnet must be installed first shows in the dialog.
+      await this.load()
+      this.error = null
+      this.notice = null
+      settleSetup?.(false)
+      this.setup = { vmName, needs: missing }
+      const go = await new Promise<boolean>((resolve) => (settleSetup = resolve))
+      return go
+    },
+    /** The dialog's "Set up and start": sets the networks up, then lets the start go on. */
+    async confirmSetup() {
+      if (!this.setup) return
+      const ok = await this.enable(this.setup.needs.map((n) => n.key))
+      if (!ok) return // Stays open with the error or the "cancelled" note.
+      this.setup = null
+      settleSetup?.(true)
+      settleSetup = null
+    },
+    cancelSetup() {
+      this.setup = null
+      settleSetup?.(false)
+      settleSetup = null
     },
     async removeAll(): Promise<boolean> {
       return this.apply({ shared: false, bridged: [] })

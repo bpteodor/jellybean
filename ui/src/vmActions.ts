@@ -4,6 +4,7 @@ import { call } from './api'
 import { commands } from './bindings'
 import type { DriveInterface, ImportedVm, ShutdownOutcome } from './bindings'
 import { attempt } from './notify'
+import { useNetworkStore } from './stores/network'
 import { newOpId, useOpsStore } from './stores/ops'
 import { useToastsStore } from './stores/toasts'
 import { useVmsStore, type VmConfig } from './stores/vms'
@@ -40,6 +41,11 @@ export async function runVmAction(
   name: string,
 ): Promise<ShutdownOutcome | undefined> {
   const store = useVmsStore()
+  if (action === 'start') {
+    // A Shared or Bridged card whose network isn't set up: offer to set it up first.
+    const nets = store.entryOf(id)?.config?.networks ?? []
+    if (!(await useNetworkStore().ensureFor(name, nets))) return undefined
+  }
   const outcome = await attempt(`Could not ${VERB[action]} ${name}`, async () => {
     if (action === 'stop') return await store.stop(id)
     await store[action](id)

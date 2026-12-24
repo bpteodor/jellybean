@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M10** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M10.3.6 |
+| Last completed subtask | M10.3.7 |
 | Last updated | 2026-12-24 |
 
 ### Milestone overview
@@ -880,7 +880,7 @@ another device on the LAN can ping. Restart the Mac: the networks are still ther
 - [x] **M10.3.6** Preferences → Network
   Status, Install socket_vmnet, a Shared switch and one switch per host interface, Apply
   (asks for the password), Remove all.
-- [ ] **M10.3.7** No dead ends
+- [x] **M10.3.7** No dead ends
   Settings → Network and VM start no longer show Terminal commands: a missing network offers
   "Enable …" in place, which runs the same apply.
 
@@ -1136,3 +1136,4 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-24 · M10.3.4 · vmnet_service::status(): installed daemons from dev.jellybean.vmnet.*.plist + live socket check, versions of the root copy and Homebrew socket_vmnet, brew path, bridgeable interfaces; vmnet::detect prefers /var/run/dev.jellybean.vmnet.* and falls back to Homebrew sockets
 2026-12-24 · M10.3.5 · src-tauri network.rs: vmnet_status, vmnet_apply (osascript admin dialog with the script as argv; cancel → cancelled, waits up to 8 s for sockets), vmnet_uninstall, vmnet_install_binary (brew install, no auto-update); one change at a time; tests with a fake osascript
 2026-12-24 · M10.3.6 · Preferences → Network (NetworkPrefs + network store): socket_vmnet state and Install button, Shared + one switch per interface (unconnected ones disabled, vanished ones still listed), Apply changes = one password dialog, Running / Not answering badges, Remove all with confirm; vitest + e2e fake status
+2026-12-24 · M10.3.7 · no Terminal commands left: start errors point to Preferences → Network; starting a VM whose Shared/Bridged network is missing opens "Set up networking?" (Homebrew install if needed, one password, then the start goes on; main + console windows); Settings card has "Set up …" in place, an interface menu from vmnet's list, and a link to Preferences → Network (layout.openPrefs(tab)); new vmnet_sockets command

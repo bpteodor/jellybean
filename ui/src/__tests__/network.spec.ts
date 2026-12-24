@@ -3,6 +3,7 @@ import type { NetworkConfig_Serialize } from '../bindings'
 import {
   cardLabel,
   defaultNicModel,
+  interfaceOptions,
   networkOptions,
   vmnetStatus,
 } from '../components/settings/network'
@@ -28,25 +29,46 @@ describe('network options', () => {
     expect(defaultNicModel('aarch64', 'windows')).toBe('virtio-net-pci')
   })
 
-  it('reports whether socket_vmnet is ready', () => {
+  it('reports whether the network a vmnet card needs is set up', () => {
     expect(vmnetStatus(net({}), null)).toBeNull()
     const missing = vmnetStatus(net({ mode: 'vmnet_shared' }), { shared: null, bridged: [] })!
-    expect(missing.ready).toBe(false)
-    expect(missing.socket).toBe('/opt/homebrew/var/run/socket_vmnet')
-    expect(missing.setup).toEqual([
-      'brew install socket_vmnet',
-      'sudo brew services start socket_vmnet',
-    ])
+    expect(missing).toEqual({
+      ready: false,
+      socket: '/var/run/dev.jellybean.vmnet.shared',
+      key: 'shared',
+      name: 'Shared network',
+    })
     const ready = vmnetStatus(net({ mode: 'vmnet_shared' }), {
       shared: '/usr/local/var/run/socket_vmnet',
       bridged: [],
     })!
-    expect(ready).toEqual({ ready: true, socket: '/usr/local/var/run/socket_vmnet', setup: [] })
-    const bridged = vmnetStatus(net({ mode: 'vmnet_bridged', bridge_interface: 'en1' }), {
-      shared: null,
-      bridged: [{ interface: 'en0', socket: '/x/socket_vmnet.bridged.en0' }],
-    })!
-    expect(bridged.ready).toBe(false)
-    expect(bridged.setup[1]).toContain('--vmnet-interface=en1')
+    expect(ready.ready).toBe(true)
+    expect(ready.socket).toBe('/usr/local/var/run/socket_vmnet')
+    const info = { shared: null, bridged: [{ interface: 'en0', socket: '/x/en0' }] }
+    const en1 = vmnetStatus(net({ mode: 'vmnet_bridged', bridge_interface: 'en1' }), info)!
+    expect(en1).toEqual({
+      ready: false,
+      socket: '/var/run/dev.jellybean.vmnet.bridged.en1',
+      key: 'en1',
+      name: 'Bridged to en1',
+    })
+    expect(vmnetStatus(net({ mode: 'vmnet_bridged', bridge_interface: 'en0' }), info)!.ready).toBe(
+      true,
+    )
+  })
+
+  it('offers the interfaces to bridge to, keeping the current one', () => {
+    const list = [
+      { device: 'en0', name: 'Wi-Fi', ipv4: '10.0.0.2', bridgeable: true },
+      { device: 'en3', name: 'Ethernet Adapter (en3)', ipv4: null, bridgeable: false },
+    ]
+    expect(interfaceOptions(list, 'en0')).toEqual([
+      { value: 'en0', label: 'Wi-Fi (en0)' },
+      { value: 'en3', label: 'Ethernet Adapter (en3) — not connected' },
+    ])
+    expect(interfaceOptions(list, 'en7').at(-1)).toEqual({
+      value: 'en7',
+      label: 'en7 — not on this Mac now',
+    })
   })
 })

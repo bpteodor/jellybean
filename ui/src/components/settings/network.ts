@@ -1,5 +1,6 @@
 import type {
   Arch,
+  HostInterface_Serialize,
   NetworkConfig_Serialize,
   NetworkMode,
   OsKind,
@@ -52,18 +53,18 @@ export function networkHint(mode: NetworkMode): string {
   }
 }
 
-/** Whether socket_vmnet is ready for `net`, and the Terminal commands that set it up if not. */
+/** Whether the network a vmnet card needs is set up on this Mac. */
 export interface VmnetStatus {
   ready: boolean
-  /** The socket in use, or where it is expected. */
+  /** The socket in use, or Jellybean's own where it will be. */
   socket: string
-  /** One command per line; empty when ready. */
-  setup: string[]
+  /** `shared` or the interface: what Preferences → Network turns on. */
+  key: string
+  /** `Shared network` / `Bridged to en0`, as Preferences → Network names it. */
+  name: string
 }
 
-const DEFAULT_RUN_DIR = '/opt/homebrew/var/run'
-
-/** null for the modes that don't use socket_vmnet. */
+/** null for NAT cards. */
 export function vmnetStatus(
   net: NetworkConfig_Serialize,
   info: VmnetInfo_Serialize | null,
@@ -72,24 +73,35 @@ export function vmnetStatus(
     const socket = info?.shared ?? null
     return {
       ready: socket !== null,
-      socket: socket ?? `${DEFAULT_RUN_DIR}/socket_vmnet`,
-      setup: socket ? [] : ['brew install socket_vmnet', 'sudo brew services start socket_vmnet'],
+      socket: socket ?? '/var/run/dev.jellybean.vmnet.shared',
+      key: 'shared',
+      name: 'Shared network',
     }
   }
   if (net.mode === 'vmnet_bridged') {
-    const iface = net.bridge_interface ?? ''
+    const iface = net.bridge_interface || 'en0'
     const found = info?.bridged.find((b) => b.interface === iface)
-    const path = found?.socket ?? `${DEFAULT_RUN_DIR}/socket_vmnet.bridged.${iface || 'en0'}`
     return {
       ready: !!found,
-      socket: path,
-      setup: found
-        ? []
-        : [
-            'brew install socket_vmnet',
-            `sudo "$(brew --prefix)/opt/socket_vmnet/bin/socket_vmnet" --vmnet-mode=bridged --vmnet-interface=${iface || 'en0'} "${path}"`,
-          ],
+      socket: found?.socket ?? `/var/run/dev.jellybean.vmnet.bridged.${iface}`,
+      key: iface,
+      name: `Bridged to ${iface}`,
     }
   }
   return null
+}
+
+/** The bridged-interface menu: what vmnet can bridge to, plus the card's current choice. */
+export function interfaceOptions(
+  interfaces: HostInterface_Serialize[],
+  current: string | null,
+): Option[] {
+  const label = (i: HostInterface_Serialize) => {
+    const name = i.name.includes(i.device) ? i.name : `${i.name} (${i.device})`
+    return i.bridgeable ? name : `${name} — not connected`
+  }
+  const out = interfaces.map((i) => ({ value: i.device, label: label(i) }))
+  if (current && !out.some((o) => o.value === current))
+    out.push({ value: current, label: `${current} — not on this Mac now` })
+  return out
 }

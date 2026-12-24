@@ -41,6 +41,13 @@ pub async fn vmnet_status() -> Result<VmnetServiceStatus> {
     blocking(|| Ok(vmnet_service::status())).await
 }
 
+/// The vmnet sockets that answer to a connection now (Jellybean's first, then Homebrew's). Cheap:
+/// the UI asks before starting a VM with a Shared or Bridged card.
+#[tauri::command]
+pub async fn vmnet_sockets() -> Result<jellybean_core::host::VmnetInfo> {
+    blocking(|| Ok(jellybean_core::host::vmnet::detect())).await
+}
+
 /// Makes the installed networks match `desired`, after one administrator password dialog.
 /// socket_vmnet is copied fresh from Homebrew each time, so an upgrade there is picked up.
 #[tauri::command]

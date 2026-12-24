@@ -27,6 +27,7 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
+import { useLayoutStore } from '../../stores/layout'
 import { usePrefsStore } from '../../stores/prefs'
 import { useVmsStore } from '../../stores/vms'
 import MDialog from '../ui/MDialog.vue'
@@ -59,7 +60,7 @@ export default defineComponent({
   },
   data() {
     return {
-      tab: 'general' as PrefsTab,
+      tab: useLayoutStore().prefsTab,
       tabs: [
         { id: 'general', label: 'General' },
         { id: 'behaviour', label: 'Behaviour' },
@@ -75,6 +76,7 @@ export default defineComponent({
   watch: {
     open(open: boolean) {
       if (!open) return
+      this.tab = useLayoutStore().prefsTab
       void this.load()
       void this.ensureHost()
     },

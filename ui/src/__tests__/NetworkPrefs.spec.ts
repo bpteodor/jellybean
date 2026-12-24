@@ -1,19 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import type { VmnetServiceStatus_Serialize } from '../bindings'
+import type { NetworkConfig_Serialize, VmnetServiceStatus_Serialize } from '../bindings'
 
 const m = vi.hoisted(() => ({
   vmnetStatus: vi.fn(),
   vmnetApply: vi.fn(),
   vmnetUninstall: vi.fn(),
   vmnetInstallBinary: vi.fn(),
+  vmnetSockets: vi.fn(),
   hostInfo: vi.fn(),
 }))
 vi.mock('../bindings', () => ({ commands: m, events: {} }))
 
 import NetworkPrefs from '../components/prefs/NetworkPrefs.vue'
-import { installedDesired, networkRows, sameDesired, useNetworkStore } from '../stores/network'
+import NetworkSetupDialog from '../components/shell/NetworkSetupDialog.vue'
+import {
+  installedDesired,
+  missingNetworks,
+  networkRows,
+  sameDesired,
+  useNetworkStore,
+} from '../stores/network'
 
 enableAutoUnmount(afterEach)
 
@@ -156,5 +164,77 @@ describe('Preferences → Network', () => {
     await mountPrefs()
     expect(q('[data-test="vmnet-unsupported"]')).not.toBeNull()
     expect(q('[data-test="vmnet-rows"]')).toBeNull()
+  })
+})
+
+const card = (
+  mode: 'user' | 'vmnet_shared' | 'vmnet_bridged',
+  iface?: string,
+): NetworkConfig_Serialize => ({
+  mode,
+  nic_model: 'virtio-net-pci',
+  mac: '52:54:00:00:00:01',
+  port_forwards: [],
+  bridge_interface: iface,
+})
+
+describe('setting networks up before a start', () => {
+  it('finds the networks a VM needs that have no socket', () => {
+    const info = { shared: null, bridged: [{ interface: 'en0', socket: '/s' }] }
+    expect(
+      missingNetworks(
+        [card('user'), card('vmnet_bridged', 'en0'), card('vmnet_shared'), card('vmnet_shared')],
+        info,
+      ),
+    ).toEqual([{ key: 'shared', title: 'Shared network' }])
+    expect(missingNetworks([card('vmnet_bridged', 'en1')], info)).toEqual([
+      { key: 'en1', title: 'Bridged to en1' },
+    ])
+  })
+
+  it('asks, sets them up with one password, then lets the start go on', async () => {
+    m.vmnetSockets.mockResolvedValue({ shared: null, bridged: [] })
+    m.vmnetStatus.mockResolvedValue(status())
+    m.vmnetApply.mockResolvedValue({
+      cancelled: false,
+      status: status({ installed_version: '1.2.2', daemons: [daemon(null), daemon('en0')] }),
+    })
+    mount(NetworkSetupDialog, { attachTo: document.body })
+    const store = useNetworkStore()
+    const go = store.ensureFor('Debian', [card('vmnet_shared'), card('vmnet_bridged', 'en0')])
+    await flushPromises()
+    expect(q('[data-test="network-setup"]').textContent).toContain('Debian uses networks')
+    expect(q('[data-test="network-setup"]').textContent).toContain('Bridged to en0')
+    q('[data-test="network-setup-confirm"]').click()
+    await flushPromises()
+    expect(m.vmnetApply).toHaveBeenCalledWith({ shared: true, bridged: ['en0'] })
+    expect(await go).toBe(true)
+    expect(q('[data-test="network-setup"]')).toBeNull()
+  })
+
+  it('stays open when the password dialog is cancelled; Cancel stops the start', async () => {
+    m.vmnetSockets.mockResolvedValue({ shared: null, bridged: [] })
+    m.vmnetStatus.mockResolvedValue(status())
+    m.vmnetApply.mockResolvedValue({ cancelled: true, status: status() })
+    mount(NetworkSetupDialog, { attachTo: document.body })
+    const go = useNetworkStore().ensureFor('Debian', [card('vmnet_shared')])
+    await flushPromises()
+    q('[data-test="network-setup-confirm"]').click()
+    await flushPromises()
+    expect(q('[data-test="network-setup-notice"]').textContent).toContain('Cancelled')
+    const cancel = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Cancel',
+    )!
+    cancel.click()
+    expect(await go).toBe(false)
+  })
+
+  it('asks nothing when the networks are there or the VM has none', async () => {
+    m.vmnetSockets.mockResolvedValue({ shared: '/s', bridged: [] })
+    const store = useNetworkStore()
+    expect(await store.ensureFor('A', [card('user')])).toBe(true)
+    expect(m.vmnetSockets).not.toHaveBeenCalled()
+    expect(await store.ensureFor('A', [card('vmnet_shared')])).toBe(true)
+    expect(store.setup).toBeNull()
   })
 })

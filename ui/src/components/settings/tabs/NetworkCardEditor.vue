@@ -33,12 +33,22 @@
         data-test="set-nic"
       />
     </div>
+    <MSelect
+      v-if="net.mode === 'vmnet_bridged' && interfaces.length"
+      :model-value="net.bridge_interface ?? ''"
+      label="Bridge to"
+      :options="interfaces"
+      :disabled="locked"
+      hint="The Mac network the guest joins. Only connected interfaces can be bridged."
+      data-test="set-bridge-interface"
+      @update:model-value="setInterface"
+    />
     <MTextInput
-      v-if="net.mode === 'vmnet_bridged'"
+      v-else-if="net.mode === 'vmnet_bridged'"
       :model-value="net.bridge_interface ?? ''"
       label="Bridge to interface"
       placeholder="en0"
-      :hint="interfaceHint"
+      hint="The Mac interface to join, like en0 (Wi-Fi or Ethernet)."
       :disabled="locked"
       :maxlength="15"
       data-test="set-bridge-interface"
@@ -50,31 +60,24 @@
       :class="{ 'network__vmnet--missing': !vmnet.ready }"
       data-test="vmnet-status"
     >
-      <h4 class="tab__label">socket_vmnet</h4>
       <span v-if="vmnet.ready" class="tab__hint">
-        Ready: the VM connects to <code>{{ vmnet.socket }}</code>.
+        {{ vmnet.name }} is set up: the VM connects to <code>{{ vmnet.socket }}</code>.
       </span>
       <template v-else>
         <span class="tab__hint">
-          Not set up on this Mac: the VM won't start in this mode until it is. Run once in Terminal
-          (Jellybean never asks for your password itself):
+          The {{ vmnet.name }} network isn't set up on this Mac yet, so the VM can't start with this
+          card. Jellybean sets it up for you; macOS asks for your password once.
         </span>
         <div class="network__setup">
-          <code data-test="vmnet-setup">{{ vmnet.setup.join('\n') }}</code>
-          <MButton size="sm" data-test="copy-vmnet-setup" @click="copySetup">
-            <template #icon><Copy /></template>
-            {{ copied ? 'Copied' : 'Copy' }}
+          <MButton size="sm" :disabled="!!busy" data-test="vmnet-enable" @click="enableHere">
+            {{ busy ? 'Setting up…' : `Set up ${vmnet.name}` }}
+          </MButton>
+          <MButton size="sm" variant="ghost" data-test="vmnet-prefs" @click="openNetworkPrefs">
+            Preferences → Network
           </MButton>
         </div>
-        <span class="tab__hint">
-          Then check again. Expected socket: <code>{{ vmnet.socket }}</code>
-        </span>
-        <div>
-          <MButton size="sm" variant="ghost" data-test="vmnet-recheck" @click="loadHost">
-            <template #icon><RefreshCw /></template>
-            Check again
-          </MButton>
-        </div>
+        <span v-if="netNotice" class="tab__hint">{{ netNotice }}</span>
+        <span v-if="netError" class="network__issue" role="alert">{{ netError }}</span>
       </template>
     </section>
     <div class="tab__readonly">
@@ -172,9 +175,10 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
-import { Copy, Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
+import { Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
 import type { NetworkConfig_Serialize } from '../../../bindings'
-import { copyText } from '../../../format'
+import { useLayoutStore } from '../../../stores/layout'
+import { useNetworkStore } from '../../../stores/network'
 import { useSettingsStore } from '../../../stores/settings'
 import { useVmsStore } from '../../../stores/vms'
 import MButton from '../../ui/MButton.vue'
@@ -182,14 +186,20 @@ import MIconButton from '../../ui/MIconButton.vue'
 import MNumberInput from '../../ui/MNumberInput.vue'
 import MSelect from '../../ui/MSelect.vue'
 import MTextInput from '../../ui/MTextInput.vue'
-import { cardLabel, networkHint, networkOptions, vmnetStatus, type VmnetStatus } from '../network'
+import {
+  cardLabel,
+  interfaceOptions,
+  networkHint,
+  networkOptions,
+  vmnetStatus,
+  type VmnetStatus,
+} from '../network'
 import { nicOptions, type Option } from '../options'
 
 /** One network card of the draft: mode, model, MAC, and port forwards or the vmnet status. */
 export default defineComponent({
   name: 'NetworkCardEditor',
   components: {
-    Copy,
     MButton,
     MIconButton,
     MNumberInput,
@@ -205,7 +215,6 @@ export default defineComponent({
   },
   data() {
     return {
-      copied: false,
       protocols: [
         { value: 'tcp', label: 'TCP' },
         { value: 'udp', label: 'UDP' },
@@ -215,6 +224,12 @@ export default defineComponent({
   computed: {
     ...mapState(useSettingsStore, ['draft', 'locked', 'issues']),
     ...mapState(useVmsStore, ['hostInfo']),
+    ...mapState(useNetworkStore, {
+      netStatus: 'status',
+      busy: 'busy',
+      netError: 'error',
+      netNotice: 'notice',
+    }),
     net(): NetworkConfig_Serialize | null {
       return this.draft?.networks[this.index] ?? null
     },
@@ -230,22 +245,28 @@ export default defineComponent({
     vmnet(): VmnetStatus | null {
       return this.net ? vmnetStatus(this.net, this.hostInfo?.vmnet ?? null) : null
     },
-    interfaceHint(): string {
-      const found = this.hostInfo?.vmnet.bridged.map((b) => b.interface) ?? []
-      return found.length
-        ? `socket_vmnet bridges ${found.join(', ')}. Wi-Fi or Ethernet is usually en0.`
-        : 'The Mac interface to join, like en0 (Wi-Fi or Ethernet).'
+    /** Empty until Preferences → Network's status has loaded (then a text field shows). */
+    interfaces(): Option[] {
+      const list = this.netStatus?.interfaces ?? []
+      return list.length ? interfaceOptions(list, this.net?.bridge_interface ?? null) : []
     },
     nics(): Option[] {
       return this.net ? nicOptions(this.net.nic_model) : []
     },
   },
   watch: {
-    /** Bridged mode starts on en0 (the usual Wi-Fi / Ethernet interface). */
+    /** Bridged mode starts on the first interface vmnet can bridge (usually en0, Wi-Fi). */
     'net.mode'(mode: string) {
       if (mode === 'vmnet_bridged' && this.net && !this.net.bridge_interface)
-        this.net.bridge_interface = this.hostInfo?.vmnet.bridged[0]?.interface ?? 'en0'
+        this.net.bridge_interface =
+          this.netStatus?.interfaces.find((i) => i.bridgeable)?.device ??
+          this.hostInfo?.vmnet.bridged[0]?.interface ??
+          'en0'
     },
+  },
+  mounted() {
+    // The interfaces to bridge to come from Preferences → Network's status.
+    if (!this.netStatus) void this.loadNetworks()
   },
   methods: {
     ...mapActions(useSettingsStore, [
@@ -254,15 +275,16 @@ export default defineComponent({
       'removeForward',
       'removeNetwork',
     ]),
-    ...mapActions(useVmsStore, ['loadHost']),
-    setInterface(value: string) {
-      if (this.net) this.net.bridge_interface = value.trim()
+    ...mapActions(useNetworkStore, { loadNetworks: 'load', enable: 'enable' }),
+    setInterface(value: string | number) {
+      if (this.net) this.net.bridge_interface = String(value).trim()
     },
-    async copySetup() {
-      if (!this.vmnet) return
-      await copyText(this.vmnet.setup.join('\n'))
-      this.copied = true
-      setTimeout(() => (this.copied = false), 1500)
+    /** Sets up this card's network (Homebrew install if needed, then one password dialog). */
+    async enableHere() {
+      if (this.vmnet) await this.enable([this.vmnet.key])
+    },
+    openNetworkPrefs() {
+      useLayoutStore().openPrefs(true, 'network')
     },
   },
 })
@@ -309,12 +331,6 @@ export default defineComponent({
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-}
-.network__setup code {
-  flex: 1;
-  overflow-x: auto;
-  white-space: pre;
-  font-size: var(--text-sm);
 }
 .network__mac {
   display: flex;

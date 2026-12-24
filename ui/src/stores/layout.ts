@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import type { PrefsTab } from '../components/prefs/PreferencesDialog.vue'
 import { call, toApiError } from '../api'
 import { commands } from '../bindings'
 import { windowLabel } from '../platform'
@@ -77,6 +78,8 @@ export const useLayoutStore = defineStore('layout', {
     /** App-level dialogs. */
     hostOpen: false,
     prefsOpen: false,
+    /** The Preferences section to show when it opens. */
+    prefsTab: 'general' as PrefsTab,
     /** The VM the Clone dialog copies (null = closed). */
     cloneVmId: null as string | null,
   }),
@@ -179,7 +182,9 @@ export const useLayoutStore = defineStore('layout', {
     openHost(open = true) {
       this.hostOpen = open
     },
-    openPrefs(open = true) {
+    /** Opens (or closes) Preferences, on section `tab` when given. */
+    openPrefs(open = true, tab?: PrefsTab) {
+      if (open) this.prefsTab = tab ?? 'general'
       this.prefsOpen = open
     },
     toggleOverlay(open?: boolean) {

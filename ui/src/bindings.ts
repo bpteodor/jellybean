@@ -16,6 +16,11 @@ export const commands = {
 	/** The daemons, socket_vmnet and the interfaces that can be bridged. */
 	vmnetStatus: (options?: InvokeOptions) => __TAURI_INVOKE<VmnetServiceStatus_Serialize>("vmnet_status", undefined, options),
 	/**
+	 * The vmnet sockets that answer to a connection now (Jellybean's first, then Homebrew's). Cheap:
+	 * the UI asks before starting a VM with a Shared or Bridged card.
+	 */
+	vmnetSockets: (options?: InvokeOptions) => __TAURI_INVOKE<VmnetInfo_Serialize>("vmnet_sockets", undefined, options),
+	/**
 	 * Makes the installed networks match `desired`, after one administrator password dialog.
 	 * socket_vmnet is copied fresh from Homebrew each time, so an upgrade there is picked up.
 	 */

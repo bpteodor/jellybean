@@ -14,6 +14,9 @@ const commands = vi.hoisted(() => ({
   resizeDisk: vi.fn(),
   qemuCommandPreview: vi.fn(),
   hostInfo: vi.fn().mockResolvedValue(null),
+  vmnetStatus: vi.fn(),
+  vmnetApply: vi.fn(),
+  vmnetInstallBinary: vi.fn(),
   getVmStates: vi.fn().mockResolvedValue([]),
 }))
 const noop = vi.hoisted(() => ({ listen: vi.fn().mockResolvedValue(() => {}) }))
@@ -519,13 +522,39 @@ describe('settings panel', () => {
     expect(commands.updateVm.mock.calls[0]![0].networks).toEqual([])
   })
 
-  it('offers vmnet without a switch, with the setup when it is missing', async () => {
+  it('offers vmnet without a switch, and sets a missing network up in place', async () => {
+    const vmnet = (shared: string | null) => ({
+      shared,
+      bridged: [{ interface: 'en0', socket: '/var/run/dev.jellybean.vmnet.bridged.en0' }],
+    })
     commands.hostInfo.mockResolvedValue({
       resources: { cpu_count: 8, memory_mib: 16384 },
-      vmnet: {
-        shared: null,
-        bridged: [{ interface: 'en0', socket: '/opt/homebrew/var/run/socket_vmnet.bridged.en0' }],
-      },
+      vmnet: vmnet(null),
+    })
+    const status = (shared: boolean) => ({
+      supported: true,
+      daemons: [
+        ...(shared
+          ? [{ label: 'dev.jellybean.vmnet.shared', interface: null, socket: '/s', running: true }]
+          : []),
+        { label: 'dev.jellybean.vmnet.bridged.en0', interface: 'en0', socket: '/b', running: true },
+      ],
+      installed_version: '1.2.2',
+      homebrew_binary: '/opt/homebrew/bin/socket_vmnet',
+      homebrew_version: '1.2.2',
+      brew: '/opt/homebrew/bin/brew',
+      interfaces: [
+        { device: 'en0', name: 'Wi-Fi', ipv4: '10.0.0.2', bridgeable: true },
+        { device: 'en3', name: 'Ethernet', ipv4: null, bridgeable: false },
+      ],
+    })
+    commands.vmnetStatus.mockResolvedValue(status(false))
+    commands.vmnetApply.mockImplementation(async () => {
+      commands.hostInfo.mockResolvedValue({
+        resources: { cpu_count: 8, memory_mib: 16384 },
+        vmnet: vmnet('/var/run/dev.jellybean.vmnet.shared'),
+      })
+      return { cancelled: false, status: status(true) }
     })
     commands.updateVm.mockImplementation(async (c) => entry(c))
     await mountPanel()
@@ -540,17 +569,24 @@ describe('settings panel', () => {
 
     setValue('[data-test="set-net-mode"]', '1')
     await flushPromises()
-    // No socket yet: the one-time setup, and no port forwards.
-    expect(q('[data-test="vmnet-setup"]').textContent).toContain(
-      'sudo brew services start socket_vmnet',
-    )
+    // Not set up yet: no Terminal commands, a button that sets it up; no port forwards.
+    expect(q('[data-test="vmnet-status"]').textContent).not.toContain('sudo')
     expect(q('[data-test="add-forward"]')).toBeNull()
+    q('[data-test="vmnet-enable"]').click()
+    await flushPromises()
+    // The bridged network stays; Shared is added.
+    expect(commands.vmnetApply).toHaveBeenCalledWith({ shared: true, bridged: ['en0'] })
+    expect(q('[data-test="vmnet-status"]').textContent).toContain('Shared network is set up')
 
     setValue('[data-test="set-net-mode"]', '2')
     await flushPromises()
-    // en0 has a socket: ready.
-    expect(field('[data-test="set-bridge-interface"]').value).toBe('en0')
-    expect(q('[data-test="vmnet-status"]').textContent).toContain('Ready')
+    // A menu of the Mac's interfaces; en0 has a socket: set up.
+    const options = [...field('[data-test="set-bridge-interface"]').querySelectorAll('option')]
+    expect(options.map((o) => o.textContent!.trim())).toEqual([
+      'Wi-Fi (en0)',
+      'Ethernet (en3) — not connected',
+    ])
+    expect(q('[data-test="vmnet-status"]').textContent).toContain('Bridged to en0 is set up')
     q('[data-test="settings-save"]').click()
     await flushPromises()
     const net = commands.updateVm.mock.calls[0]![0].networks[0]
