@@ -22,7 +22,6 @@
         @resume="act('resume')"
         @reset="confirming = 'reset'"
         @force-stop="confirming = 'force-stop'"
-        @settings="tab = 'settings'"
       />
       <VmCrashPanel
         v-if="crash"

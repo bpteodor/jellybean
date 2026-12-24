@@ -13,7 +13,8 @@
       data-test="hero-terminal"
     />
     <span v-if="state === 'paused'" class="hero__thumb-badge">Paused</span>
-    <div class="hero__body">
+    <!-- Name, state and actions sit over the band art (dark tokens for contrast). -->
+    <div class="hero__body" data-theme="dark">
       <div class="hero__text">
         <h2 class="hero__name">{{ name }}</h2>
         <p class="hero__state" data-test="hero-state">
@@ -56,16 +57,6 @@
             Reset
           </MButton>
           <MButton
-            v-if="!canForceStop"
-            size="sm"
-            variant="ghost"
-            data-test="hero-settings"
-            @click="$emit('settings')"
-          >
-            <template #icon><SlidersHorizontal /></template>
-            Settings
-          </MButton>
-          <MButton
             v-if="canForceStop"
             size="sm"
             :variant="forceStopSuggested ? 'danger' : 'ghost'"
@@ -97,7 +88,7 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
-import { Pause, Play, RotateCcw, SlidersHorizontal, Square, Zap } from 'lucide-vue-next'
+import { Pause, Play, RotateCcw, Square, Zap } from 'lucide-vue-next'
 import type { Arch, OsKind } from '../../bindings'
 import NetworkGraph from '../art/NetworkGraph.vue'
 import OsIcon from '../art/OsIcon.vue'
@@ -107,7 +98,7 @@ import MCard from '../ui/MCard.vue'
 import MStatusDot, { type DotState } from '../ui/MStatusDot.vue'
 import MTerminalLine from '../ui/MTerminalLine.vue'
 
-/** Top card of the VM page: the panel band art, name, state and the big power button. */
+/** Top card of the VM page: the panel band art with the name, state and big power button over it. */
 export default defineComponent({
   name: 'VmHero',
   components: {
@@ -120,7 +111,6 @@ export default defineComponent({
     Pause,
     Play,
     RotateCcw,
-    SlidersHorizontal,
     Square,
     Zap,
   },
@@ -137,7 +127,7 @@ export default defineComponent({
     /** The last shutdown timed out: highlight Force stop. */
     forceStopSuggested: { type: Boolean, default: false },
   },
-  emits: ['start', 'stop', 'pause', 'resume', 'reset', 'force-stop', 'settings'],
+  emits: ['start', 'stop', 'pause', 'resume', 'reset', 'force-stop'],
   computed: {
     binary(): string {
       return this.arch === 'aarch64' ? 'qemu-system-aarch64' : 'qemu-system-x86_64'
@@ -176,8 +166,8 @@ export default defineComponent({
 }
 .hero__thumb {
   aspect-ratio: 16 / 5;
-  min-height: 160px;
-  max-height: 220px;
+  min-height: 210px;
+  max-height: 240px;
   width: 100%;
 }
 .hero__terminal {
@@ -203,10 +193,21 @@ export default defineComponent({
   font-weight: var(--weight-medium);
 }
 .hero__body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--space-4);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-8) var(--space-5) var(--space-4);
+  /* Keeps the text readable over the graph's lines and dots. */
+  background: linear-gradient(to top, rgb(14 17 22 / 85%) 30%, transparent);
+  color: var(--text);
+  pointer-events: none;
+}
+.hero__body > * {
+  pointer-events: auto;
 }
 .hero__text {
   flex: 1;

@@ -14,7 +14,6 @@ export const NARROW_BELOW = 700
 const STORAGE_KEY = 'jellybean.sidebarWidth'
 const SORT_KEY = 'jellybean.vmSort'
 const SORTS: readonly VmSort[] = ['name', 'lastUsed', 'status']
-const EXPERIMENTAL_NET_KEY = 'jellybean.experimentalNetworking'
 const SIDEBAR_HIDDEN_KEY = 'jellybean.sidebarHidden'
 
 function loadFlag(key: string): boolean {
@@ -71,8 +70,6 @@ export const useLayoutStore = defineStore('layout', {
     /** Sidebar VM list: sort order (persisted) and search text. */
     vmSort: loadSort(),
     vmQuery: '',
-    /** Settings → Network offers the experimental vmnet modes (persisted). */
-    experimentalNetworking: loadFlag(EXPERIMENTAL_NET_KEY),
     /** The open tab of the VM page. */
     detailTab: 'overview' as DetailTab,
     /** A VM page the main window should go to (set by `openSettings`; App routes and clears). */
@@ -126,14 +123,6 @@ export const useLayoutStore = defineStore('layout', {
       this.sidebarHidden = !this.sidebarHidden
       try {
         localStorage.setItem(SIDEBAR_HIDDEN_KEY, String(this.sidebarHidden))
-      } catch {
-        // not remembered
-      }
-    },
-    setExperimentalNetworking(on: boolean) {
-      this.experimentalNetworking = on
-      try {
-        localStorage.setItem(EXPERIMENTAL_NET_KEY, String(on))
       } catch {
         // not remembered
       }

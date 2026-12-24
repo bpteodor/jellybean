@@ -1,6 +1,6 @@
 <template>
   <div class="m-toast" :class="`m-toast--${kind}`" :role="kind === 'error' ? 'alert' : 'status'">
-    <span class="m-toast__bar" aria-hidden="true" />
+    <BeanIcon class="m-toast__bean" :size="22" data-test="toast-bean" />
     <div class="m-toast__body">
       <p class="m-toast__title">{{ title }}</p>
       <p v-if="message || tag" class="m-toast__message">
@@ -17,10 +17,12 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
 import type { ToastKind } from '../../stores/toasts'
+import BeanIcon from '../art/BeanIcon.vue'
 
 /** One notification card. Usually rendered by `MToastStack` from the `toasts` store. */
 export default defineComponent({
   name: 'MToast',
+  components: { BeanIcon },
   props: {
     kind: { type: String as PropType<ToastKind>, default: 'info' },
     title: { type: String, required: true },
@@ -41,7 +43,7 @@ export default defineComponent({
   align-items: flex-start;
   gap: var(--space-3);
   width: 340px;
-  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  padding: var(--space-3);
   overflow: hidden;
   background: var(--surface-raised);
   border: 1px solid var(--border);
@@ -58,11 +60,10 @@ export default defineComponent({
 .m-toast--error {
   --toast-tone: var(--danger);
 }
-.m-toast__bar {
-  align-self: stretch;
-  width: 4px;
-  margin: calc(var(--space-3) * -1) 0;
-  background: var(--toast-tone);
+/* The kind's colour, as a jellybean beside the title. */
+.m-toast__bean {
+  margin-top: 1px;
+  color: var(--toast-tone);
 }
 .m-toast__body {
   flex: 1;

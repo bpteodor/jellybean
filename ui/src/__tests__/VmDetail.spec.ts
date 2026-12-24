@@ -52,8 +52,8 @@ describe('VmHero', () => {
     expect(stopped.classes()).toContain('hero--arm')
     await stopped.get('[data-test="hero-power"]').trigger('click')
     expect(stopped.emitted('start')).toHaveLength(1)
-    await stopped.get('[data-test="hero-settings"]').trigger('click')
-    expect(stopped.emitted('settings')).toHaveLength(1)
+    // Settings is a tab and a toolbar button, not a hero action.
+    expect(stopped.find('[data-test="hero-settings"]').exists()).toBe(false)
 
     const running = mount(VmHero, { props: { ...base, state: 'running', detail: 'Native · HVF' } })
     const power = running.get('[data-test="hero-power"]')
@@ -313,7 +313,7 @@ describe('VmDetailView', () => {
       'Screen',
       'Logs',
     ])
-    await w.get('[data-test="hero-settings"]').trigger('click')
+    ;(tabs()[1] as HTMLElement).click()
     await flushPromises()
     expect(useLayoutStore().detailTab).toBe('settings')
     expect(w.find('[data-test="settings-panel"]').exists()).toBe(true)

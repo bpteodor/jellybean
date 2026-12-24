@@ -1,17 +1,5 @@
 <template>
   <div v-if="draft" class="tab">
-    <div class="tab__toggle">
-      <MToggle
-        :model-value="experimentalNetworking"
-        label="Experimental: vmnet networking"
-        data-test="set-net-experimental"
-        @update:model-value="setExperimentalNetworking"
-      />
-      <span class="tab__hint">
-        Offers vmnet shared and bridged modes. They need the socket_vmnet helper (installed once,
-        with an administrator password).
-      </span>
-    </div>
     <div class="tab__grid">
       <MSelect
         v-model="draft.network.mode"
@@ -22,10 +10,11 @@
         data-test="set-net-mode"
       />
       <MSelect
+        v-if="!off"
         v-model="draft.network.nic_model"
         label="Network card"
         :options="nics"
-        :disabled="locked || off"
+        :disabled="locked"
         hint="VirtIO is fastest; Intel cards suit guests without VirtIO drivers."
         data-test="set-nic"
       />
@@ -74,14 +63,15 @@
         </div>
       </template>
     </section>
-    <div class="tab__readonly">
+    <!-- Card, MAC and forwards only mean something with a network. -->
+    <div v-if="!off" class="tab__readonly">
       <span class="tab__label">MAC address</span>
       <span class="network__mac">
         <code data-test="set-mac">{{ draft.network.mac }}</code>
         <MButton
           size="sm"
           variant="ghost"
-          :disabled="locked || off"
+          :disabled="locked"
           data-test="regenerate-mac"
           @click="regenerateMac"
         >
@@ -92,7 +82,7 @@
       <span class="tab__hint">Kept stable so the guest keeps its IP address.</span>
     </div>
 
-    <section v-if="!vmnetMode" class="tab__readonly">
+    <section v-if="!vmnetMode && !off" class="tab__readonly">
       <h2 class="tab__label">Port forwarding</h2>
       <span class="tab__hint">
         Reach a service in the guest from your Mac at <code>localhost:&lt;host port&gt;</code>.
@@ -115,7 +105,7 @@
                   v-model="forward.protocol"
                   :aria-label="`Protocol of forward ${index + 1}`"
                   :options="protocols"
-                  :disabled="locked || off"
+                  :disabled="locked"
                 />
               </td>
               <td>
@@ -124,7 +114,7 @@
                   :aria-label="`Host port of forward ${index + 1}`"
                   :min="1"
                   :max="65535"
-                  :disabled="locked || off"
+                  :disabled="locked"
                 />
               </td>
               <td>
@@ -133,14 +123,14 @@
                   :aria-label="`Guest port of forward ${index + 1}`"
                   :min="1"
                   :max="65535"
-                  :disabled="locked || off"
+                  :disabled="locked"
                 />
               </td>
               <td>
                 <MIconButton
                   :label="`Remove forward ${index + 1}`"
                   size="sm"
-                  :disabled="locked || off"
+                  :disabled="locked"
                   @click="removeForward(index)"
                 >
                   <Trash2 />
@@ -154,7 +144,7 @@
         </tbody>
       </table>
       <div>
-        <MButton size="sm" :disabled="locked || off" data-test="add-forward" @click="addForward">
+        <MButton size="sm" :disabled="locked" data-test="add-forward" @click="addForward">
           <template #icon><Plus /></template>
           Add forward
         </MButton>
@@ -168,7 +158,6 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { Copy, Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
 import { copyText } from '../../../format'
-import { useLayoutStore } from '../../../stores/layout'
 import { useSettingsStore } from '../../../stores/settings'
 import { useVmsStore } from '../../../stores/vms'
 import MButton from '../../ui/MButton.vue'
@@ -176,11 +165,10 @@ import MIconButton from '../../ui/MIconButton.vue'
 import MNumberInput from '../../ui/MNumberInput.vue'
 import MSelect from '../../ui/MSelect.vue'
 import MTextInput from '../../ui/MTextInput.vue'
-import MToggle from '../../ui/MToggle.vue'
 import { isVmnet, networkHint, networkOptions, vmnetStatus, type VmnetStatus } from '../network'
 import { nicOptions, type Option } from '../options'
 
-/** Network mode, card, MAC address and port forwards (or the vmnet setup). */
+/** Network mode, then (with a network) card, MAC address and port forwards or the vmnet setup. */
 export default defineComponent({
   name: 'NetworkTab',
   components: {
@@ -190,7 +178,6 @@ export default defineComponent({
     MNumberInput,
     MSelect,
     MTextInput,
-    MToggle,
     Plus,
     RefreshCw,
     Trash2,
@@ -206,7 +193,6 @@ export default defineComponent({
   },
   computed: {
     ...mapState(useSettingsStore, ['draft', 'locked', 'issues']),
-    ...mapState(useLayoutStore, ['experimentalNetworking']),
     ...mapState(useVmsStore, ['hostInfo']),
     off(): boolean {
       return this.draft?.network.mode === 'none'
@@ -215,7 +201,7 @@ export default defineComponent({
       return !!this.draft && isVmnet(this.draft.network.mode)
     },
     networkOptions(): Option[] {
-      return this.draft ? networkOptions(this.experimentalNetworking, this.draft.network.mode) : []
+      return networkOptions()
     },
     modeHint(): string {
       return this.draft ? networkHint(this.draft.network.mode) : ''
@@ -242,7 +228,6 @@ export default defineComponent({
   },
   methods: {
     ...mapActions(useSettingsStore, ['regenerateMac', 'addForward', 'removeForward']),
-    ...mapActions(useLayoutStore, ['setExperimentalNetworking']),
     ...mapActions(useVmsStore, ['loadHost']),
     setInterface(value: string) {
       if (this.draft) this.draft.network.bridge_interface = value.trim()

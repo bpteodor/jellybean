@@ -11,16 +11,13 @@ const net = (over: Partial<NetworkConfig_Serialize>): NetworkConfig_Serialize =>
 })
 
 describe('network options', () => {
-  it('offers vmnet only when experimental or already in use', () => {
-    const values = (o: { value: string }[]) => o.map((x) => x.value)
-    expect(values(networkOptions(false, 'user'))).toEqual(['user', 'none'])
-    expect(values(networkOptions(true, 'user'))).toEqual([
+  it('always offers every mode, vmnet included', () => {
+    expect(networkOptions().map((x) => x.value)).toEqual([
       'user',
       'vmnet_shared',
       'vmnet_bridged',
       'none',
     ])
-    expect(values(networkOptions(false, 'vmnet_shared'))).toContain('vmnet_shared')
   })
 
   it('reports whether socket_vmnet is ready', () => {

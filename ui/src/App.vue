@@ -25,7 +25,7 @@
         <AppMark v-if="!mac" :size="20" />
       </div>
       <nav class="sidebar__nav" aria-label="Sidebar">
-        <VmSidebarList />
+        <VmSidebarList ref="vmList" />
         <template v-if="isDev">
           <p class="sidebar__heading">Development</p>
           <router-link to="/gallery">Component gallery</router-link>
@@ -33,6 +33,7 @@
       </nav>
       <OpsIndicator />
       <footer class="sidebar__footer">
+        <img :src="beansImage" alt="" class="sidebar__beans" data-test="sidebar-beans" />
         <button type="button" class="sidebar__about" data-test="open-prefs" @click="openPrefs()">
           <Settings aria-hidden="true" />
           Preferences
@@ -55,18 +56,12 @@
     <div class="pane">
       <AppToolbar
         :title="pageTitle"
-        :can-start="selectedState !== null && isStoppedState(selectedState)"
-        :can-stop="selectedState === 'running' || selectedState === 'paused'"
-        :can-edit-settings="selectedState !== null && isStoppedState(selectedState)"
-        :settings-disabled-reason="
-          selectedState === null ? 'select a VM first' : 'shut the VM down first'
-        "
+        :vm-state="selectedState"
+        :vm-external="selected?.external ?? false"
         @new-vm="newVm"
         @import-archive="importArchive"
         @add-existing="addExisting"
-        @settings="openSettings(selectedId)"
-        @start="startSelected"
-        @stop="stopSelected"
+        @vm-action="runToolbarAction"
       >
         <template #lead>
           <MIconButton
@@ -100,9 +95,11 @@ import { defineComponent } from 'vue'
 import { mapActions, mapState } from 'pinia'
 import { useAppStore } from './stores/app'
 import AppMark from './components/art/AppMark.vue'
+import beansImage from './assets/jellybeans.png'
 import AppToolbar from './components/shell/AppToolbar.vue'
 import SidebarResizer from './components/shell/SidebarResizer.vue'
 import VmSidebarList from './components/sidebar/VmSidebarList.vue'
+import type { VmAction } from './components/sidebar/vmMenu'
 import { useVmsStore } from './stores/vms'
 import { useStatsStore } from './stores/stats'
 import MIconButton from './components/ui/MIconButton.vue'
@@ -121,7 +118,7 @@ import MToastStack from './components/ui/MToastStack.vue'
 import { events } from './bindings'
 import { chooseAndAddExisting, chooseAndImportVm, runVmAction, type RunAction } from './vmActions'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { isStoppedState, syncVmMenu } from './vmState'
+import { syncVmMenu } from './vmState'
 import { inTauri, isMac } from './platform'
 import type { DotState } from './components/ui/MStatusDot.vue'
 
@@ -157,6 +154,7 @@ export default defineComponent({
       unlistenMenu: null as (() => void) | null,
       unlistenFocus: null as (() => void) | null,
       shortcutsOpen: false,
+      beansImage,
       isDev: import.meta.env.DEV,
       mac: isMac(),
       sidebarMin: SIDEBAR_MIN,
@@ -308,7 +306,6 @@ export default defineComponent({
         this.paletteOpen = !this.paletteOpen
       }
     },
-    isStoppedState,
     /** A menu bar item (see src-tauri/src/menu.rs). */
     async onMenu(action: string) {
       const id = this.selectedId
@@ -344,11 +341,9 @@ export default defineComponent({
           return this.openHost()
       }
     },
-    async startSelected() {
-      if (this.selectedId) await runVmAction('start', this.selectedId, this.selectedName ?? 'VM')
-    },
-    async stopSelected() {
-      if (this.selectedId) await runVmAction('stop', this.selectedId, this.selectedName ?? 'VM')
+    /** A toolbar VM button: the same action as the sidebar's context menu item. */
+    runToolbarAction(action: VmAction) {
+      ;(this.$refs.vmList as InstanceType<typeof VmSidebarList> | undefined)?.runOnSelected(action)
     },
     newVm() {
       this.openNewVm()
@@ -446,6 +441,14 @@ export default defineComponent({
   padding: var(--space-2) var(--space-4) var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-faint);
+}
+.sidebar__beans {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  margin: 0 0 var(--space-2);
+  pointer-events: none;
 }
 .sidebar__about {
   display: inline-flex;

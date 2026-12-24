@@ -285,6 +285,11 @@ export default defineComponent({
     onContextSelect(id: string) {
       if (this.contextRow) void this.runAction(id as VmAction, this.contextRow)
     },
+    /** Runs `action` on the selected VM (the toolbar's VM buttons), even if search hides it. */
+    runOnSelected(action: VmAction) {
+      const row = this.allRows.find((r) => r.id !== null && r.id === this.selectedId)
+      if (row) void this.runAction(action, row)
+    },
     /** Runs a VM action from the context menu or the keyboard; failures become toasts. */
     async runAction(action: VmAction, row: VmRow) {
       if (action === 'forget' || (action === 'delete' && row.external)) {

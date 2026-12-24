@@ -13,14 +13,9 @@ export function isVmnet(mode: NetworkMode): boolean {
   return mode === 'vmnet_shared' || mode === 'vmnet_bridged'
 }
 
-/**
- * The modes to offer: the vmnet ones only with the experimental switch on, or when the VM
- * already uses one (so its setting still shows).
- */
-export function networkOptions(experimental: boolean, current: NetworkMode): Option[] {
-  const modes: NetworkMode[] = ['user']
-  if (experimental || isVmnet(current)) modes.push('vmnet_shared', 'vmnet_bridged')
-  modes.push('none')
+/** The modes to offer, in menu order. */
+export function networkOptions(): Option[] {
+  const modes: NetworkMode[] = ['user', 'vmnet_shared', 'vmnet_bridged', 'none']
   return modes.map((value) => ({ value, label: NETWORK_LABELS[value] }))
 }
 

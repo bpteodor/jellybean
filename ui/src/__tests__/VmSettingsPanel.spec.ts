@@ -479,8 +479,19 @@ describe('settings panel', () => {
     expect(net.mac).toMatch(/^52:54:00/)
   })
 
-  it('offers vmnet behind the experimental switch, with the setup when it is missing', async () => {
-    localStorage.removeItem('jellybean.experimentalNetworking')
+  it('hides the card, MAC and forwards with No network', async () => {
+    await mountPanel()
+    await openTab('Network')
+    expect(q('[data-test="set-mac"]')).not.toBeNull()
+    setValue('[data-test="set-net-mode"]', '3')
+    await flushPromises()
+    expect(useSettingsStore().draft!.network.mode).toBe('none')
+    for (const id of ['set-nic', 'set-mac', 'add-forward', 'vmnet-status']) {
+      expect(q(`[data-test="${id}"]`)).toBeNull()
+    }
+  })
+
+  it('offers vmnet without a switch, with the setup when it is missing', async () => {
     commands.hostInfo.mockResolvedValue({
       resources: { cpu_count: 8, memory_mib: 16384 },
       vmnet: {
@@ -496,16 +507,13 @@ describe('settings panel', () => {
       [...field('[data-test="set-net-mode"]').querySelectorAll('option')].map((o) =>
         o.textContent!.trim(),
       )
-    expect(modes()).toEqual(['Shared (NAT)', 'No network'])
-    q('[data-test="set-net-experimental"] button, [data-test="set-net-experimental"]').click()
-    await flushPromises()
+    expect(q('[data-test="set-net-experimental"]')).toBeNull()
     expect(modes()).toEqual([
       'Shared (NAT)',
       'vmnet shared (experimental)',
       'vmnet bridged (experimental)',
       'No network',
     ])
-    expect(localStorage.getItem('jellybean.experimentalNetworking')).toBe('true')
 
     setValue('[data-test="set-net-mode"]', '1')
     await flushPromises()

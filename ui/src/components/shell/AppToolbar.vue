@@ -15,33 +15,19 @@
           ><PackageOpen
         /></MIconButton>
       </MTooltip>
-      <span class="toolbar__sep" aria-hidden="true" />
-      <MTooltip :text="startHint" placement="bottom">
-        <MIconButton
-          label="Start"
-          :disabled="!canStart"
-          data-test="tb-start"
-          @click="$emit('start')"
-        >
-          <Play />
-        </MIconButton>
-      </MTooltip>
-      <MTooltip :text="stopHint" placement="bottom">
-        <MIconButton label="Stop" :disabled="!canStop" data-test="tb-stop" @click="$emit('stop')">
-          <Square />
-        </MIconButton>
-      </MTooltip>
-      <span class="toolbar__sep" aria-hidden="true" />
-      <MTooltip :text="settingsHint" placement="bottom">
-        <MIconButton
-          label="Settings"
-          :disabled="!canEditSettings"
-          data-test="tb-settings"
-          @click="$emit('settings')"
-        >
-          <SlidersHorizontal />
-        </MIconButton>
-      </MTooltip>
+      <template v-for="group in vmGroups" :key="group[0]!.id">
+        <span class="toolbar__sep" aria-hidden="true" />
+        <MTooltip v-for="item in group" :key="item.id" :text="hint(item)" placement="bottom">
+          <MIconButton
+            :label="hint(item)"
+            :class="{ toolbar__danger: item.danger }"
+            :data-test="`tb-${item.id}`"
+            @click="$emit('vm-action', item.id)"
+          >
+            <component :is="icons[item.id as VmAction]" />
+          </MIconButton>
+        </MTooltip>
+      </template>
     </div>
     <MMenu
       :open="importOpen"
@@ -56,30 +42,65 @@
 </template>
 
 <script lang="ts">
-import { defineComponent } from 'vue'
-import { PackageOpen, Play, Plus, SlidersHorizontal, Square } from 'lucide-vue-next'
+import { defineComponent, markRaw, type Component, type PropType } from 'vue'
+import {
+  CircleMinus,
+  Copy,
+  Disc,
+  FolderOpen,
+  HardDriveDownload,
+  Monitor,
+  PackageOpen,
+  Pause,
+  Play,
+  Plus,
+  Share,
+  SlidersHorizontal,
+  Square,
+  Trash2,
+} from 'lucide-vue-next'
 import MIconButton from '../ui/MIconButton.vue'
 import MMenu, { type MenuItem } from '../ui/MMenu.vue'
+import type { DotState } from '../ui/MStatusDot.vue'
 import MTooltip from '../ui/MTooltip.vue'
+import { vmMenuItems, type VmAction } from '../sidebar/vmMenu'
+
+/** One icon per VM context-menu action. */
+const ICONS: Record<VmAction, Component> = markRaw({
+  start: Play,
+  stop: Square,
+  pause: Pause,
+  resume: Play,
+  console: Monitor,
+  edit: SlidersHorizontal,
+  clone: Copy,
+  attachIso: Disc,
+  importDisk: HardDriveDownload,
+  export: Share,
+  finder: FolderOpen,
+  delete: Trash2,
+  forget: CircleMinus,
+})
 
 /**
- * The main pane's top row. It is a window drag region (the title bar is an overlay); buttons stay
+ * The main pane's top row: New VM and Import, then the selected VM's context-menu actions that
+ * apply in its current state (the others are hidden), grouped as in the menu. It is a window drag region (the title bar is an overlay); buttons stay
  * clickable because Tauri only drags from elements that carry `data-tauri-drag-region` themselves.
  */
 export default defineComponent({
   name: 'AppToolbar',
-  components: { MIconButton, MMenu, MTooltip, PackageOpen, Play, Plus, SlidersHorizontal, Square },
+  components: { MIconButton, MMenu, MTooltip, PackageOpen, Plus },
   props: {
     title: { type: String, default: '' },
-    canStart: { type: Boolean, default: false },
-    canStop: { type: Boolean, default: false },
-    canEditSettings: { type: Boolean, default: false },
-    /** Why Settings is unavailable (shown as its tooltip when disabled). */
-    settingsDisabledReason: { type: String, default: 'Select a VM first' },
+    /** The selected VM's state; null when no VM is selected. */
+    vmState: { type: String as PropType<DotState | null>, default: null },
+    /** The selected VM lives outside the library (removed instead of trashed). */
+    vmExternal: { type: Boolean, default: false },
   },
-  emits: ['new-vm', 'import-archive', 'add-existing', 'start', 'stop', 'settings'],
+  emits: ['new-vm', 'import-archive', 'add-existing', 'vm-action'],
   data() {
     return {
+      icons: ICONS,
       importOpen: false,
       menuPos: { x: 0, y: 0 },
       importItems: [
@@ -89,17 +110,21 @@ export default defineComponent({
     }
   },
   computed: {
-    startHint(): string {
-      return this.canStart ? 'Start' : 'Start (select a stopped VM)'
-    },
-    stopHint(): string {
-      return this.canStop ? 'Shut down' : 'Shut down (select a running VM)'
-    },
-    settingsHint(): string {
-      return this.canEditSettings ? 'VM settings' : `Settings (${this.settingsDisabledReason})`
+    /** The enabled menu items, split into the menu's groups (empty groups dropped). */
+    vmGroups(): MenuItem[][] {
+      if (!this.vmState) return []
+      const groups: MenuItem[][] = [[]]
+      for (const item of vmMenuItems(this.vmState, this.vmExternal)) {
+        if (item.separator) groups.push([])
+        else if (!item.disabled) groups[groups.length - 1]!.push(item)
+      }
+      return groups.filter((g) => g.length > 0)
     },
   },
   methods: {
+    hint(item: MenuItem): string {
+      return (item.label ?? '').replace('…', '')
+    },
     openImport(event: MouseEvent) {
       const el = (event.currentTarget as HTMLElement | null)?.getBoundingClientRect()
       this.menuPos = { x: el?.left ?? 0, y: el ? el.bottom + 4 : 0 }
@@ -147,6 +172,9 @@ export default defineComponent({
   display: flex;
   align-items: center;
   gap: var(--space-1);
+}
+.toolbar__danger:not(:disabled):hover {
+  color: var(--danger);
 }
 .toolbar__sep {
   width: 1px;

@@ -435,10 +435,11 @@ have no unsaved edits.
   changes happen at once, so they need the VM stopped and no unsaved edits.
 - **Display** — the display device (each with a short note on when to use it) and whether the
   screen is offered over VNC (for the console).
-- **Network** — **Shared (NAT)** or **No network** (and, with **Experimental: vmnet networking**
-  on, the vmnet modes; see [Networking](#networking-and-port-forwarding)), the network card, the MAC
-  address (**New address** makes another one), and **port forwards**: protocol, host port and guest
-  port. Forwards listen on your Mac only (`127.0.0.1`), never on your network.
+- **Network** — **Shared (NAT)**, **vmnet shared**, **vmnet bridged** (see
+  [Networking](#networking-and-port-forwarding)) or **No network**. With a network you also set the
+  network card, the MAC address (**New address** makes another one) and, in Shared (NAT),
+  **port forwards**: protocol, host port and guest port. Forwards listen on your Mac only
+  (`127.0.0.1`), never on your network. **No network** hides all of these.
 - **Sharing** — folders to share: path, the **tag** the guest mounts it by, and read-only, with
   the commands to mount them in the guest (see [Shared folders](#shared-folders)).
 - **Advanced** — the exact **QEMU command line** the VM would start with, for the settings as
@@ -504,7 +505,7 @@ itself never asks for your password.
    sudo brew services start socket_vmnet
    ```
 
-2. In Settings → Network, turn on **Experimental: vmnet networking** and choose a mode:
+2. In Settings → Network, choose a mode:
    - **vmnet shared** — the guest gets its own address on a private network your Mac can reach
      (`192.168.105.x`, from socket_vmnet's DHCP). SSH to that address directly; no port forwards.
    - **vmnet bridged** — the guest joins your Mac's network (Wi-Fi or Ethernet) like another
