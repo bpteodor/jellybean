@@ -42,8 +42,6 @@ pub enum NetworkMode {
     /// QEMU user-mode NAT (slirp): no host setup needed.
     #[default]
     User,
-    /// No network card.
-    None,
     /// vmnet "shared" through the socket_vmnet daemon (experimental): the guest gets an
     /// address on a NAT network the Mac can reach (192.168.105.x by default).
     VmnetShared,
@@ -76,7 +74,10 @@ pub struct PortForward {
     pub guest_port: u16,
 }
 
-/// The `[network]` section.
+/// The most network cards a VM can have.
+pub const MAX_NETWORKS: usize = 8;
+
+/// One network card: an entry of `[[networks]]`. A VM without cards has no network.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct NetworkConfig {
     #[serde(default)]

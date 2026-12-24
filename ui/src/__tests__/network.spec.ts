@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { NetworkConfig_Serialize } from '../bindings'
-import { networkOptions, vmnetStatus } from '../components/settings/network'
+import {
+  cardLabel,
+  defaultNicModel,
+  networkOptions,
+  vmnetStatus,
+} from '../components/settings/network'
 
 const net = (over: Partial<NetworkConfig_Serialize>): NetworkConfig_Serialize => ({
   mode: 'user',
@@ -12,12 +17,15 @@ const net = (over: Partial<NetworkConfig_Serialize>): NetworkConfig_Serialize =>
 
 describe('network options', () => {
   it('always offers every mode, vmnet included', () => {
-    expect(networkOptions().map((x) => x.value)).toEqual([
-      'user',
-      'vmnet_shared',
-      'vmnet_bridged',
-      'none',
-    ])
+    expect(networkOptions().map((x) => x.value)).toEqual(['user', 'vmnet_shared', 'vmnet_bridged'])
+  })
+
+  it('labels a card in one line', () => {
+    expect(cardLabel(net({}))).toBe('NAT')
+    expect(cardLabel(net({ mode: 'vmnet_shared' }))).toBe('Shared (vmnet)')
+    expect(cardLabel(net({ mode: 'vmnet_bridged', bridge_interface: 'en0' }))).toBe('Bridged (en0)')
+    expect(defaultNicModel('x86_64', 'windows')).toBe('e1000e')
+    expect(defaultNicModel('aarch64', 'windows')).toBe('virtio-net-pci')
   })
 
   it('reports whether socket_vmnet is ready', () => {

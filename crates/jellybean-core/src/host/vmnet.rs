@@ -104,7 +104,7 @@ pub fn setup_bridged(interface: &str) -> String {
 /// The socket file name for a vmnet mode (`None` for the other modes).
 fn socket_name(net: &NetworkConfig) -> Option<String> {
     match net.mode {
-        NetworkMode::User | NetworkMode::None => None,
+        NetworkMode::User => None,
         NetworkMode::VmnetShared => Some(SHARED_SOCKET.to_owned()),
         NetworkMode::VmnetBridged => Some(format!(
             "{BRIDGED_PREFIX}{}",
@@ -132,7 +132,7 @@ pub fn preview_socket(net: &NetworkConfig, info: &VmnetInfo) -> Option<PathBuf> 
 /// `None` for the other modes. The error explains the setup.
 pub fn socket_for(net: &NetworkConfig, info: &VmnetInfo) -> Result<Option<PathBuf>> {
     let (socket, what, setup) = match net.mode {
-        NetworkMode::User | NetworkMode::None => return Ok(None),
+        NetworkMode::User => return Ok(None),
         NetworkMode::VmnetShared => (
             info.shared.clone(),
             "shared networking".to_owned(),
@@ -158,6 +158,16 @@ pub fn socket_for(net: &NetworkConfig, info: &VmnetInfo) -> Result<Option<PathBu
     };
     check_accepts(&socket, &what)?;
     Ok(Some(socket))
+}
+
+/// [`socket_for`] each card, by index.
+pub fn sockets_for(nets: &[NetworkConfig], info: &VmnetInfo) -> Result<Vec<Option<PathBuf>>> {
+    nets.iter().map(|n| socket_for(n, info)).collect()
+}
+
+/// [`preview_socket`] each card, by index.
+pub fn preview_sockets(nets: &[NetworkConfig], info: &VmnetInfo) -> Vec<Option<PathBuf>> {
+    nets.iter().map(|n| preview_socket(n, info)).collect()
 }
 
 /// Connects to `socket` and closes again, so a stopped daemon fails the start with a clear
@@ -278,10 +288,6 @@ mod tests {
         let info = VmnetInfo::default();
         assert_eq!(
             socket_for(&net(NetworkMode::User, None), &info).unwrap(),
-            None
-        );
-        assert_eq!(
-            socket_for(&net(NetworkMode::None, None), &info).unwrap(),
             None
         );
     }

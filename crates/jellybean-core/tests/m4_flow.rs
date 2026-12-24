@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use jellybean_core::config::{preset, AccelPref, DriveKind, NetworkMode, VmConfig};
+use jellybean_core::config::{preset, AccelPref, DriveKind, VmConfig};
 use jellybean_core::host::{HostInfo, SearchPaths};
 use jellybean_core::library::{fill_clone, fill_staged, Bundle, DiskSource, HostLimits, Tools};
 use jellybean_core::qemu::{SERIAL_LOG, SERIAL_SOCKET};
@@ -53,7 +53,7 @@ fn wizard_config(arch: Arch, accel: AccelPref) -> VmConfig {
     config.name = format!("Linux {arch:?}");
     config.system.memory_mib = 1024;
     config.system.accel_pref = accel;
-    config.network.mode = NetworkMode::None;
+    config.networks.clear();
     config
         .drives
         .iter_mut()
@@ -143,7 +143,7 @@ async fn flow(arch: Arch, accel: AccelPref, timeout: Duration) {
     }
     for c in &clones {
         assert_ne!(c.config.id, created.id);
-        assert_ne!(c.config.network.mac, created.network.mac);
+        assert_ne!(c.config.networks[0].mac, created.networks[0].mac);
     }
     assert_eq!(lib.list().unwrap().len(), 3);
     boot_to_login(&clones[1], &spec, timeout).await;

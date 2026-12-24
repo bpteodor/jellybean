@@ -78,12 +78,14 @@ function entry(arch = 'x86_64', vnc = true) {
       },
       drives: [],
       display: { device: 'virtio-vga', vnc },
-      network: {
-        mode: 'user',
-        nic_model: 'virtio-net-pci',
-        mac: '52:54:00:00:00:01',
-        port_forwards: [],
-      },
+      networks: [
+        {
+          mode: 'user',
+          nic_model: 'virtio-net-pci',
+          mac: '52:54:00:00:00:01',
+          port_forwards: [],
+        },
+      ],
       shared_dirs: [],
     },
   }

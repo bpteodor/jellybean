@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use jellybean_core::config::{preset, NetworkMode};
+use jellybean_core::config::preset;
 use jellybean_core::host::{HostInfo, SearchPaths};
 use jellybean_core::library::{HostLimits, Tools};
 use jellybean_core::runner::{tpm, LaunchSpec, Supervisor, VmState};
@@ -51,7 +51,7 @@ async fn vms_with_a_tpm_start_and_stop_swtpm() {
         let mut config = preset(arch, OsKind::Other);
         config.name = format!("TPM {arch:?}");
         config.drives.clear();
-        config.network.mode = NetworkMode::None;
+        config.networks.clear();
         config.display.vnc = false;
         config.system.memory_mib = 256;
         config.system.cores = 1;

@@ -54,13 +54,19 @@ pub fn preset(arch: Arch, os: OsKind) -> VmConfig {
     }
     .to_string();
 
-    vm.network.nic_model = match (arch, os) {
+    for net in &mut vm.networks {
+        net.nic_model = default_nic_model(arch, os).to_string();
+    }
+    vm
+}
+
+/// The network card model a new card gets for this guest.
+pub fn default_nic_model(arch: Arch, os: OsKind) -> &'static str {
+    match (arch, os) {
         // e1000e has in-box drivers on x86 Windows and most other x86 systems.
         (Arch::X86_64, OsKind::Windows | OsKind::Other) => "e1000e",
         _ => "virtio-net-pci",
     }
-    .to_string();
-    vm
 }
 
 /// Turns off what the host's firmware cannot do: Secure Boot without a Secure Boot
@@ -102,7 +108,9 @@ mod tests {
     fn stable(arch: Arch, os: OsKind) -> VmConfig {
         let mut vm = preset(arch, os);
         vm.id = uuid::Uuid::nil();
-        vm.network.mac = "52:54:00:00:00:00".into();
+        for net in &mut vm.networks {
+            net.mac = "52:54:00:00:00:00".into();
+        }
         vm
     }
 
@@ -132,7 +140,8 @@ mod tests {
         assert_eq!(w.system.machine, "q35");
         assert_eq!(w.drives[0].interface, DriveInterface::Sata);
         assert_eq!(w.drives[1].interface, DriveInterface::Sata);
-        assert_eq!(w.network.nic_model, "e1000e");
+        assert_eq!(w.networks.len(), 1);
+        assert_eq!(w.networks[0].nic_model, "e1000e");
         assert_eq!(
             preset(Arch::Aarch64, OsKind::Windows).drives[0].interface,
             DriveInterface::Nvme

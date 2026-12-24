@@ -15,7 +15,7 @@ Its design takes ideas from UTM but has a look and workflow of its own (see §De
 |---|---|
 | Current milestone | **M10** |
 | Milestone state | `IN_PROGRESS` <!-- IN_PROGRESS | AWAITING_REVIEW --> |
-| Last completed subtask | M9.4.3 |
+| Last completed subtask | M10.2.2 |
 | Last updated | 2026-12-24 |
 
 ### Milestone overview
@@ -839,25 +839,26 @@ start it: `ip addr` in the guest shows two interfaces, the bridged one with a LA
 another device on the LAN can ping. Restart the Mac: the networks are still there.
 
 ### M10.1 Multiple network cards (core)
-- [ ] **M10.1.1** Model & migration
+- [x] **M10.1.1** Model & migration
   `VmConfig.networks: Vec<NetworkConfig>` (`[[networks]]` in vm.toml), schema v2; the v1→v2 step
   turns `[network]` into a one-card list (mode `none` → no cards). `NetworkMode::None` goes away.
   Presets, clone (new MACs per card), archive import updated.
-- [ ] **M10.1.2** Validation
+- [x] **M10.1.2** Validation
   At most 8 cards; MACs unique and well-formed; host ports unique across all cards; bridged
   cards need a valid interface. Issues keyed `networks.<i>.<field>`.
-- [ ] **M10.1.3** QEMU arguments
+- [x] **M10.1.3** QEMU arguments
   One `-netdev`/`-device` pair per card (`net0`…`net7`), each vmnet card with its own socket;
   golden command lines updated; real-QEMU test with two cards.
-- [ ] **M10.1.4** Runtime
+  NOTE: M10.1.1–M10.2.2 landed in one commit: changing the model breaks every caller at once.
+- [x] **M10.1.4** Runtime
   Start resolves a socket per vmnet card; runtime port forwards (`hostfwd_add`/`remove`) and
   port-clash checks target the right card's netdev.
 
 ### M10.2 Multiple network cards (UI)
-- [ ] **M10.2.1** Settings → Network
+- [x] **M10.2.1** Settings → Network
   A list of cards with Add card / Remove; each card has mode, model, MAC (regenerate),
   bridged interface and port forwards.
-- [ ] **M10.2.2** Everywhere else
+- [x] **M10.2.2** Everywhere else
   Detail spec grid, forwards panel, wizard, gallery, e2e fixtures show every card.
 
 ### M10.3 Managed vmnet service
@@ -1123,3 +1124,9 @@ Milestone completions get a line: `YYYY-MM-DD · M<n> COMPLETE · awaiting revie
 2026-12-23 · M9.4.3 · CHANGELOG.md for 0.1.0 (features by area, known limitations); version already 0.1.0 in Cargo, package.json and the bundle; local tag v0.1.0 (not pushed)
 2026-12-23 · M9 COMPLETE · review in docs/reviews/M9.md
 2026-12-24 · M10 START · added at the user's request before the M9 review (M9 REVIEW box left for the user): multiple network cards + vmnet managed from Preferences
+2026-12-24 · M10.1.1 · VmConfig.networks list (`[[networks]]`), schema 2 with a v1→v2 step (`[network]` → one card, mode none → no cards, missing → default card); NetworkMode::None removed; presets, clone and import give every card a new MAC
+2026-12-24 · M10.1.2 · validation per card (networks.<i>.mac / bridge_interface / port_forwards): ≤ 8 cards, unicast MACs unique, host ports unique across NAT cards
+2026-12-24 · M10.1.3 · one -netdev/-device pair per card (net0…), vmnet cards each on their own socket; real-QEMU test now adds a second card on a stand-in vmnet socket for every preset
+2026-12-24 · M10.1.4 · start checks forwards over all NAT cards and resolves a socket per vmnet card (vmnet::sockets_for); the command preview does the same
+2026-12-24 · M10.2.1 · Settings → Network lists cards (NetworkCardEditor): Add network card / remove, mode, model, MAC, bridged interface, forwards per card; inline MAC and cross-card port checks; mode labels NAT / Shared (vmnet) / Bridged
+2026-12-24 · M10.2.2 · spec grid shows every card (`NAT, Bridged (en0)`) and the forwards of all NAT cards; test and e2e fixtures moved to `networks`; wizard needed no change (presets have one card)

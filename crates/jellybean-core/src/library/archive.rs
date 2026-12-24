@@ -156,7 +156,9 @@ impl Library {
         let renewed = self.find(bundle.config.id).is_ok();
         if renewed {
             bundle.config.id = Uuid::new_v4();
-            bundle.config.network.mac = random_mac();
+            for net in &mut bundle.config.networks {
+                net.mac = random_mac();
+            }
         }
         for sub in SUBDIRS {
             std::fs::create_dir_all(staging.join(sub))?;
@@ -444,7 +446,7 @@ mod tests {
         assert_eq!(seen.last(), Some(&100.0));
         let config = got.entry.config.unwrap();
         assert_eq!(config.id, b.config.id);
-        assert_eq!(config.network.mac, b.config.network.mac);
+        assert_eq!(config.networks[0].mac, b.config.networks[0].mac);
         let dir = other.root().join("Test VM.jellybean");
         assert_eq!(got.entry.path, dir);
         assert_eq!(
@@ -468,7 +470,7 @@ mod tests {
         assert!(got.renewed);
         let config = got.entry.config.unwrap();
         assert_ne!(config.id, b.config.id);
-        assert_ne!(config.network.mac, b.config.network.mac);
+        assert_ne!(config.networks[0].mac, b.config.networks[0].mac);
         assert_eq!(config.name, "Test VM 2");
         assert_eq!(lib.list().unwrap().len(), 2);
     }

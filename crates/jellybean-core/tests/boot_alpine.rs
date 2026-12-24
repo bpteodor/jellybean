@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use jellybean_core::config::{preset, AccelPref, DriveKind, NetworkMode};
+use jellybean_core::config::{preset, AccelPref, DriveKind};
 use jellybean_core::host::{HostInfo, SearchPaths};
 use jellybean_core::library::{HostLimits, NewDiskSpec, Tools};
 use jellybean_core::qemu::SERIAL_LOG;
@@ -55,7 +55,7 @@ async fn boot_to_login(arch: Arch, accel: AccelPref, timeout: Duration) -> Strin
     config.name = format!("Alpine {arch:?}");
     config.system.memory_mib = 1024;
     config.system.accel_pref = accel;
-    config.network.mode = NetworkMode::None;
+    config.networks.clear();
     let tools = Tools {
         qemu_img: Some(QemuImg::new(img)),
         firmware: host.firmware.clone(),

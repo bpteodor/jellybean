@@ -754,10 +754,10 @@ export type MenuAction = {
 	action: string,
 };
 
-/**  The `[network]` section. */
+/**  One network card: an entry of `[[networks]]`. A VM without cards has no network. */
 export type NetworkConfig = NetworkConfig_Serialize | NetworkConfig_Deserialize;
 
-/**  The `[network]` section. */
+/**  One network card: an entry of `[[networks]]`. A VM without cards has no network. */
 export type NetworkConfig_Deserialize = {
 	mode?: NetworkMode,
 	/**  QEMU NIC device, e.g. `virtio-net-pci` or `e1000e`. */
@@ -769,7 +769,7 @@ export type NetworkConfig_Deserialize = {
 	bridge_interface?: string | null,
 };
 
-/**  The `[network]` section. */
+/**  One network card: an entry of `[[networks]]`. A VM without cards has no network. */
 export type NetworkConfig_Serialize = {
 	mode: NetworkMode,
 	/**  QEMU NIC device, e.g. `virtio-net-pci` or `e1000e`. */
@@ -785,8 +785,6 @@ export type NetworkConfig_Serialize = {
 export type NetworkMode = 
 /**  QEMU user-mode NAT (slirp): no host setup needed. */
 "user" | 
-/**  No network card. */
-"none" | 
 /**
  *  vmnet "shared" through the socket_vmnet daemon (experimental): the guest gets an
  *  address on a NAT network the Mac can reach (192.168.105.x by default).
@@ -1051,7 +1049,8 @@ export type VmConfig_Deserialize = {
 	system: SystemConfig_Deserialize,
 	drives?: Drive_Deserialize[],
 	display?: DisplayConfig,
-	network?: NetworkConfig_Deserialize,
+	/**  The network cards, in PCI order (`net0`, `net1`, …). Empty: no network. */
+	networks?: NetworkConfig_Deserialize[],
 	shared_dirs?: SharedDir_Deserialize[],
 };
 
@@ -1068,7 +1067,8 @@ export type VmConfig_Serialize = {
 	system: SystemConfig_Serialize,
 	drives: Drive_Serialize[],
 	display: DisplayConfig,
-	network: NetworkConfig_Serialize,
+	/**  The network cards, in PCI order (`net0`, `net1`, …). Empty: no network. */
+	networks: NetworkConfig_Serialize[],
 	shared_dirs: SharedDir_Serialize[],
 };
 

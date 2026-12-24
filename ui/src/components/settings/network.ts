@@ -1,12 +1,33 @@
-import type { NetworkConfig_Serialize, NetworkMode, VmnetInfo_Serialize } from '../../bindings'
+import type {
+  Arch,
+  NetworkConfig_Serialize,
+  NetworkMode,
+  OsKind,
+  VmnetInfo_Serialize,
+} from '../../bindings'
 import type { Option } from './options'
+
+/** The most network cards a VM can have (`MAX_NETWORKS` in jellybean-core). */
+export const MAX_NETWORKS = 8
 
 /** Every network mode with its label, as the settings and the VM page show it. */
 export const NETWORK_LABELS: Record<NetworkMode, string> = {
-  user: 'Shared (NAT)',
-  vmnet_shared: 'vmnet shared (experimental)',
-  vmnet_bridged: 'vmnet bridged (experimental)',
-  none: 'No network',
+  user: 'NAT',
+  vmnet_shared: 'Shared (vmnet)',
+  vmnet_bridged: 'Bridged',
+}
+
+/** The card model a new card gets (`default_nic_model` in jellybean-core). */
+export function defaultNicModel(arch: Arch, os: OsKind): string {
+  return arch === 'x86_64' && os !== 'linux' ? 'e1000e' : 'virtio-net-pci'
+}
+
+/** One card in a line, as the VM page lists it: `Bridged (en0)`, `NAT`. */
+export function cardLabel(net: NetworkConfig_Serialize): string {
+  const label = NETWORK_LABELS[net.mode]
+  return net.mode === 'vmnet_bridged' && net.bridge_interface
+    ? `${label} (${net.bridge_interface})`
+    : label
 }
 
 export function isVmnet(mode: NetworkMode): boolean {
@@ -15,7 +36,7 @@ export function isVmnet(mode: NetworkMode): boolean {
 
 /** The modes to offer, in menu order. */
 export function networkOptions(): Option[] {
-  const modes: NetworkMode[] = ['user', 'vmnet_shared', 'vmnet_bridged', 'none']
+  const modes: NetworkMode[] = ['user', 'vmnet_shared', 'vmnet_bridged']
   return modes.map((value) => ({ value, label: NETWORK_LABELS[value] }))
 }
 
@@ -28,8 +49,6 @@ export function networkHint(mode: NetworkMode): string {
       return 'The guest gets its own address on a private network your Mac can reach (192.168.105.x).'
     case 'vmnet_bridged':
       return 'The guest joins your Mac’s network like another computer and gets an address from your router.'
-    case 'none':
-      return 'The guest has no network card.'
   }
 }
 

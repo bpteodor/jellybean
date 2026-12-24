@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { toApiError } from '../api'
 import type { DriveInterface, VmConfig_Serialize } from '../bindings'
+import { defaultNicModel, MAX_NETWORKS } from '../components/settings/network'
 import { isActive, useVmsStore } from './vms'
 
 export type SettingsTab =
@@ -107,22 +108,30 @@ export const useSettingsStore = defineStore('settings', {
       return ''
     },
     /**
-     * Problems that block saving, keyed by field: `forward-<i>` (a port forward) and
-     * `share-<i>` (a shared folder's tag).
+     * Problems that block saving, keyed by field: `forward-<card>-<i>` (a port forward),
+     * `mac-<card>` (a card's MAC address) and `share-<i>` (a shared folder's tag).
      */
     issues(): Record<string, string> {
       const d = this.draft
       const out: Record<string, string> = {}
       if (!d) return out
       const seen = new Set<string>()
-      d.network.port_forwards.forEach((f, i) => {
-        const key = `${f.protocol}:${f.host_port}`
-        if (!validPort(f.host_port) || !validPort(f.guest_port))
-          out[`forward-${i}`] = 'Ports go from 1 to 65535.'
-        else if (seen.has(key))
-          out[`forward-${i}`] =
-            `Host port ${f.host_port} (${f.protocol.toUpperCase()}) is used twice.`
-        seen.add(key)
+      const macs = new Set<string>()
+      d.networks.forEach((net, card) => {
+        const mac = net.mac.toLowerCase()
+        if (macs.has(mac)) out[`mac-${card}`] = 'Another card has the same MAC address.'
+        macs.add(mac)
+        // Only NAT cards forward ports; a vmnet card keeps its (unused) list.
+        if (net.mode !== 'user') return
+        net.port_forwards.forEach((f, i) => {
+          const key = `${f.protocol}:${f.host_port}`
+          if (!validPort(f.host_port) || !validPort(f.guest_port))
+            out[`forward-${card}-${i}`] = 'Ports go from 1 to 65535.'
+          else if (seen.has(key))
+            out[`forward-${card}-${i}`] =
+              `Host port ${f.host_port} (${f.protocol.toUpperCase()}) is used twice.`
+          seen.add(key)
+        })
       })
       if (!this.name.trim()) out.name = 'Give the VM a name.'
       const tags = new Set<string>()
@@ -150,7 +159,7 @@ export const useSettingsStore = defineStore('settings', {
         boot: f1 !== f2 || !same(order(d), order(v)),
         drives: !same(byId(d), byId(v)),
         display: !same(d.display, v.display),
-        network: !same(d.network, v.network),
+        network: !same(d.networks, v.networks),
         sharing: !same(d.shared_dirs, v.shared_dirs),
         advanced: false,
       }
@@ -237,19 +246,39 @@ export const useSettingsStore = defineStore('settings', {
       const d = this.draft
       if (d) d.drives = d.drives.filter((x) => !(x.id === driveId && x.kind === 'cdrom'))
     },
-    regenerateMac() {
-      if (this.draft) this.draft.network.mac = randomMac()
+    /** Adds a NAT card with a fresh MAC (the model of the first card, else the guest's default). */
+    addNetwork() {
+      const d = this.draft
+      if (!d || d.networks.length >= MAX_NETWORKS) return
+      const taken = d.networks.map((n) => n.mac)
+      let mac = randomMac()
+      while (taken.includes(mac)) mac = randomMac()
+      d.networks.push({
+        mode: 'user',
+        nic_model: d.networks[0]?.nic_model ?? defaultNicModel(d.arch, d.os),
+        mac,
+        port_forwards: [],
+      })
     },
-    addForward() {
-      const forwards = this.draft?.network.port_forwards
-      if (!forwards) return
-      // SSH to the guest on the first free host port from 2222.
+    removeNetwork(card: number) {
+      this.draft?.networks.splice(card, 1)
+    },
+    regenerateMac(card: number) {
+      const net = this.draft?.networks[card]
+      if (net) net.mac = randomMac()
+    },
+    addForward(card: number) {
+      const d = this.draft
+      const forwards = d?.networks[card]?.port_forwards
+      if (!d || !forwards) return
+      // SSH to the guest on the first host port from 2222 that no card uses.
+      const used = d.networks.flatMap((n) => n.port_forwards.map((f) => f.host_port))
       let host = 2222
-      while (forwards.some((f) => f.host_port === host)) host++
+      while (used.includes(host)) host++
       forwards.push({ protocol: 'tcp', host_port: host, guest_port: 22 })
     },
-    removeForward(index: number) {
-      this.draft?.network.port_forwards.splice(index, 1)
+    removeForward(card: number, index: number) {
+      this.draft?.networks[card]?.port_forwards.splice(index, 1)
     },
     addSharedDir(path: string) {
       const dirs = this.draft?.shared_dirs

@@ -1,5 +1,5 @@
 //! Starts the real QEMU, paused, with the command line of every preset and checks that it
-//! accepts every option and device. Skipped when QEMU or its firmware is not installed.
+//! accepts every option and device (plus a second network card on a vmnet socket). Skipped when QEMU or its firmware is not installed.
 
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -31,6 +31,10 @@ fn qemu_accepts_every_preset() {
         cpus: 64,
         memory_mib: 1 << 20,
     };
+    // A stand-in for socket_vmnet: QEMU only needs to connect.
+    let vmnet = tmp.path().join("vmnet.sock");
+    let _listener = std::os::unix::net::UnixListener::bind(&vmnet).unwrap();
+    let vmnet_sockets = [None, Some(vmnet.clone())];
     let iso = tmp.path().join("empty.iso");
     std::fs::write(&iso, vec![0u8; 1 << 20]).unwrap();
 
@@ -61,6 +65,12 @@ fn qemu_accepts_every_preset() {
                     read_only,
                 });
             }
+            // A second network card, on vmnet (shared).
+            vm.networks.push(jellybean_core::config::NetworkConfig {
+                mode: jellybean_core::config::NetworkMode::VmnetShared,
+                nic_model: vm.networks[0].nic_model.clone(),
+                ..Default::default()
+            });
             // A TPM needs its swtpm running before QEMU connects to it.
             if vm.system.tpm {
                 match &host.swtpm {
@@ -82,7 +92,7 @@ fn qemu_accepts_every_preset() {
                 extra_args: "",
                 // Real ports, so QEMU also checks the screen devices and `-vnc`.
                 console: Some(jellybean_core::runner::ports::allocate(&[]).unwrap()),
-                vmnet_socket: None,
+                vmnet_sockets: &vmnet_sockets,
             };
             let mut args = build_args(&vm, &ctx).unwrap();
             // Paused, with a second monitor on stdin to quit right away.

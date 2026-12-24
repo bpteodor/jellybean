@@ -14,14 +14,15 @@ mod validate;
 
 pub use devices::{
     random_mac, DisplayConfig, NetworkConfig, NetworkMode, PortForward, Protocol, SharedDir,
+    MAX_NETWORKS,
 };
 pub use drives::{to_stored_path, Drive, DriveInterface, DriveKind};
-pub use presets::{default_disk_gib, fit_to_firmware, preset};
+pub use presets::{default_disk_gib, default_nic_model, fit_to_firmware, preset};
 pub use system::{AccelPref, Firmware, SystemConfig};
 pub use validate::{is_valid, max_memory_mib, validate_with, Issue, Severity, MIN_MEMORY_MIB};
 
 /// The `vm.toml` schema version this build writes and understands.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// The guest operating system family. Picks presets and a few device defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
@@ -54,8 +55,9 @@ pub struct VmConfig {
     pub drives: Vec<Drive>,
     #[serde(default)]
     pub display: DisplayConfig,
+    /// The network cards, in PCI order (`net0`, `net1`, …). Empty: no network.
     #[serde(default)]
-    pub network: NetworkConfig,
+    pub networks: Vec<NetworkConfig>,
     #[serde(default)]
     pub shared_dirs: Vec<SharedDir>,
 }
@@ -74,7 +76,7 @@ impl VmConfig {
             system: SystemConfig::default_for(arch),
             drives: Vec::new(),
             display: DisplayConfig::default_for(arch),
-            network: NetworkConfig::default(),
+            networks: vec![NetworkConfig::default()],
             shared_dirs: Vec::new(),
         }
     }
@@ -104,7 +106,7 @@ mod tests {
 
     #[test]
     fn notes_and_icon_are_optional() {
-        let json = r#"{"schema_version":1,"id":"6f1c1a52-6f0e-4c8e-9a51-1c2d3e4f5a6b",
+        let json = r#"{"schema_version":2,"id":"6f1c1a52-6f0e-4c8e-9a51-1c2d3e4f5a6b",
             "name":"x","arch":"x86_64","os":"other",
             "system":{"machine":"q35","cpu_model":"max","cores":1,"memory_mib":512,"firmware":"bios"}}"#;
         let vm: VmConfig = serde_json::from_str(json).unwrap();

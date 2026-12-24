@@ -188,7 +188,7 @@ impl Run {
                 config.name = name.to_owned();
                 config.system.accel_pref = accel;
                 config.system.cores = 4;
-                config.network.mode = NetworkMode::User;
+                config.networks[0].mode = NetworkMode::User;
                 for d in config.drives.iter_mut() {
                     if d.kind == DriveKind::Cdrom {
                         d.path = Some(iso.to_path_buf());

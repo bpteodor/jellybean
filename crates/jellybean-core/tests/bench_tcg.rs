@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use jellybean_core::config::{preset, DriveKind, NetworkMode};
+use jellybean_core::config::{preset, DriveKind};
 use jellybean_core::host::{HostInfo, SearchPaths};
 use jellybean_core::library::{HostLimits, NewDiskSpec, Tools};
 use jellybean_core::qemu::{build_args, pick_accel, LaunchContext, SERIAL_LOG};
@@ -170,7 +170,7 @@ fn tcg_boot_times() {
     let mut config = preset(Arch::X86_64, OsKind::Linux);
     config.name = "Bench".into();
     config.system.memory_mib = 1024;
-    config.network.mode = NetworkMode::None;
+    config.networks.clear();
     config.display.vnc = false;
     let entry = lib
         .create_vm(&config, Some(NewDiskSpec { size_gib: 1 }), &tools, limits)
@@ -206,7 +206,7 @@ fn tcg_boot_times() {
                 firmware: &host.firmware,
                 extra_args: "",
                 console: None,
-                vmnet_socket: None,
+                vmnet_sockets: &[],
             },
         )
         .unwrap();

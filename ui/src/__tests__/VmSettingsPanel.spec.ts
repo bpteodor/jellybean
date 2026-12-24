@@ -60,12 +60,14 @@ function config(name = 'Alpine') {
       { id: 'cd0', kind: 'cdrom', interface: 'sata', path: '/Users/me/alpine.iso' },
     ],
     display: { device: 'virtio-vga', vnc: false },
-    network: {
-      mode: 'user',
-      nic_model: 'virtio-net-pci',
-      mac: '52:54:00:12:34:56',
-      port_forwards: [],
-    },
+    networks: [
+      {
+        mode: 'user',
+        nic_model: 'virtio-net-pci',
+        mac: '52:54:00:12:34:56',
+        port_forwards: [],
+      },
+    ],
     shared_dirs: [],
   }
 }
@@ -460,7 +462,7 @@ describe('settings panel', () => {
     q('[data-test="add-forward"]').click()
     q('[data-test="add-forward"]').click()
     await flushPromises()
-    const fw = useSettingsStore().draft!.network.port_forwards
+    const fw = useSettingsStore().draft!.networks[0].port_forwards
     expect(fw).toEqual([
       { protocol: 'tcp', host_port: 2222, guest_port: 22 },
       { protocol: 'tcp', host_port: 2223, guest_port: 22 },
@@ -474,21 +476,47 @@ describe('settings panel', () => {
     await flushPromises()
     q('[data-test="settings-save"]').click()
     await flushPromises()
-    const net = commands.updateVm.mock.calls[0]![0].network
+    const net = commands.updateVm.mock.calls[0]![0].networks[0]
     expect(net.port_forwards[1]).toEqual({ protocol: 'tcp', host_port: 8080, guest_port: 80 })
     expect(net.mac).toMatch(/^52:54:00/)
   })
 
-  it('hides the card, MAC and forwards with No network', async () => {
+  it('adds and removes network cards, each with its own MAC and forwards', async () => {
+    commands.updateVm.mockImplementation(async (c) => entry(c))
     await mountPanel()
     await openTab('Network')
-    expect(q('[data-test="set-mac"]')).not.toBeNull()
-    setValue('[data-test="set-net-mode"]', '3')
+    expect(document.querySelectorAll('[data-test^="net-card-"]')).toHaveLength(1)
+    q('[data-test="add-network"]').click()
     await flushPromises()
-    expect(useSettingsStore().draft!.network.mode).toBe('none')
-    for (const id of ['set-nic', 'set-mac', 'add-forward', 'vmnet-status']) {
-      expect(q(`[data-test="${id}"]`)).toBeNull()
-    }
+    const nets = useSettingsStore().draft!.networks
+    expect(nets).toHaveLength(2)
+    expect(nets[1].mode).toBe('user')
+    expect(nets[1].mac).not.toBe(nets[0].mac)
+    // The second card's first forward skips the port the first card uses.
+    nets[0].port_forwards.push({ protocol: 'tcp', host_port: 2222, guest_port: 22 })
+    q('[data-test="net-card-1"] [data-test="add-forward"]').click()
+    await flushPromises()
+    expect(nets[1].port_forwards[0].host_port).toBe(2223)
+    // The same host port on two cards is refused.
+    nets[1].port_forwards[0].host_port = 2222
+    await flushPromises()
+    expect(q('[data-test="net-card-1"]').textContent).toContain('is used twice')
+    expect(q('[data-test="settings-save"]').hasAttribute('disabled')).toBe(true)
+    // Bridged: no forwards, the interface field instead.
+    setValue('[data-test="net-card-1"] [data-test="set-net-mode"]', '2')
+    await flushPromises()
+    expect(nets[1].mode).toBe('vmnet_bridged')
+    expect(q('[data-test="net-card-1"] [data-test="add-forward"]')).toBeNull()
+    expect(q('[data-test="net-card-1"] [data-test="set-bridge-interface"]')).not.toBeNull()
+    // Removing every card leaves the VM without a network.
+    q('[data-test="remove-net-1"]').click()
+    q('[data-test="remove-net-0"]').click()
+    await flushPromises()
+    expect(useSettingsStore().draft!.networks).toEqual([])
+    expect(q('[data-test="no-networks"]')).not.toBeNull()
+    q('[data-test="settings-save"]').click()
+    await flushPromises()
+    expect(commands.updateVm.mock.calls[0]![0].networks).toEqual([])
   })
 
   it('offers vmnet without a switch, with the setup when it is missing', async () => {
@@ -508,12 +536,7 @@ describe('settings panel', () => {
         o.textContent!.trim(),
       )
     expect(q('[data-test="set-net-experimental"]')).toBeNull()
-    expect(modes()).toEqual([
-      'Shared (NAT)',
-      'vmnet shared (experimental)',
-      'vmnet bridged (experimental)',
-      'No network',
-    ])
+    expect(modes()).toEqual(['NAT', 'Shared (vmnet)', 'Bridged'])
 
     setValue('[data-test="set-net-mode"]', '1')
     await flushPromises()
@@ -530,7 +553,7 @@ describe('settings panel', () => {
     expect(q('[data-test="vmnet-status"]').textContent).toContain('Ready')
     q('[data-test="settings-save"]').click()
     await flushPromises()
-    const net = commands.updateVm.mock.calls[0]![0].network
+    const net = commands.updateVm.mock.calls[0]![0].networks[0]
     expect(net.mode).toBe('vmnet_bridged')
     expect(net.bridge_interface).toBe('en0')
   })

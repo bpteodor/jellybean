@@ -125,8 +125,8 @@ async fn shares_work(arch: Arch, accel: AccelPref, boot_timeout: Duration) {
         let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
         l.local_addr().unwrap().port()
     };
-    config.network.mode = NetworkMode::User;
-    config.network.port_forwards = vec![PortForward {
+    config.networks[0].mode = NetworkMode::User;
+    config.networks[0].port_forwards = vec![PortForward {
         protocol: Protocol::Tcp,
         host_port,
         guest_port: 7777,
