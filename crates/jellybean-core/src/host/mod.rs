@@ -9,6 +9,7 @@ pub mod resources;
 pub(crate) mod run;
 pub mod version;
 pub mod vmnet;
+pub mod vmnet_service;
 
 pub use accel::Accel;
 pub use binaries::{QemuBinaries, SearchPaths};
